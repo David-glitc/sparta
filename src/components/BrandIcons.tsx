@@ -38,12 +38,48 @@ export function SolIcon({ size = 18, className = "" }: { size?: number; classNam
   );
 }
 
-export function WorldIcon({ size = 16, className = "" }: { size?: number; className?: string }) {
+/** World (world.xyz) — Solana Prediction Markets Provider Mark */
+export function WorldIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-label="World">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.9" />
-      <ellipse cx="12" cy="12" rx="4.5" ry="10" stroke="currentColor" strokeWidth="1.6" />
-      <path d="M2.5 12h19M4.2 7.5h15.6M4.2 16.5h15.6" stroke="currentColor" strokeWidth="1.4" />
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-label="World.xyz">
+      <rect width="32" height="32" rx="9" fill="#0B101D" />
+      <circle cx="16" cy="16" r="9.5" stroke="#60A5FA" strokeWidth="1.8" />
+      <ellipse cx="16" cy="16" rx="4.4" ry="9.5" stroke="#38BDF8" strokeWidth="1.5" />
+      <path d="M6.8 16h18.4M8.5 11.8h15M8.5 20.2h15" stroke="#93C5FD" strokeWidth="1.35" strokeLinecap="round" />
+      <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+/** Polymarket — Iconic geometric cobalt brand mark */
+export function PolymarketIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-label="Polymarket">
+      <rect width="32" height="32" rx="9" fill="#2E5CFF" />
+      <path
+        d="M10 9.5L22.5 13.5V18.5L10 22.5V9.5Z"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path d="M10 16L22.5 13.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M10 16L22.5 18.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Kalshi — Iconic regulated prediction exchange emerald mark */
+export function KalshiIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-label="Kalshi">
+      <rect width="32" height="32" rx="9" fill="#00D285" />
+      <path
+        d="M11 9.5V22.5M11 16L20.5 9.5M14.5 13.7L21 22.5"
+        stroke="#041F14"
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

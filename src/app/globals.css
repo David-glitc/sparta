@@ -1,18 +1,19 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* ==========================================================================
-   SPARTA Design System — Rested Borders, Free-Flowing Ceramic Cards, Onest
+   SPARTA Design System — Fluid Ergonomic Surfaces, Soft Hairlines, Onest
    ========================================================================== */
 
 :root {
   color-scheme: light;
 
-  --bg: #f4f6fb;
+  --bg: #f3f5fa;
   --surface: #ffffff;
   --surface-2: #edf1f8;
-  --surface-3: #e3e9f4;
-  --border: rgba(15, 23, 42, 0.045);
-  --border-strong: rgba(37, 99, 235, 0.22);
+  --surface-3: #e4eaf5;
+  --border: rgba(15, 23, 42, 0.032);
+  --border-strong: rgba(37, 99, 235, 0.16);
 
   --ink: #0c1220;
   --ink-2: #3d485c;
@@ -48,12 +49,12 @@
 .dark {
   color-scheme: dark;
 
-  --bg: #07090e;
-  --surface: #11151f;
-  --surface-2: #171c29;
-  --surface-3: #1f2637;
-  --border: rgba(255, 255, 255, 0.045);
-  --border-strong: rgba(59, 130, 246, 0.32);
+  --bg: #06080d;
+  --surface: #0f131d;
+  --surface-2: #151b28;
+  --surface-3: #1d2436;
+  --border: rgba(255, 255, 255, 0.038);
+  --border-strong: rgba(59, 130, 246, 0.24);
 
   --ink: #f8fafc;
   --ink-2: #cbd5e1;
@@ -94,7 +95,7 @@ body {
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-onest), "Onest", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -253,6 +254,45 @@ body {
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+@keyframes spotlightDrift {
+  0%, 100% { transform: translate(0%, 0%) scale(1); opacity: 0.45; }
+  50% { transform: translate(6%, -4%) scale(1.08); opacity: 0.72; }
+}
+
+.animate-spotlight {
+  animation: spotlightDrift 12s ease-in-out infinite;
+}
+
+@keyframes marqueeScroll {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-marquee {
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 ::-webkit-scrollbar {

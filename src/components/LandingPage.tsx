@@ -1,32 +1,156 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  CheckCircle2,
-  Coins,
+  ArrowUpRight,
+  Award,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   Flame,
-  Lock,
   Moon,
+  ShieldCheck,
   Sparkles,
   Sun,
+  TrendingUp,
+  X,
   Zap,
 } from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
-import { MonochromeTexture } from "./MonochromeTexture";
-import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
-import { ClubBadge, SportIllustration } from "./ClubBadge";
-import { LIVE_SEASONS } from "@/lib/sports-assets";
-import { YEAR_ROUND_SEASONS } from "@/lib/outcome-model";
+import {
+  KalshiIcon,
+  PolymarketIcon,
+  SolIcon,
+  UsdcIcon,
+  WorldIcon,
+  XLogoIcon,
+} from "./BrandIcons";
+import { ClubBadge } from "./ClubBadge";
+
+interface SportShowcaseCard {
+  id: string;
+  sport: string;
+  league: string;
+  image: string;
+  matchup: string;
+  homeCode: string;
+  awayCode: string;
+  athletes: string;
+  question: string;
+  yesCents: number;
+  edgeLabel: string;
+  volume: string;
+  seasonWindow: string;
+}
+
+const SPORTS_SHOWCASE: SportShowcaseCard[] = [
+  {
+    id: "football",
+    sport: "Football",
+    league: "UEFA Champions League",
+    image: "/sports/football.jpg",
+    matchup: "ARS 2 – 1 FCB · 67'",
+    homeCode: "ARS",
+    awayCode: "FCB",
+    athletes: "Bukayo Saka · Harry Kane",
+    question: "Arsenal to advance to the Semi-Finals?",
+    yesCents: 63,
+    edgeLabel: "+5% Model Edge YES",
+    volume: "$482k Vol",
+    seasonWindow: "Aug – May",
+  },
+  {
+    id: "basketball",
+    sport: "Basketball",
+    league: "NBA Primetime",
+    image: "/sports/basketball.jpg",
+    matchup: "BOS 98 – 94 LAL · Q4",
+    homeCode: "BOS",
+    awayCode: "LAL",
+    athletes: "Jayson Tatum · LeBron James",
+    question: "Celtics to win by 5+ points tonight?",
+    yesCents: 58,
+    edgeLabel: "+4% Model Edge YES",
+    volume: "$319k Vol",
+    seasonWindow: "Oct – Jun",
+  },
+  {
+    id: "racing",
+    sport: "Formula 1",
+    league: "Night Street Circuit GP",
+    image: "/sports/racing.jpg",
+    matchup: "LAP 44 / 58 · LIVE",
+    homeCode: "FER",
+    awayCode: "RBR",
+    athletes: "Lewis Hamilton · Max Verstappen",
+    question: "Ferrari podium finish under the lights?",
+    yesCents: 52,
+    edgeLabel: "+7% Model Edge YES",
+    volume: "$214k Vol",
+    seasonWindow: "Mar – Dec",
+  },
+  {
+    id: "tennis",
+    sport: "ATP Tennis",
+    league: "Masters 1000 Final",
+    image: "/sports/tennis.jpg",
+    matchup: "SET 2 · 4–3 SERVING",
+    homeCode: "ALC",
+    awayCode: "SIN",
+    athletes: "Carlos Alcaraz · Jannik Sinner",
+    question: "Alcaraz to win in straight sets?",
+    yesCents: 67,
+    edgeLabel: "+6% Model Edge YES",
+    volume: "$188k Vol",
+    seasonWindow: "Jan – Nov",
+  },
+  {
+    id: "ufc",
+    sport: "UFC / MMA",
+    league: "Championship Main Event",
+    image: "/sports/ufc.jpg",
+    matchup: "ROUND 3 · MAIN EVENT",
+    homeCode: "TOP",
+    awayCode: "VOL",
+    athletes: "Ilia Topuria · Title Bout",
+    question: "Main event to end inside the distance?",
+    yesCents: 71,
+    edgeLabel: "+5% Model Edge YES",
+    volume: "$276k Vol",
+    seasonWindow: "Year-Round",
+  },
+];
+
+const TICKER_ITEMS = [
+  "● LIVE UCL · ARS 2–1 FCB · YES 63¢",
+  "NBA · BOS vs LAL · YES 58¢",
+  "F1 · FERRARI PODIUM · YES 52¢",
+  "ATP · ALCARAZ vs SINNER · YES 67¢",
+  "UFC MAIN EVENT · FINISH YES 71¢",
+  "CREATOR REWARDS · 0.1% ON EVERY TRADE",
+  "1-CLICK USDC & SOL · INSTANT FULL-TIME PAYOUT",
+];
+
+const YEAR_ROUND_MONTHS = [
+  { sport: "Football", months: "Aug → May", coverage: "10 mo", color: "bg-blue-500" },
+  { sport: "NBA Basketball", months: "Oct → Jun", coverage: "9 mo", color: "bg-indigo-500" },
+  { sport: "ATP Tennis", months: "Jan → Nov", coverage: "11 mo", color: "bg-emerald-500" },
+  { sport: "Formula 1", months: "Mar → Dec", coverage: "10 mo", color: "bg-rose-500" },
+  { sport: "UFC & Boxing", months: "Jan → Dec", coverage: "12 mo", color: "bg-amber-500" },
+];
 
 export function LandingPage() {
   const [dark, setDark] = useState(false);
-  const [calcVol, setCalcVol] = useState(350_000);
-  const [demoFill, setDemoFill] = useState<string | null>(null);
+  const [scrollY, setScrollY] = useState(0);
+  const carouselRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
+    const onScroll = () => setScrollY(window.scrollY || 0);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const toggleTheme = () => {
@@ -40,527 +164,609 @@ export function LandingPage() {
     }
   };
 
-  const triggerDemoFill = (side: "YES" | "NO", price: number) => {
-    setDemoFill(`Filled $25 USDC on ${side} @ ${price}¢ · Est. payout $${(25 / (price / 100)).toFixed(2)}`);
-    setTimeout(() => setDemoFill(null), 3500);
+  const scrollCarousel = (dir: -1 | 1) => {
+    if (!carouselRef.current) return;
+    carouselRef.current.scrollBy({ left: dir * 420, behavior: "smooth" });
   };
 
   return (
     <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      {/* Floating Ceramic Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--bg)]/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+      {/* Floating Sticky Top Navbar — Full Branding in Light & Dark Mode */}
+      <header className="sticky top-0 z-50 bg-[var(--bg)]/80 shadow-[0_1px_0_var(--border)] backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           <Link href="/" className="flex items-center">
-            <SpartaLogo size={36} subtitle="Social Sports Markets" />
+            <SpartaLogo size={34} />
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-[var(--ink-2)] md:flex">
-            <a href="#feed-preview" className="hover:text-[var(--ink)]">
-              Social Feed
+          <nav className="hidden items-center gap-7 text-xs font-bold text-[var(--ink-2)] md:flex">
+            <a href="#sports" className="transition hover:text-[var(--ink)]">
+              Live Sports
             </a>
-            <a href="#creator-rewards" className="hover:text-[var(--ink)]">
-              Creator Rewards
+            <a href="#how" className="transition hover:text-[var(--ink)]">
+              How It Works
             </a>
-            <a href="#venues" className="hover:text-[var(--ink)]">
-              Venues
+            <a href="#seasons" className="transition hover:text-[var(--ink)]">
+              Year-Round
             </a>
-            <Link href="/app?tab=brand" className="hover:text-[var(--ink)]">
-              Brand Kit
-            </Link>
+            <a href="#compare" className="transition hover:text-[var(--ink)]">
+              vs Fantasy
+            </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
             <button
               onClick={toggleTheme}
               className="gloss-card flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-2)] hover:text-[var(--ink)]"
-              aria-label="Toggle light and dark mode"
+              aria-label="Toggle Light/Dark Mode"
             >
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-
             <Link
               href="/app"
-              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold"
+              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold sm:px-5 sm:text-sm"
             >
               Launch App
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Hero Section with Animated Monochrome Hue Texture */}
-      <section className="relative overflow-hidden border-b border-[var(--border)]">
-        <MonochromeTexture intensity={1.15} />
+      {/* SECTION 1: FULL-SCREEN PARALLAX HERO */}
+      <section className="relative flex min-h-[92vh] items-center overflow-hidden">
+        {/* Parallax Stadium Photography Backdrop */}
+        <div
+          className="pointer-events-none absolute inset-0 bg-cover bg-center transition-transform duration-100 ease-out"
+          style={{
+            backgroundImage: "url('/sports/football.jpg')",
+            transform: `translateY(${Math.min(scrollY * 0.16, 140)}px) scale(1.06)`,
+          }}
+        />
+        {/* Adaptive Theme Overlay so Light Mode stays crisp ceramic & Dark Mode stays deep obsidian */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#060912]/80 via-[#060912]/68 to-[var(--bg)] dark:from-[#04060b]/84 dark:via-[#06080d]/74 dark:to-[var(--bg)]" />
+        <div className="pointer-events-none absolute -top-24 right-1/4 h-[420px] w-[420px] rounded-full bg-blue-600/20 blur-[120px] animate-spotlight" />
 
-        <div className="relative z-10 mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24">
-          <div className="grid items-center gap-12 lg:grid-cols-12">
-            {/* Left Copy */}
-            <div className="lg:col-span-7">
-              <div className="gloss-card inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[var(--ink-2)]">
-                <span className="live-dot h-2 w-2 rounded-full bg-[var(--yes)]" />
-                Live on Solana · Powered by World
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12">
+          {/* Left Hero Copy */}
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-blue-200 ring-1 ring-white/15 backdrop-blur-md">
+              <span className="live-dot h-2 w-2 rounded-full bg-emerald-400" />
+              Live Sports Social Prediction Feed · Solana
+            </div>
+
+            <h1 className="mt-6 text-4xl leading-[1.04] font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
+              Trade the game.
+              <br />
+              <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
+                Back your takes.
+              </span>
+            </h1>
+
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
+              The live sports feed where scores, takes, and instant markets are the exact same
+              object. Trade in 1 click with USDC or SOL, ride statistical edge signals, and earn{" "}
+              <strong className="text-white">0.1%</strong> on every market you spark.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <Link
+                href="/app"
+                className="gloss-cta inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-extrabold sm:text-base"
+              >
+                Enter Live Feed
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <a
+                href="#sports"
+                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-sm font-bold text-white ring-1 ring-white/20 backdrop-blur-md transition hover:bg-white/20 sm:text-base"
+              >
+                Explore 5 Sports
+              </a>
+            </div>
+
+            {/* Partner Venues & Settlement Tokens Strip */}
+            <div className="mt-10 flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full bg-black/45 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/12 backdrop-blur-md">
+                <WorldIcon size={18} />
+                <span>World.xyz</span>
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">
+                  LIVE
+                </span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-black/40 px-3.5 py-2 text-xs font-semibold text-slate-300 ring-1 ring-white/10 backdrop-blur-md">
+                <PolymarketIcon size={18} />
+                <span>Polymarket</span>
+                <span className="text-[10px] text-slate-400">Soon</span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-black/40 px-3.5 py-2 text-xs font-semibold text-slate-300 ring-1 ring-white/10 backdrop-blur-md">
+                <KalshiIcon size={18} />
+                <span>Kalshi</span>
+                <span className="text-[10px] text-slate-400">Soon</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-xs font-bold text-slate-200 ring-1 ring-white/10 backdrop-blur-md">
+                <UsdcIcon size={16} />
+                <SolIcon size={16} />
+                <span>USDC &amp; SOL</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Floating Interactive Match Card Preview */}
+          <div className="lg:col-span-5">
+            <div className="animate-float-slow squircle-lg bg-[#0B101D]/85 p-5 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur-2xl sm:p-6">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-1 font-bold text-rose-300 tabular-nums">
+                  <span className="live-dot h-2 w-2 rounded-full bg-rose-400" />
+                  LIVE · UCL 67&apos;
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
+                  <WorldIcon size={15} /> World.xyz
+                </span>
               </div>
 
-              <h1 className="mt-6 text-5xl font-extrabold leading-[1.03] tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[68px]">
-                Trade the game.
-                <br />
-                <span className="text-[var(--accent)]">Back your takes.</span>
-              </h1>
+              <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <ClubBadge code="ARS" size={28} />
+                  <span className="text-sm font-extrabold">Arsenal</span>
+                </div>
+                <span className="text-2xl font-extrabold tabular-nums">2 – 1</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-sm font-extrabold">Bayern</span>
+                  <ClubBadge code="FCB" size={28} />
+                </div>
+              </div>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
-                An X-style live sports feed where every match has instant 1-click predictions.
-                Turn any hot take into a live market, tip sharp fans in{" "}
-                <strong className="font-semibold text-[var(--ink)]">USDC</strong> or{" "}
-                <strong className="font-semibold text-[var(--ink)]">SOL</strong>, and earn{" "}
-                <strong className="font-semibold text-[var(--gold)]">0.1% creator rewards</strong>{" "}
-                on every trade.
-              </p>
+              <div className="mt-4">
+                <div className="text-xs font-bold text-blue-300">@touchline · Verified</div>
+                <p className="mt-1 text-sm text-slate-200">
+                  &ldquo;Saka broke Bayern&apos;s press wide open. Still value under 65¢.&rdquo;
+                </p>
+              </div>
 
-              {/* Glossy CTAs */}
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <Link
                   href="/app"
-                  className="gloss-cta inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold"
+                  className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-4 py-3 text-sm font-extrabold text-emerald-300 ring-1 ring-emerald-400/25 transition hover:bg-emerald-500 hover:text-white tabular-nums"
                 >
-                  Open Live Feed
-                  <ArrowRight className="h-4 w-4" />
+                  <span className="inline-flex items-center gap-1">
+                    <Zap className="h-3.5 w-3.5" /> YES $25
+                  </span>
+                  <span>63¢</span>
                 </Link>
                 <Link
-                  href="/app?tab=create"
-                  className="gloss-card inline-flex items-center gap-2 rounded-full px-5 py-3.5 text-sm font-semibold text-[var(--ink)]"
+                  href="/app"
+                  className="squircle-sm flex items-center justify-between bg-rose-500/20 px-4 py-3 text-sm font-extrabold text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500 hover:text-white tabular-nums"
                 >
-                  <Flame className="h-4 w-4 text-[var(--gold)]" />
-                  Create a Market
+                  <span className="inline-flex items-center gap-1">
+                    <Zap className="h-3.5 w-3.5" /> NO $25
+                  </span>
+                  <span>37¢</span>
                 </Link>
               </div>
 
-              {/* Token & Venue Trust Strip */}
-              <div className="mt-8 flex flex-wrap items-center gap-4 text-xs font-medium text-[var(--muted)]">
-                <span className="inline-flex items-center gap-1.5">
-                  <UsdcIcon size={18} /> USDC
+              <div className="mt-3.5 flex items-center justify-between text-[11px] font-semibold text-slate-400 tabular-nums">
+                <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-blue-300">
+                  Edge Signal: 68% YES (+5%)
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <SolIcon size={18} /> SOL
-                </span>
-                <span className="h-3.5 w-px bg-[var(--border-strong)]" />
-                <span className="inline-flex items-center gap-1.5 text-[var(--ink-2)]">
-                  <WorldIcon size={15} className="text-[var(--yes)]" />
-                  World Sports (Default)
-                </span>
-              </div>
-            </div>
-
-            {/* Right Interactive Glossy Feed Post Preview */}
-            <div className="lg:col-span-5">
-              <div className="gloss-card squircle-lg p-5">
-                {/* Author Header */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-bold text-white shadow-sm">
-                      MV
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-[var(--ink)]">
-                        Marcus Vance{" "}
-                        <span className="font-medium text-[var(--muted)]">@touchline · 2m</span>
-                      </div>
-                      <div className="text-xs font-medium text-[var(--yes)]">
-                        Backed YES @ 52¢
-                      </div>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-[var(--no-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--live)] tabular-nums">
-                    ● LIVE 67&apos;
-                  </span>
-                </div>
-
-                <p className="mt-3.5 text-sm leading-relaxed text-[var(--ink)]">
-                  Saka&apos;s goal just broke Bayern&apos;s press wide open. Arsenal at 1.94 xG —
-                  backing them to advance before the line hits 70¢.
-                </p>
-
-                {/* Embedded Interactive Market Pod */}
-                <div className="gloss-surface squircle-md mt-3.5 p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted)]">
-                    <span>Champions League</span>
-                    <span className="inline-flex items-center gap-1 text-[var(--ink-2)]">
-                      <WorldIcon size={13} className="text-[var(--yes)]" /> World
-                    </span>
-                  </div>
-
-                  <div className="mt-2.5 flex items-center justify-between text-base font-bold text-[var(--ink)] tabular-nums">
-                    <ClubBadge code="ARS" size={30} />
-                    <span className="rounded-lg bg-[var(--surface)] px-3 py-1 text-lg shadow-xs">
-                      2 – 1
-                    </span>
-                    <ClubBadge code="FCB" size={30} />
-                  </div>
-
-                  <div className="mt-3 text-sm font-semibold text-[var(--ink)]">
-                    Arsenal to advance to the quarter-final?
-                  </div>
-
-                  {/* 1-Click Demo Buttons */}
-                  <div className="mt-3 grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => triggerDemoFill("YES", 63)}
-                      className="gloss-pill-yes squircle-sm flex items-center justify-between px-3.5 py-2.5 text-sm font-bold tabular-nums"
-                    >
-                      <span>YES</span>
-                      <span>63¢</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerDemoFill("NO", 37)}
-                      className="gloss-pill-no squircle-sm flex items-center justify-between px-3.5 py-2.5 text-sm font-bold tabular-nums"
-                    >
-                      <span>NO</span>
-                      <span>37¢</span>
-                    </button>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                    <span>1-Click Stake: $25 USDC</span>
-                    <span className="font-semibold text-[var(--gold)]">0.1% Creator Reward</span>
-                  </div>
-                </div>
-
-                {demoFill && (
-                  <div className="animate-fill-pop squircle-sm mt-3 flex items-center gap-2 bg-[var(--yes-soft)] px-3 py-2 text-xs font-semibold text-[var(--yes)]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{demoFill}</span>
-                  </div>
-                )}
+                <span>Instant Full-Time Payout</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Asymmetric Consumer Bento Section */}
-      <section id="feed-preview" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="max-w-2xl">
-          <span className="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">
-            Built for Match Day
-          </span>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
-            Social feed speed. Instant 1-click fills.
-          </h2>
-        </div>
-
-        <div className="mt-8 grid gap-5 lg:grid-cols-12">
-          {/* Large Left Feature Card */}
-          <div className="gloss-card squircle-lg flex flex-col justify-between p-6 lg:col-span-7">
-            <div>
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                <Zap className="h-5 w-5" />
-              </div>
-              <h3 className="mt-4 text-2xl font-bold tracking-tight text-[var(--ink)]">
-                Turn any hot take into a live market.
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--ink-2)]">
-                See a bold prediction in the feed? Tap{" "}
-                <strong className="font-semibold text-[var(--ink)]">Turn into a Market</strong> to
-                launch it for the crowd in seconds. Fans bet in 1 click using USDC or SOL, and the
-                creator automatically collects 0.1% of every trade.
-              </p>
-            </div>
-
-            <div className="gloss-surface squircle-md mt-6 p-4">
-              <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted)]">
-                <span>@chelsea_daily · Hot Take</span>
-                <span className="inline-flex items-center gap-1 text-[var(--gold)]">
-                  <Sparkles className="h-3.5 w-3.5" /> Suggested Market
-                </span>
-              </div>
-              <p className="mt-2 text-sm font-medium text-[var(--ink)]">
-                &ldquo;Cole Palmer scores a free kick in the second half AND Chelsea keep a clean
-                sheet from here.&rdquo;
-              </p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <Link
-                  href="/app?tab=create"
-                  className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
-                >
-                  <Flame className="h-3.5 w-3.5" />
-                  Make This a Market · Earn 0.1%
-                </Link>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--muted)]">
-                  <Coins className="h-3.5 w-3.5 text-[var(--gold)]" /> Tip in USDC or SOL
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Stacked Column */}
-          <div className="flex flex-col gap-5 lg:col-span-5">
-            {/* Creator Rewards Interactive Card */}
-            <div id="creator-rewards" className="gloss-card squircle-lg p-6">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--gold)]">
-                  Creator Rewards · 0.1%
-                </span>
-                <span className="text-sm font-bold text-[var(--ink)] tabular-nums">
-                  ${calcVol.toLocaleString()} vol
-                </span>
-              </div>
-              <h3 className="mt-2 text-xl font-bold text-[var(--ink)]">
-                Earn from the crowd you bring.
-              </h3>
-              <input
-                type="range"
-                min={10_000}
-                max={2_000_000}
-                step={10_000}
-                value={calcVol}
-                onChange={(e) => setCalcVol(Number(e.target.value))}
-                className="mt-4 w-full accent-[var(--accent)]"
-              />
-              <div className="mt-3 flex items-baseline justify-between">
-                <span className="text-xs text-[var(--muted)]">Estimated 30-day payout</span>
-                <span className="text-2xl font-extrabold text-[var(--yes)] tabular-nums">
-                  ${Math.round(calcVol * 0.001).toLocaleString()} USDC
-                </span>
-              </div>
-            </div>
-
-            {/* Venues Card */}
-            <div id="venues" className="gloss-card squircle-lg p-6">
-              <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                Connected Sports Venues
-              </span>
-              <div className="mt-3 space-y-2.5">
-                <div className="gloss-surface squircle-sm flex items-center justify-between px-3.5 py-2.5">
-                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-                    <WorldIcon size={16} className="text-[var(--yes)]" />
-                    World (Default Provider)
-                  </span>
-                  <span className="rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--yes)]">
-                    LIVE
-                  </span>
-                </div>
-                <div className="gloss-surface squircle-sm flex items-center justify-between px-3.5 py-2.5 opacity-75">
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ink-2)]">
-                    <Lock className="h-3.5 w-3.5 text-[var(--muted)]" />
-                    Polymarket
-                  </span>
-                  <span className="rounded-full bg-[var(--surface-3)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
-                    Coming Soon
-                  </span>
-                </div>
-                <div className="gloss-surface squircle-sm flex items-center justify-between px-3.5 py-2.5 opacity-75">
-                  <span className="inline-flex items-center gap-2 text-sm font-medium text-[var(--ink-2)]">
-                    <Lock className="h-3.5 w-3.5 text-[var(--muted)]" />
-                    Kalshi
-                  </span>
-                  <span className="rounded-full bg-[var(--surface-3)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
-                    Coming Soon
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Top 5 Live Seasons Visual Strip */}
-      <section className="mx-auto max-w-6xl px-4 pb-6 sm:px-6">
-        <div className="flex items-end justify-between">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">
-              Top 5 Sports · Live Seasons
+      {/* LIVE MARQUEE TICKER */}
+      <div className="overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] py-3">
+        <div className="animate-marquee flex w-max gap-8 whitespace-nowrap text-xs font-extrabold tracking-wide text-[var(--ink-2)] tabular-nums">
+          {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, idx) => (
+            <span key={idx} className="inline-flex items-center gap-3">
+              <span>{item}</span>
+              <span className="text-[var(--accent)]">·</span>
             </span>
-            <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
-              Every major season in one tap.
-            </h2>
-          </div>
-          <Link href="/app" className="text-xs font-bold text-[var(--accent)] hover:underline">
-            Browse all seasons →
-          </Link>
-        </div>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {LIVE_SEASONS.map((s) => (
-            <Link
-              key={s.id}
-              href="/app"
-              className="squircle-md relative overflow-hidden p-4 text-white shadow-md transition hover:-translate-y-0.5"
-              style={{
-                background: `linear-gradient(135deg, ${s.accentFrom} 0%, ${s.accentTo} 100%)`,
-              }}
-            >
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">
-                  {s.sportLabel}
-                </span>
-                <SportIllustration sport={s.sport} size={28} className="text-white/40" />
-              </div>
-              <div className="mt-3 text-sm font-extrabold leading-tight">{s.title}</div>
-              <div className="mt-1 text-[11px] text-white/75 tabular-nums">{s.volumeLabel}</div>
-            </Link>
           ))}
         </div>
-        {/* All-Year-Round Overlapping Seasons Thesis (Zero Off-Season) */}
-        <div className="gloss-card squircle-lg mt-6 p-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+      </div>
+
+      {/* SECTION 2: FULL-SCREEN EDITORIAL SPORTS & ATHLETE CAROUSEL */}
+      <section id="sports" className="relative py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">
-                All-Year Thesis · 365 Days of Live Liquidity
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+                <Sparkles className="h-3.5 w-3.5" /> Top 5 Global Sports
               </span>
-              <h3 className="mt-1 text-xl font-extrabold text-[var(--ink)]">
-                Overlapping global seasons. Zero off-season drop-off.
-              </h3>
+              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+                Every arena. Every night.
+              </h2>
+              <p className="mt-2 max-w-xl text-sm text-[var(--muted)] sm:text-base">
+                Football, NBA Basketball, Formula 1 Racing, ATP Tennis, and UFC — live scores,
+                athlete storylines, and 1-click markets unified in one feed.
+              </p>
             </div>
-            <span className="text-xs font-semibold text-[var(--muted)]">
-              Built-in Statistical Edge Signals so anyone can play without knowing the sport
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => scrollCarousel(-1)}
+                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                aria-label="Scroll sports left"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                onClick={() => scrollCarousel(1)}
+                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                aria-label="Scroll sports right"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-5 space-y-2.5 overflow-x-auto">
-            <div className="grid min-w-[540px] grid-cols-16 items-center gap-1 text-[10px] font-bold text-[var(--muted)]">
-              <div className="col-span-4">Sport / Tour</div>
-              {["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"].map((m, i) => (
-                <div key={i} className="text-center">
-                  {m}
+          <div
+            ref={carouselRef}
+            className="no-scrollbar mt-10 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4"
+          >
+            {SPORTS_SHOWCASE.map((card) => (
+              <Link
+                key={card.id}
+                href="/app"
+                className="group squircle-lg relative h-[440px] w-[320px] shrink-0 snap-start overflow-hidden bg-[#080B14] shadow-xl sm:w-[390px]"
+              >
+                <img
+                  src={card.image}
+                  alt={card.sport}
+                  className="absolute inset-0 h-full w-full object-cover transition duration-700 ease-out group-hover:scale-108"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#05070D] via-[#05070D]/45 to-black/20" />
+
+                <div className="relative flex h-full flex-col justify-between p-6 text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur-md">
+                      {card.sport} · {card.seasonWindow}
+                    </span>
+                    <span className="rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-bold text-blue-300 backdrop-blur-md tabular-nums">
+                      {card.volume}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
+                      <ClubBadge code={card.homeCode} size={20} />
+                      <ClubBadge code={card.awayCode} size={20} />
+                      <span className="tabular-nums">{card.matchup}</span>
+                    </div>
+                    <div className="mt-2 text-xs font-semibold text-blue-300">{card.athletes}</div>
+                    <h3 className="mt-1.5 text-xl leading-snug font-extrabold text-white">
+                      {card.question}
+                    </h3>
+
+                    <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/10 px-4 py-2.5 backdrop-blur-md">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                          {card.edgeLabel}
+                        </div>
+                        <div className="text-lg font-extrabold text-emerald-300 tabular-nums">
+                          YES {card.yesCents}¢
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-slate-950 transition group-hover:bg-blue-500 group-hover:text-white">
+                        Trade
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 3: RAINMAKER-INSPIRED ZERO-FRICTION BENTO */}
+      <section id="how" className="py-20 sm:py-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+              Built for Match-Day Velocity
+            </span>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+              Zero spreadsheets. Pure instinct.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            <div className="gloss-card squircle-lg p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--yes-soft)] text-[var(--yes)]">
+                <Zap className="h-6 w-6" />
+              </div>
+              <h3 className="mt-5 text-xl font-extrabold text-[var(--ink)]">
+                1-Click USDC &amp; SOL Fills
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)]">
+                Tap YES or NO straight inside the social feed. Instant execution powered by
+                World.xyz with Polymarket and Kalshi routing next.
+              </p>
+            </div>
+
+            <div className="gloss-card squircle-lg p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <TrendingUp className="h-6 w-6" />
+              </div>
+              <h3 className="mt-5 text-xl font-extrabold text-[var(--ink)]">
+                Statistical Outcome Bias
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)]">
+                Don&apos;t know every lineup? Every market ships with a live historical model rating
+                and crowd-edge signal so anyone can trade pure speculation cleanly.
+              </p>
+            </div>
+
+            <div className="gloss-card squircle-lg p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--gold-soft)] text-[var(--gold)]">
+                <Flame className="h-6 w-6" />
+              </div>
+              <h3 className="mt-5 text-xl font-extrabold text-[var(--ink)]">
+                Hot Take → 0.1% Forever
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-[var(--muted)]">
+                Turn any group-chat prediction into a live tradeable market in 3 quick steps and
+                collect 0.1% creator rewards on every dollar traded.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 4: ALL-YEAR-ROUND 12-MONTH THESIS & $147B WAVE */}
+      <section id="seasons" className="py-20 sm:py-28">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12">
+          <div className="gloss-card squircle-lg p-7 sm:p-9 lg:col-span-7">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-bold text-[var(--yes)]">
+              Zero Off-Season Thesis
+            </span>
+            <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
+              365 days of overlapping sports liquidity.
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+              Single-sport apps die in the summer. SPARTA overlaps the top 5 global calendars so
+              live matches and high-volume markets never go quiet.
+            </p>
+
+            <div className="mt-6 space-y-3">
+              {YEAR_ROUND_MONTHS.map((row) => (
+                <div
+                  key={row.sport}
+                  className="gloss-surface squircle-sm flex items-center justify-between px-4 py-3 text-xs font-bold"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className={`h-2.5 w-2.5 rounded-full ${row.color}`} />
+                    <span className="text-[var(--ink)]">{row.sport}</span>
+                  </div>
+                  <div className="flex items-center gap-3 tabular-nums">
+                    <span className="text-[var(--muted)]">{row.months}</span>
+                    <span className="rounded-full bg-[var(--surface)] px-2.5 py-0.5 text-[var(--ink)]">
+                      {row.coverage}
+                    </span>
+                  </div>
                 </div>
               ))}
             </div>
-            {YEAR_ROUND_SEASONS.map((row) => (
+          </div>
+
+          <div className="gloss-card squircle-lg flex flex-col justify-between p-7 sm:p-9 lg:col-span-5">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                Market Viability · 2026
+              </span>
+              <div className="mt-4 text-5xl font-extrabold tracking-tight text-[var(--ink)] tabular-nums sm:text-6xl">
+                $147B
+                <span className="text-xl font-bold text-[var(--muted)]">/mo</span>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
+                Global prediction market volume surged 9× in 24 months — and{" "}
+                <strong className="text-[var(--ink)]">~70%</strong> of all retail activity is live
+                sports.
+              </p>
+            </div>
+
+            <div className="mt-8 space-y-3">
+              <div className="flex justify-between text-xs font-bold">
+                <span className="text-[var(--ink)]">Live Sports Share</span>
+                <span className="text-[var(--yes)] tabular-nums">70%</span>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-2)]">
+                <div className="h-full w-[70%] rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" />
+              </div>
+              <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-[var(--muted)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--yes)]" />
+                Verified official league oracles · Winnings stay private by default
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: SPARTA VS FANTASY FOOTBALL */}
+      <section id="compare" className="py-20 sm:py-28">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <div className="text-center">
+            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+              Why Fans Switch
+            </span>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+              Fantasy locks you in. SPARTA pays at full-time.
+            </h2>
+          </div>
+
+          <div className="gloss-card squircle-lg mt-10 overflow-hidden">
+            <div className="grid grid-cols-12 bg-[var(--surface-2)] px-5 py-4 text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+              <div className="col-span-4">Feature</div>
+              <div className="col-span-4 text-[var(--accent)]">SPARTA</div>
+              <div className="col-span-4">Fantasy / DFS</div>
+            </div>
+            {[
+              ["Payout Speed", "Instant at full-time whistle", "Locked for 9-month season"],
+              ["Pricing & Odds", "1¢–99¢ transparent crowd odds", "10%–15% hidden house rake"],
+              ["Creator / Host Cut", "0.1% creator rewards forever", "$0 paid to league hosts"],
+              ["Privacy", "Back calls publicly, hide P&L", "Public entry fees & slips"],
+            ].map(([feat, sparta, fantasy]) => (
               <div
-                key={row.sport}
-                className="grid min-w-[540px] grid-cols-16 items-center gap-1 text-xs"
+                key={feat}
+                className="grid grid-cols-12 items-center border-t border-[var(--border)] px-5 py-4 text-xs sm:text-sm"
               >
-                <div className="col-span-4 font-bold text-[var(--ink)]">
-                  {row.sport}{" "}
-                  <span className="font-medium text-[var(--muted)]">({row.months})</span>
+                <div className="col-span-4 font-bold text-[var(--ink)]">{feat}</div>
+                <div className="col-span-4 flex items-center gap-1.5 font-bold text-[var(--yes)]">
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>{sparta}</span>
                 </div>
-                {row.active.map((on, idx) => (
-                  <div
-                    key={idx}
-                    className="h-3 rounded-full"
-                    style={{
-                      backgroundColor: on ? row.color : "var(--surface-2)",
-                      opacity: on ? 0.9 : 0.7,
-                    }}
-                  />
-                ))}
+                <div className="col-span-4 flex items-center gap-1.5 text-[var(--muted)]">
+                  <X className="h-4 w-4 shrink-0 text-[var(--no)]" />
+                  <span>{fantasy}</span>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Market Viability, SPARTA vs Fantasy Sports & Business Model */}
-      <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-        <div className="grid gap-5 lg:grid-cols-12">
-          {/* Volume & Viability */}
-          <div className="gloss-card squircle-lg p-6 lg:col-span-5">
-            <span className="text-xs font-bold uppercase tracking-widest text-[var(--yes)]">
-              Market Viability · 2026
-            </span>
-            <h3 className="mt-2 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-              Sports drives the prediction boom.
-            </h3>
-            <div className="mt-5 grid grid-cols-2 gap-3 tabular-nums">
-              <div className="gloss-surface squircle-sm p-3.5">
-                <div className="text-2xl font-extrabold text-[var(--ink)]">$147B</div>
-                <div className="mt-0.5 text-[11px] font-medium text-[var(--muted)]">
-                  Monthly peak volume (Kalshi + Polymarket)
-                </div>
-              </div>
-              <div className="gloss-surface squircle-sm p-3.5">
-                <div className="text-2xl font-extrabold text-[var(--accent)]">~70%</div>
-                <div className="mt-0.5 text-[11px] font-medium text-[var(--muted)]">
-                  Share driven by live sports markets
-                </div>
-              </div>
+      {/* SECTION 6: MASSIVE FULL-SCREEN ANIMATED ARCHITECTURAL FOOTER */}
+      <footer className="relative flex min-h-[82vh] flex-col justify-between overflow-hidden bg-[#04060B] px-4 pt-20 pb-10 text-white sm:px-6">
+        {/* Animated Cobalt Spotlight + Subtle Stadium Grid */}
+        <div className="pointer-events-none absolute -top-32 left-1/3 h-[540px] w-[540px] rounded-full bg-blue-600/22 blur-[140px] animate-spotlight" />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, rgba(96,165,250,0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(96,165,250,0.5) 1px, transparent 1px)",
+            backgroundSize: "64px 64px",
+          }}
+        />
+
+        <div className="relative z-10 mx-auto w-full max-w-7xl">
+          {/* Top Callout */}
+          <div className="flex flex-col items-start justify-between gap-8 border-b border-white/10 pb-14 lg:flex-row lg:items-end">
+            <div>
+              <SpartaLogo size={42} variant="mono-light" />
+              <h2 className="mt-6 max-w-2xl text-4xl leading-[1.06] font-extrabold tracking-tight text-white sm:text-6xl">
+                Ready for kick-off?
+                <br />
+                <span className="text-blue-400">Put conviction behind every take.</span>
+              </h2>
             </div>
-            <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--ink-2)]">
-              <div className="flex justify-between">
-                <span className="font-semibold text-[var(--ink)]">Taker Fee Split</span>
-                <span className="font-bold tabular-nums">0.40% SPARTA · 0.10% Creator</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-semibold text-[var(--ink)]">Creator Market Boosts</span>
-                <span className="font-bold">Promoted feed slots</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="font-semibold text-[var(--ink)]">SPARTA Pro Feeds</span>
-                <span className="font-bold text-[var(--gold)]">Live xG + Sharp Flow</span>
-              </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/app"
+                className="gloss-cta inline-flex items-center gap-2 rounded-full px-8 py-4 text-sm font-extrabold sm:text-base"
+              >
+                Launch Live Feed
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/u/touchline"
+                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-4 text-sm font-bold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+              >
+                <Award className="h-4 w-4 text-amber-300" />
+                Top Creators
+              </Link>
             </div>
           </div>
 
-          {/* SPARTA vs Fantasy Football / Fantasy Sports */}
-          <div className="gloss-card squircle-lg p-6 lg:col-span-7">
-            <span className="text-xs font-bold uppercase tracking-widest text-[var(--gold)]">
-              Why SPARTA Wins
-            </span>
-            <h3 className="mt-2 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-              Better than Fantasy Football &amp; DFS.
-            </h3>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[var(--border)] text-[var(--muted)]">
-                  <tr>
-                    <th className="pb-2.5 font-bold">Experience</th>
-                    <th className="pb-2.5 font-bold text-[var(--accent)]">SPARTA</th>
-                    <th className="pb-2.5 font-bold">Fantasy Football / DFS</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)] font-medium">
-                  <tr>
-                    <td className="py-2.5 text-[var(--ink)]">Payout Speed</td>
-                    <td className="py-2.5 font-bold text-[var(--yes)]">Instant at full-time</td>
-                    <td className="py-2.5 text-[var(--muted)]">9-month season lockup</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 text-[var(--ink)]">Pricing</td>
-                    <td className="py-2.5 font-bold text-[var(--ink)]">Transparent 1¢–99¢ odds</td>
-                    <td className="py-2.5 text-[var(--muted)]">Hidden 10–15% house rake</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 text-[var(--ink)]">Creator / League Host</td>
-                    <td className="py-2.5 font-bold text-[var(--gold)]">Earns 0.1% of volume</td>
-                    <td className="py-2.5 text-[var(--muted)]">$0 to league admins</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2.5 text-[var(--ink)]">Live In-Play Action</td>
-                    <td className="py-2.5 font-bold text-[var(--ink)]">1-click bets every minute</td>
-                    <td className="py-2.5 text-[var(--muted)]">Static lineups locked</td>
-                  </tr>
-                </tbody>
-              </table>
+          {/* 4-Column Footer Navigation */}
+          <div className="grid grid-cols-2 gap-8 py-12 text-sm sm:grid-cols-4">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Product
+              </div>
+              <ul className="mt-4 space-y-2.5 text-slate-300">
+                <li>
+                  <Link href="/app" className="hover:text-white">
+                    Live Social Feed
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/app" className="hover:text-white">
+                    Create Market (0.1%)
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/u/touchline" className="hover:text-white">
+                    Creator Profiles
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Top 5 Sports
+              </div>
+              <ul className="mt-4 space-y-2.5 text-slate-300">
+                <li>Football (UCL · EPL)</li>
+                <li>NBA Basketball</li>
+                <li>Formula 1 Racing</li>
+                <li>ATP Tennis &amp; UFC</li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Venues &amp; Rails
+              </div>
+              <ul className="mt-4 space-y-2.5 text-slate-300">
+                <li className="inline-flex items-center gap-2">
+                  <WorldIcon size={16} /> World.xyz (Live)
+                </li>
+                <li className="inline-flex items-center gap-2 text-slate-400">
+                  <PolymarketIcon size={16} /> Polymarket (Soon)
+                </li>
+                <li className="inline-flex items-center gap-2 text-slate-400">
+                  <KalshiIcon size={16} /> Kalshi (Soon)
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Community
+              </div>
+              <ul className="mt-4 space-y-2.5 text-slate-300">
+                <li>
+                  <a
+                    href="https://x.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 hover:text-white"
+                  >
+                    <XLogoIcon size={14} /> Follow on X
+                  </a>
+                </li>
+                <li>
+                  <a
+                    href="https://sparta.kierkegaard.space"
+                    className="hover:text-white"
+                  >
+                    sparta.kierkegaard.space
+                  </a>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
-      </section>
 
-      {/* Final Glossy CTA Footer */}
-      <footer className="border-t border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 py-12 sm:flex-row sm:px-6">
-          <div>
-            <SpartaLogo size={34} subtitle="Trade the game." />
-            <p className="mt-2 text-xs text-[var(--muted)]">
-              Fast Solana settlement in USDC &amp; SOL · Powered by World &amp; Privy.
-            </p>
+        {/* Giant Architectural SPΛRTΛ Display Wordmark */}
+        <div className="relative z-10 mx-auto mt-6 w-full max-w-7xl">
+          <div className="flex justify-center opacity-15 transition duration-500 hover:opacity-30">
+            <img
+              src="/brand/4-wordmark-only.png"
+              alt="SPARTA"
+              className="w-full max-w-5xl object-contain select-none"
+            />
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/app?tab=brand"
-              className="gloss-card rounded-full px-4 py-2 text-xs font-semibold text-[var(--ink-2)]"
-            >
-              Brand Kit
-            </Link>
-            <Link
-              href="/app"
-              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold"
-            >
-              Launch SPARTA App
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-slate-500">
+            <span>© 2026 SPARTA. Trade the game. Back your takes.</span>
+            <span className="inline-flex items-center gap-2">
+              <UsdcIcon size={14} /> <SolIcon size={14} /> Built for Solana Sports Markets
+            </span>
           </div>
         </div>
       </footer>

@@ -4,21 +4,23 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
+  ArrowUpRight,
   Award,
   BadgeCheck,
   BarChart3,
   Bell,
   CheckCircle2,
   Coins,
+  Compass,
   EyeOff,
   Flame,
   Heart,
-  Home,
-  Lock,
   MessageCircle,
   Moon,
-  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
+  Radio,
   Repeat2,
   Send,
   Settings,
@@ -43,7 +45,14 @@ import {
   VenueCapabilities,
 } from "@/lib/types";
 import { SpartaLogo } from "./SpartaLogo";
-import { SolIcon, UsdcIcon, WorldIcon, XLogoIcon } from "./BrandIcons";
+import {
+  KalshiIcon,
+  PolymarketIcon,
+  SolIcon,
+  UsdcIcon,
+  WorldIcon,
+  XLogoIcon,
+} from "./BrandIcons";
 import type { AuthUser } from "./AuthModal";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
@@ -64,16 +73,12 @@ const MarketDetailDrawer = dynamic(
   () => import("./MarketDetailDrawer").then((m) => m.MarketDetailDrawer),
   { ssr: false }
 );
-const BrandKitView = dynamic(
-  () => import("./BrandKitView").then((m) => m.BrandKitView),
-  { ssr: false }
-);
 const CreateMarketFlow = dynamic(
   () => import("./CreateMarketFlow").then((m) => m.CreateMarketFlow),
   { ssr: false }
 );
 
-type AppTab = "feed" | "matches" | "create" | "portfolio" | "rewards" | "settings" | "brand";
+type AppTab = "feed" | "matches" | "create" | "portfolio" | "rewards" | "settings";
 type FeedFilter = "for-you" | "hot-takes" | "live";
 type PayToken = "USDC" | "SOL";
 
@@ -100,6 +105,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("for-you");
   const [dark, setDark] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // User & Settings
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -148,6 +154,8 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
     try {
+      const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
+      if (savedCollapsed === "1") setSidebarCollapsed(true);
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) setUser(JSON.parse(savedUser));
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
@@ -367,21 +375,30 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
   const formatStakeChip = (usd: number) =>
     payToken === "SOL" ? `${(usd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${usd}`;
 
+  const toggleSidebar = () => {
+    const next = !sidebarCollapsed;
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem("sparta_sidebar_collapsed", next ? "1" : "0");
+    } catch {
+      // ignore
+    }
+  };
+
   const navItems: Array<{ id: AppTab; label: string; icon: React.ElementType }> = [
-    { id: "feed", label: "Feed", icon: Home },
-    { id: "matches", label: "Live Matches", icon: Trophy },
+    { id: "feed", label: "Feed", icon: Compass },
+    { id: "matches", label: "Live Matches", icon: Radio },
     { id: "create", label: "Create Market", icon: Flame },
     { id: "portfolio", label: "Portfolio", icon: Wallet },
     { id: "rewards", label: "Creator Rewards", icon: Award },
     { id: "settings", label: "Settings", icon: Settings },
-    { id: "brand", label: "Brand Kit", icon: Palette },
   ];
 
   return (
     <div className="relative min-h-screen bg-[var(--bg)] text-[var(--ink)]">
       <AsciiMatrixTexture />
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[var(--border)] bg-[var(--bg)]/85 px-4 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-[var(--bg)]/85 px-4 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
         <Link href="/">
           <SpartaLogo size={30} />
         </Link>
@@ -402,22 +419,49 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
         </div>
       </header>
 
-      {/* Main 3-Column X-Like Shell */}
-      <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-3 py-4 sm:px-6 lg:grid-cols-12 lg:py-6">
-        {/* LEFT RAIL — X-Style Navigation */}
-        <aside className="hidden lg:col-span-3 lg:flex lg:flex-col lg:justify-between">
-          <div className="sticky top-6 space-y-5">
-            <div className="flex items-center justify-between px-2">
-              <Link href="/">
-                <SpartaLogo size={36} subtitle="Trade the game" />
+      {/* Main 3-Column Sticky Ergonomic Shell */}
+      <div className="mx-auto flex max-w-[1320px] items-start gap-6 px-3 py-4 sm:px-6 lg:py-6">
+        {/* LEFT RAIL — Sticky & Snappy Collapsible Navigation */}
+        <aside
+          className={`sticky top-5 hidden max-h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between overflow-y-auto no-scrollbar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
+            sidebarCollapsed ? "w-[74px]" : "w-[248px]"
+          }`}
+        >
+          <div className="space-y-4">
+            <div
+              className={`flex items-center ${
+                sidebarCollapsed ? "flex-col gap-2.5" : "justify-between px-1.5"
+              }`}
+            >
+              <Link href="/" title="SPARTA Home">
+                <SpartaLogo
+                  size={34}
+                  showWordmark={!sidebarCollapsed}
+                  subtitle={sidebarCollapsed ? undefined : "Trade the game"}
+                />
               </Link>
-              <button
-                onClick={toggleTheme}
-                className="gloss-card flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-2)] hover:text-[var(--ink)]"
-                aria-label="Toggle Light/Dark Mode"
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
+              <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? "flex-col" : ""}`}>
+                <button
+                  onClick={toggleTheme}
+                  className="gloss-card flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  aria-label="Toggle Light/Dark Mode"
+                  title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                >
+                  {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  onClick={toggleSidebar}
+                  className="gloss-card flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                  {sidebarCollapsed ? (
+                    <PanelLeftOpen className="h-3.5 w-3.5" />
+                  ) : (
+                    <PanelLeftClose className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <nav className="space-y-1">
@@ -428,14 +472,20 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                   <button
                     key={item.id}
                     onClick={() => setTab(item.id)}
-                    className={`squircle-sm flex w-full items-center gap-3 px-3.5 py-2.5 text-[15px] font-semibold transition ${
+                    title={sidebarCollapsed ? item.label : undefined}
+                    className={`squircle-sm flex w-full items-center transition ${
+                      sidebarCollapsed
+                        ? "justify-center p-2.5"
+                        : "gap-3 px-3.5 py-2.5 text-[14px] font-semibold"
+                    } ${
                       active
                         ? "gloss-card text-[var(--ink)]"
                         : "text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                     }`}
                   >
                     <Icon
-                      className={`h-[18px] w-[18px] ${
+                      strokeWidth={active ? 2.1 : 1.75}
+                      className={`h-[18px] w-[18px] shrink-0 ${
                         active
                           ? "text-[var(--accent)]"
                           : item.id === "create"
@@ -443,7 +493,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                             : "text-[var(--muted)]"
                       }`}
                     />
-                    {item.label}
+                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
               })}
@@ -451,45 +501,58 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
 
             <button
               onClick={() => setTab("create")}
-              className="gloss-cta flex w-full items-center justify-center gap-2 rounded-full py-3 text-sm font-bold"
+              title="Create Market · Earn 0.1%"
+              className={`gloss-cta flex w-full items-center justify-center rounded-full text-sm font-bold ${
+                sidebarCollapsed ? "h-11 w-11 mx-auto p-0" : "gap-2 py-2.5 px-4"
+              }`}
             >
-              <Plus className="h-4 w-4" />
-              Create Market · Earn 0.1%
+              <Plus className="h-4 w-4 shrink-0" />
+              {!sidebarCollapsed && <span>Create · Earn 0.1%</span>}
             </button>
 
             <Link
               href={`/u/${encodeURIComponent(user?.handle || "touchline")}`}
-              className="gloss-surface squircle-sm flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
+              title="Share Profile & Referral Link"
+              className={`gloss-surface squircle-sm flex w-full items-center text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)] ${
+                sidebarCollapsed ? "justify-center p-2.5" : "justify-between px-3.5 py-2.5"
+              }`}
             >
-              <span>Share Profile &amp; Referral Link</span>
-              <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+              {!sidebarCollapsed && <span className="truncate">Profile &amp; Referral</span>}
+              <Share2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
             </Link>
 
-            {/* Privy Account Pill */}
+            {/* Account Pill */}
             <button
               onClick={() => setAuthOpen(true)}
-              className="gloss-card squircle-md flex w-full items-center justify-between p-3 text-left"
+              title={user ? `${user.displayName} (@${user.handle})` : "Sign in"}
+              className={`gloss-card squircle-md flex w-full items-center text-left ${
+                sidebarCollapsed ? "justify-center p-2" : "justify-between p-2.5"
+              }`}
             >
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
                   {user ? user.avatarInitials : "SP"}
                 </div>
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-[var(--ink)]">
-                    {user ? user.displayName : "Sign in"}
+                {!sidebarCollapsed && (
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-[var(--ink)]">
+                      {user ? user.displayName : "Sign in"}
+                    </div>
+                    <div className="truncate text-[11px] text-[var(--muted)]">
+                      {user ? `@${user.handle}` : "Google · Solana · Privy"}
+                    </div>
                   </div>
-                  <div className="truncate text-xs text-[var(--muted)]">
-                    {user ? `@${user.handle}` : "Google · Wallet · Privy"}
-                  </div>
-                </div>
+                )}
               </div>
-              <SlidersHorizontal className="h-4 w-4 text-[var(--muted)]" />
+              {!sidebarCollapsed && (
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+              )}
             </button>
           </div>
         </aside>
 
         {/* CENTER COLUMN — Default X-Like Social Feed & Active Views */}
-        <main className="relative z-10 min-w-0 space-y-4 pb-24 lg:col-span-6 lg:pb-12">
+        <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-24 lg:pb-12">
           {loading && !feed ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
@@ -506,8 +569,6 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                 </div>
               ))}
             </div>
-          ) : tab === "brand" ? (
-            <BrandKitView />
           ) : tab === "feed" ? (
             <>
               {/* X-Style Sticky Feed Tabs + Quick 1-Click Bar */}
@@ -713,10 +774,13 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                         )}
                       </div>
 
-                      {/* Post Body */}
-                      <p className="mt-3 text-[15px] leading-relaxed text-[var(--ink)]">
+                      {/* Post Body — Clickable to Full Post Detail & Comments */}
+                      <Link
+                        href={`/app/post/${encodeURIComponent(post.id)}`}
+                        className="mt-3 block text-[15px] leading-relaxed text-[var(--ink)] transition hover:text-[var(--accent)]"
+                      >
                         {post.body}
-                      </p>
+                      </Link>
 
                       {/* Hot Take -> Turn into a Market Suggestion! */}
                       {isHotTakeWithoutMarket && (
@@ -806,21 +870,30 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                 </div>
 
                                 <div className="mt-2 flex items-start justify-between gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedMarketDetail(mk)}
-                                    className="text-left text-sm font-bold text-[var(--ink)] hover:text-[var(--accent)]"
+                                  <Link
+                                    href={`/app/market/${encodeURIComponent(mk.id)}`}
+                                    className="text-left text-sm font-bold text-[var(--ink)] transition hover:text-[var(--accent)]"
                                   >
                                     {mk.question}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setSelectedMarketDetail(mk)}
-                                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)] shadow-xs hover:bg-[var(--accent-soft)]"
-                                  >
-                                    <BarChart3 className="h-3 w-3" />
-                                    Chart &amp; Book
-                                  </button>
+                                  </Link>
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedMarketDetail(mk)}
+                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
+                                      title="Quick chart preview"
+                                    >
+                                      <BarChart3 className="h-3 w-3" />
+                                      Quick
+                                    </button>
+                                    <Link
+                                      href={`/app/market/${encodeURIComponent(mk.id)}`}
+                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                                    >
+                                      Market
+                                      <ArrowUpRight className="h-3 w-3" />
+                                    </Link>
+                                  </div>
                                 </div>
 
                                 {/* 1-Click Order Buttons */}
@@ -907,14 +980,13 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                           <span className="tabular-nums">{post.likes + (liked ? 1 : 0)}</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => setPostBody(`@${post.authorHandle} `)}
+                        <Link
+                          href={`/app/post/${encodeURIComponent(post.id)}`}
                           className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                         >
                           <MessageCircle className="h-4 w-4" />
                           <span className="tabular-nums">{post.replies}</span>
-                        </button>
+                        </Link>
 
                         {/* Repost / Retweet */}
                         <button
@@ -1304,9 +1376,9 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
           )}
         </main>
 
-        {/* RIGHT RAIL — 1-Click Trade Bar, Live Scores & Sports Venues */}
-        <aside className="hidden space-y-4 lg:col-span-3 lg:block">
-          <div className="sticky top-6 space-y-4">
+        {/* RIGHT RAIL — Sticky 1-Click Trade Bar, Live Scores & Partner Venues */}
+        <aside className="sticky top-5 hidden max-h-[calc(100vh-2.5rem)] w-[296px] shrink-0 space-y-4 overflow-y-auto no-scrollbar xl:block">
+          <div className="space-y-4">
             {/* 1-Click Quick Controls */}
             <div className="gloss-card squircle-md p-4">
               <div className="flex items-center justify-between">
@@ -1323,10 +1395,10 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                   <button
                     key={tok}
                     onClick={() => setPayToken(tok)}
-                    className={`squircle-sm flex items-center justify-center gap-1.5 border py-2 text-xs font-bold ${
+                    className={`squircle-sm flex items-center justify-center gap-1.5 py-2 text-xs font-bold transition ${
                       payToken === tok
-                        ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
-                        : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                        ? "bg-[var(--accent-soft)] text-[var(--ink)] ring-1 ring-[var(--accent)]/40"
+                        : "bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
                     {tok === "USDC" ? <UsdcIcon size={16} /> : <SolIcon size={16} />}
@@ -1340,7 +1412,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                   <button
                     key={amt}
                     onClick={() => setDefaultStakeUsd(amt)}
-                    className={`rounded-lg py-1.5 text-xs font-bold tabular-nums ${
+                    className={`rounded-lg py-1.5 text-xs font-bold tabular-nums transition ${
                       defaultStakeUsd === amt
                         ? "bg-[var(--ink)] text-[var(--bg)]"
                         : "bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1370,7 +1442,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                   <button
                     key={m.id}
                     onClick={() => setSelectedMatch(m)}
-                    className="gloss-surface squircle-sm w-full p-2.5 text-left transition hover:border-[var(--border-strong)]"
+                    className="gloss-surface squircle-sm w-full p-2.5 text-left transition hover:bg-[var(--surface-3)]"
                   >
                     <div className="flex items-center justify-between text-[10px] font-bold">
                       <span className="truncate text-[var(--muted)]">{m.league}</span>
@@ -1396,26 +1468,30 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                 <TrendingUp className="h-3.5 w-3.5 text-[var(--accent)]" />
                 Sports Venues
               </div>
-              <div className="mt-2.5 space-y-2 text-xs">
+              <div className="mt-3 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-[var(--ink)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <WorldIcon size={14} className="text-[var(--yes)]" /> World (Default)
+                  <span className="inline-flex items-center gap-2">
+                    <WorldIcon size={18} /> World.xyz
                   </span>
-                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] text-[var(--yes)]">
+                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes)]">
                     LIVE
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[var(--muted)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="h-3 w-3" /> Polymarket
+                <div className="flex items-center justify-between text-[var(--ink-2)]">
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <PolymarketIcon size={18} /> Polymarket
                   </span>
-                  <span className="text-[10px] font-semibold">Soon</span>
+                  <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                    Soon
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-[var(--muted)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Lock className="h-3 w-3" /> Kalshi
+                <div className="flex items-center justify-between text-[var(--ink-2)]">
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <KalshiIcon size={18} /> Kalshi
                   </span>
-                  <span className="text-[10px] font-semibold">Soon</span>
+                  <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                    Soon
+                  </span>
                 </div>
               </div>
             </div>
@@ -1424,10 +1500,10 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
       </div>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-[var(--border)] bg-[var(--surface)]/95 py-2 backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around bg-[var(--surface)]/95 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur-xl lg:hidden">
         {[
-          { id: "feed" as const, icon: Home, label: "Feed" },
-          { id: "matches" as const, icon: Trophy, label: "Live" },
+          { id: "feed" as const, icon: Compass, label: "Feed" },
+          { id: "matches" as const, icon: Radio, label: "Live" },
           { id: "create" as const, icon: Flame, label: "Create" },
           { id: "portfolio" as const, icon: Wallet, label: "Portfolio" },
           { id: "settings" as const, icon: Settings, label: "Settings" },
