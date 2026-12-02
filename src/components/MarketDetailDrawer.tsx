@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { ShieldCheck, TrendingUp, X, Zap } from "lucide-react";
 import { Market } from "@/lib/types";
 import { getVenueAdapter } from "@/lib/venues";
+import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { WorldIcon } from "./BrandIcons";
 
 interface MarketDetailDrawerProps {
@@ -59,6 +60,8 @@ export function MarketDetailDrawer({
     if (!market) return null;
     return getVenueAdapter(market.venue).getOrderBook(market);
   }, [market]);
+
+  const signal = useMemo(() => (market ? computeOutcomeSignal(market) : null), [market]);
 
   if (!market || !book) return null;
 
@@ -332,6 +335,25 @@ export function MarketDetailDrawer({
             </div>
           </div>
         </div>
+
+        {/* Statistical Outcome Rating & Historical Decision Model */}
+        {signal && (
+          <div className="gloss-card squircle-md mt-4 p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold uppercase tracking-wider text-[var(--accent)]">
+                SPARTA Outcome Rating · {signal.confidence} Confidence
+              </span>
+              <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-bold text-[var(--accent)] tabular-nums">
+                Model {Math.round(signal.modelYesProb * 100)}% YES · +{signal.edgePct}%{" "}
+                {signal.recommendedSide.toUpperCase()} Edge
+              </span>
+            </div>
+            <p className="mt-2 leading-relaxed text-[var(--ink-2)]">{signal.summary}</p>
+            <div className="mt-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
+              Historical sample: {signal.historicalSample} comparable fixtures · Built for pure edge speculation
+            </div>
+          </div>
+        )}
 
         {/* Oracle Verifier Rules */}
         <div className="gloss-card squircle-md mt-4 p-4 text-xs">

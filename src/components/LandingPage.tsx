@@ -18,6 +18,7 @@ import { MonochromeTexture } from "./MonochromeTexture";
 import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
 import { LIVE_SEASONS } from "@/lib/sports-assets";
+import { YEAR_ROUND_SEASONS } from "@/lib/outcome-model";
 
 export function LandingPage() {
   const [dark, setDark] = useState(false);
@@ -400,6 +401,54 @@ export function LandingPage() {
               <div className="mt-1 text-[11px] text-white/75 tabular-nums">{s.volumeLabel}</div>
             </Link>
           ))}
+        </div>
+        {/* All-Year-Round Overlapping Seasons Thesis (Zero Off-Season) */}
+        <div className="gloss-card squircle-lg mt-6 p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-[var(--accent)]">
+                All-Year Thesis · 365 Days of Live Liquidity
+              </span>
+              <h3 className="mt-1 text-xl font-extrabold text-[var(--ink)]">
+                Overlapping global seasons. Zero off-season drop-off.
+              </h3>
+            </div>
+            <span className="text-xs font-semibold text-[var(--muted)]">
+              Built-in Statistical Edge Signals so anyone can play without knowing the sport
+            </span>
+          </div>
+
+          <div className="mt-5 space-y-2.5 overflow-x-auto">
+            <div className="grid min-w-[540px] grid-cols-16 items-center gap-1 text-[10px] font-bold text-[var(--muted)]">
+              <div className="col-span-4">Sport / Tour</div>
+              {["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"].map((m, i) => (
+                <div key={i} className="text-center">
+                  {m}
+                </div>
+              ))}
+            </div>
+            {YEAR_ROUND_SEASONS.map((row) => (
+              <div
+                key={row.sport}
+                className="grid min-w-[540px] grid-cols-16 items-center gap-1 text-xs"
+              >
+                <div className="col-span-4 font-bold text-[var(--ink)]">
+                  {row.sport}{" "}
+                  <span className="font-medium text-[var(--muted)]">({row.months})</span>
+                </div>
+                {row.active.map((on, idx) => (
+                  <div
+                    key={idx}
+                    className="h-3 rounded-full"
+                    style={{
+                      backgroundColor: on ? row.color : "var(--surface-2)",
+                      opacity: on ? 0.9 : 0.7,
+                    }}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 

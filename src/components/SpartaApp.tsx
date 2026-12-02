@@ -48,6 +48,7 @@ import type { AuthUser } from "./AuthModal";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
+import { computeOutcomeSignal } from "@/lib/outcome-model";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -456,6 +457,14 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
               Create Market · Earn 0.1%
             </button>
 
+            <Link
+              href={`/u/${encodeURIComponent(user?.handle || "touchline")}`}
+              className="gloss-surface squircle-sm flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
+            >
+              <span>Share Profile &amp; Referral Link</span>
+              <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+            </Link>
+
             {/* Privy Account Pill */}
             <button
               onClick={() => setAuthOpen(true)}
@@ -644,13 +653,21 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                           </div>
                           <div>
                             <div className="flex items-center gap-1 text-sm font-bold text-[var(--ink)]">
-                              <span>{post.authorName}</span>
+                              <Link
+                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                                className="hover:text-[var(--accent)] hover:underline"
+                              >
+                                {post.authorName}
+                              </Link>
                               {post.authorTier !== "Open" && (
                                 <BadgeCheck className="h-4 w-4 text-[var(--accent)]" />
                               )}
-                              <span className="font-medium text-[var(--muted)]">
+                              <Link
+                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                                className="font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                              >
                                 @{post.authorHandle}
-                              </span>
+                              </Link>
                             </div>
                             <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
                               <span className="tabular-nums">
@@ -736,6 +753,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                             const yesPct = Math.round(mk.yesPrice * 100);
                             const noPct = Math.round(mk.noPrice * 100);
                             const isPool = mk.status === "commit_vault";
+                            const sig = computeOutcomeSignal(mk);
 
                             return (
                               <div
@@ -853,6 +871,10 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                 )}
 
                                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
+                                    Signal: {Math.round(sig.modelYesProb * 100)}% YES (+{sig.edgePct}%{" "}
+                                    {sig.recommendedSide.toUpperCase()})
+                                  </span>
                                   <span className="inline-flex items-center gap-1">
                                     <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
                                     {mk.resolutionSource.split("·")[0].trim()}
