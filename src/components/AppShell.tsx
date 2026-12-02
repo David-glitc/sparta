@@ -16,9 +16,10 @@ import {
   Plus,
   Radio,
   Settings,
-  Share2,
   SlidersHorizontal,
   Sun,
+  Trophy,
+  User,
   Wallet,
 } from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
@@ -41,10 +42,11 @@ const NotificationsDrawer = dynamic(
 
 const NAV_ITEMS = [
   { id: "feed", label: "Feed", href: "/app", icon: Compass },
-  { id: "matches", label: "Live Matches", href: "/app?tab=matches", icon: Radio },
-  { id: "create", label: "Create Market", href: "/app?tab=create", icon: Flame },
+  { id: "matches", label: "Matches", href: "/app?tab=matches", icon: Radio },
+  { id: "leaderboard", label: "Leaderboard", href: "/app?tab=leaderboard", icon: Trophy },
+  { id: "create", label: "Create", href: "/app?tab=create", icon: Flame },
   { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
-  { id: "rewards", label: "Creator Rewards", href: "/app?tab=rewards", icon: Award },
+  { id: "rewards", label: "Rewards", href: "/app?tab=rewards", icon: Award },
   { id: "settings", label: "Settings", href: "/app?tab=settings", icon: Settings },
 ] as const;
 
@@ -322,14 +324,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 {!collapsed && <span>{dark ? "Light" : "Dark"}</span>}
               </button>
               <Link
-                href={`/u/${encodeURIComponent(user?.handle || onboardingProfile?.handle || "touchline")}`}
-                title="Profile & Referral Link"
+                href="/app/profile"
+                prefetch
+                title="My Profile & PnL Cards"
                 className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)] ${
                   collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
                 }`}
               >
-                <Share2 className="h-4 w-4 text-[var(--accent)]" />
-                {!collapsed && <span>Profile</span>}
+                <User className="h-4 w-4 text-[var(--accent)]" />
+                {!collapsed && <span>My Profile</span>}
               </Link>
             </div>
 
@@ -345,7 +348,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <PackAvatar
-                  packId={onboardingProfile?.avatarId || "spartan-blue"}
+                  packId={onboardingProfile?.avatarId || "av-1"}
                   size={collapsed ? 32 : 34}
                 />
                 {!collapsed && (

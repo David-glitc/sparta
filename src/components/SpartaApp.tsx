@@ -21,6 +21,7 @@ import {
   PanelLeftOpen,
   Plus,
   Radio,
+  RefreshCw,
   Repeat2,
   Send,
   Settings,
@@ -61,6 +62,8 @@ import { PackAvatar } from "./AvatarPacks";
 import type { OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
+import { LeaderboardView } from "./LeaderboardView";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -89,7 +92,7 @@ const CreateMarketFlow = dynamic(
   { ssr: false }
 );
 
-type AppTab = "feed" | "matches" | "create" | "portfolio" | "rewards" | "settings";
+type AppTab = "feed" | "matches" | "leaderboard" | "create" | "portfolio" | "rewards" | "settings";
 type FeedFilter = "for-you" | "hot-takes" | "live";
 type PayToken = "USDC" | "SOL";
 
@@ -146,6 +149,7 @@ export function SpartaApp({
   // Data (hydrated instantly from SSR initialFeed — zero blank skeleton flash!)
   const [feed, setFeed] = useState<FeedPayload | null>(initialFeed);
   const [loading, setLoading] = useState(!initialFeed);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedMarketDetail, setSelectedMarketDetail] = useState<Market | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -348,6 +352,7 @@ export function SpartaApp({
           ? `${(defaultStakeUsd / SOL_PRICE_USD).toFixed(3)} SOL`
           : `$${defaultStakeUsd} USDC`;
 
+      playFillSound();
       showToast(
         `Instant Fill · ${outcome.toUpperCase()} @ ${(data.averagePrice * 100).toFixed(0)}¢`,
         `${displayAmount} → ${Number(data.shares).toFixed(1)} shares · Max win $${Number(data.shares).toFixed(2)}`,
@@ -389,6 +394,7 @@ export function SpartaApp({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ toHandle, amount, token: payToken }),
       });
+      playTipSound();
       showToast(
         `Tipped @${toHandle}`,
         `Sent ${amount} ${payToken} straight from the feed`,
@@ -540,10 +546,28 @@ export function SpartaApp({
                   ))}
                 </div>
 
-                {/* Inline 1-Click Token & Stake Pill */}
+                {/* Inline 1-Click Token, Stake & Live Refresh Flywheel */}
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => setPayToken(payToken === "USDC" ? "SOL" : "USDC")}
+                    type="button"
+                    onClick={async () => {
+                      playRefreshSound();
+                      setRefreshing(true);
+                      await loadFeed();
+                      setTimeout(() => setRefreshing(false), 450);
+                      showToast("Odds Refreshed", "Synced latest live prices & scores", "accent");
+                    }}
+                    className="gloss-surface inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)]"
+                    title="Refresh live odds"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin text-[var(--accent)]" : ""}`} />
+                    <span className="hidden sm:inline">Live</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      playClickSound();
+                      setPayToken(payToken === "USDC" ? "SOL" : "USDC");
+                    }}
                     className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)]"
                     title="Switch payment token"
                   >
@@ -1070,6 +1094,8 @@ export function SpartaApp({
                 })}
               </div>
             </>
+          ) : tab === "leaderboard" ? (
+            <LeaderboardView />
           ) : tab === "matches" ? (
             <div className="space-y-4">
               <div className="flex flex-wrap items-end justify-between gap-2">

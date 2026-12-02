@@ -19,6 +19,7 @@ import {
   Zap,
 } from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
+import { ScrollReveal, CountUpNumber } from "./ScrollReveal";
 import {
   KalshiIcon,
   PolymarketIcon,
@@ -394,38 +395,40 @@ export function LandingPage() {
       </div>
 
       {/* SECTION 2: FULL-SCREEN EDITORIAL SPORTS & ATHLETE CAROUSEL */}
-      <section id="sports" className="relative py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-                <Sparkles className="h-3.5 w-3.5" /> Top 5 Global Sports
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
-                Every arena. Every night.
-              </h2>
-              <p className="mt-2 max-w-xl text-sm text-[var(--muted)] sm:text-base">
-                Football, NBA Basketball, Formula 1 Racing, ATP Tennis, and UFC — live scores,
-                athlete storylines, and 1-click markets unified in one feed.
-              </p>
+      <section id="sports" className="relative flex min-h-[88vh] items-center py-20 sm:py-28">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+                  <Sparkles className="h-3.5 w-3.5" /> Top 5 Global Sports
+                </span>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+                  Every arena. Every night.
+                </h2>
+                <p className="mt-2 max-w-xl text-sm text-[var(--muted)] sm:text-base">
+                  Football, NBA Basketball, Formula 1 Racing, ATP Tennis, and UFC — live scores,
+                  athlete storylines, and 1-click markets unified in one feed.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => scrollCarousel(-1)}
+                  className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                  aria-label="Scroll sports left"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={() => scrollCarousel(1)}
+                  className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                  aria-label="Scroll sports right"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => scrollCarousel(-1)}
-                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
-                aria-label="Scroll sports left"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={() => scrollCarousel(1)}
-                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
-                aria-label="Scroll sports right"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+          </ScrollReveal>
 
           <div
             ref={carouselRef}
@@ -488,19 +491,22 @@ export function LandingPage() {
       </section>
 
       {/* SECTION 3: RAINMAKER-INSPIRED ZERO-FRICTION BENTO */}
-      <section id="how" className="py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-              Built for Match-Day Velocity
-            </span>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
-              Zero spreadsheets. Pure instinct.
-            </h2>
-          </div>
+      <section id="how" className="flex min-h-[78vh] items-center py-20 sm:py-28">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                Built for Match-Day Velocity
+              </span>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+                Zero spreadsheets. Pure instinct.
+              </h2>
+            </div>
+          </ScrollReveal>
 
           <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={60}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--yes-soft)] text-[var(--yes)]">
                 <Zap className="h-6 w-6" />
               </div>
@@ -511,9 +517,11 @@ export function LandingPage() {
                 Tap YES or NO straight inside the social feed. Instant execution powered by
                 World.xyz with Polymarket and Kalshi routing next.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
 
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={150}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
                 <TrendingUp className="h-6 w-6" />
               </div>
@@ -524,9 +532,11 @@ export function LandingPage() {
                 Don&apos;t know every lineup? Every market ships with a live historical model rating
                 and crowd-edge signal so anyone can trade pure speculation cleanly.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
 
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={240}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--gold-soft)] text-[var(--gold)]">
                 <Flame className="h-6 w-6" />
               </div>
@@ -537,7 +547,8 @@ export function LandingPage() {
                 Turn any group-chat prediction into a live tradeable market in 3 quick steps and
                 collect 0.1% creator rewards on every dollar traded.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -584,7 +595,7 @@ export function LandingPage() {
                 Market Viability · 2026
               </span>
               <div className="mt-4 text-5xl font-extrabold tracking-tight text-[var(--ink)] tabular-nums sm:text-6xl">
-                $147B
+                <CountUpNumber target={147} prefix="$" suffix="B" />
                 <span className="text-xl font-bold text-[var(--muted)]">/mo</span>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
