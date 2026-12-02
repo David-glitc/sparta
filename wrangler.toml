@@ -1,8 +1,22 @@
 name = "sparta-solana"
+main = ".open-next/worker.js"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
-[[d1_databases]]
-binding = "SPARTA_DB"
-database_name = "sparta-db"
-database_id = "SET_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[[routes]]
+pattern = "sparta.kierkegaard.space"
+custom_domain = true
+
+[observability]
+enabled = true
+
+# Blocked by Cloudflare account D1 limit (10/10 databases in use, error 7406).
+# Uncomment and set database_id once a D1 slot is freed or upgraded:
+# [[d1_databases]]
+# binding = "SPARTA_DB"
+# database_name = "sparta-db"
+# database_id = "SET_YOUR_CLOUDFLARE_D1_DATABASE_ID"
