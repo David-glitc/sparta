@@ -93,6 +93,9 @@ export function MarketDetailPageClient({
   const [timeframe, setTimeframe] = useState<"1H" | "6H" | "24H" | "ALL">("6H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<"yes" | "no">("yes");
+  const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
+  const [orderType, setOrderType] = useState<"market" | "limit">("market");
+  const [limitCents, setLimitCents] = useState<number>(Math.round(initialMarket.yesPrice * 100));
   const [payToken, setPayToken] = useState<"USDC" | "SOL">("USDC");
   const [stakeUsd, setStakeUsd] = useState<number>(25);
   const [submitting, setSubmitting] = useState(false);
@@ -122,7 +125,12 @@ export function MarketDetailPageClient({
   const yesPct = Math.round(market.yesPrice * 100);
   const noPct = Math.round(market.noPrice * 100);
 
-  const activePrice = outcome === "yes" ? market.yesPrice : market.noPrice;
+  const activePrice =
+    orderType === "limit"
+      ? Math.max(0.01, Math.min(0.99, limitCents / 100))
+      : outcome === "yes"
+        ? market.yesPrice
+        : market.noPrice;
   const estShares = activePrice > 0 ? stakeUsd / activePrice : 0;
   const estProfit = Math.max(0, estShares - stakeUsd);
 
@@ -160,9 +168,10 @@ export function MarketDetailPageClient({
         body: JSON.stringify({
           idempotencyKey: idemKey,
           marketId: market.id,
-          side: "buy",
+          side: tradeSide,
           outcome,
-          type: "market",
+          type: orderType,
+          limitPrice: orderType === "limit" ? activePrice : undefined,
           amountUsd: stakeUsd,
           maxSlippageBps: 100,
           mode: "simulation",
@@ -582,6 +591,68 @@ export function MarketDetailPageClient({
                 <Zap className="h-3.5 w-3.5" /> 1-Click Fill
               </span>
             </div>
+
+            {/* Buy / Sell + Market / Limit Switcher */}
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="flex rounded-xl bg-[var(--surface-2)] p-1 text-xs font-bold">
+                {(["buy", "sell"] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setTradeSide(s)}
+                    className={`rounded-lg px-3 py-1 capitalize transition ${
+                      tradeSide === s ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              <div className="flex rounded-xl bg-[var(--surface-2)] p-1 text-xs font-bold">
+                {(["market", "limit"] as const).map((tp) => (
+                  <button
+                    key={tp}
+                    type="button"
+                    onClick={() => {
+                      setOrderType(tp);
+                      setLimitCents(outcome === "yes" ? yesPct : noPct);
+                    }}
+                    className={`rounded-lg px-2.5 py-1 capitalize transition ${
+                      orderType === tp
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {tp}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {orderType === "limit" && (
+              <div className="gloss-surface squircle-sm mt-3 flex items-center justify-between px-3 py-2 text-xs font-bold">
+                <span className="text-[var(--muted)]">Target Limit Price</span>
+                <div className="flex items-center gap-2 tabular-nums">
+                  <button
+                    type="button"
+                    onClick={() => setLimitCents((c) => Math.max(1, c - 1))}
+                    className="h-6 w-6 rounded-md bg-[var(--surface)] text-[var(--ink)]"
+                  >
+                    −
+                  </button>
+                  <span className="w-9 text-center text-sm font-extrabold text-[var(--accent)]">
+                    {limitCents}¢
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setLimitCents((c) => Math.min(99, c + 1))}
+                    className="h-6 w-6 rounded-md bg-[var(--surface)] text-[var(--ink)]"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* Outcome Selector */}
             <div className="mt-3.5 grid grid-cols-2 gap-2">
