@@ -144,7 +144,27 @@ const YEAR_ROUND_MONTHS = [
 export function LandingPage() {
   const [dark, setDark] = useState(false);
   const [scrollY, setScrollY] = useState(0);
+  const [newsletterEmail, setNewsletterEmail] = useState("");
+  const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const carouselRef = useRef<HTMLDivElement>(null);
+
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    setNewsletterStatus("sending");
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: newsletterEmail, source: "landing" }),
+      });
+      if (!res.ok) throw new Error("invalid");
+      setNewsletterStatus("done");
+      setNewsletterEmail("");
+    } catch {
+      setNewsletterStatus("error");
+    }
+  };
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
@@ -624,6 +644,61 @@ export function LandingPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5B: MATCH-DAY EDGE NEWSLETTER SUBSCRIPTION */}
+      <section className="pb-20 sm:pb-24">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6">
+          <div className="gloss-card squircle-lg p-7 text-center sm:p-10">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+              <Sparkles className="h-3.5 w-3.5" /> Match-Day Edge Brief
+            </span>
+            <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
+              Get 3 sharp sports signals every weekend.
+            </h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-[var(--muted)]">
+              Historical outcome ratings, early venue launches, and top creator markets — straight
+              to your inbox. Zero spam.
+            </p>
+            <form
+              onSubmit={handleNewsletterSubmit}
+              className="mx-auto mt-6 flex max-w-md flex-col gap-2.5 sm:flex-row"
+            >
+              <input
+                type="email"
+                required
+                value={newsletterEmail}
+                onChange={(e) => {
+                  setNewsletterEmail(e.target.value);
+                  if (newsletterStatus !== "idle") setNewsletterStatus("idle");
+                }}
+                placeholder="you@domain.com"
+                className="squircle-sm flex-1 bg-[var(--surface-2)] px-4 py-3 text-sm font-medium text-[var(--ink)] outline-none ring-1 ring-transparent focus:ring-[var(--accent)]"
+              />
+              <button
+                type="submit"
+                disabled={newsletterStatus === "sending"}
+                className="gloss-cta rounded-full px-6 py-3 text-sm font-extrabold disabled:opacity-50"
+              >
+                {newsletterStatus === "sending"
+                  ? "Joining..."
+                  : newsletterStatus === "done"
+                    ? "Subscribed ✓"
+                    : "Subscribe"}
+              </button>
+            </form>
+            {newsletterStatus === "done" && (
+              <p className="mt-3 text-xs font-bold text-[var(--yes)]">
+                You&apos;re in — watch your inbox before the next match day.
+              </p>
+            )}
+            {newsletterStatus === "error" && (
+              <p className="mt-3 text-xs font-bold text-[var(--no)]">
+                Please enter a valid email address.
+              </p>
+            )}
           </div>
         </div>
       </section>

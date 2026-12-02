@@ -56,11 +56,22 @@ import {
 import type { AuthUser } from "./AuthModal";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
+import { StardustBackdrop } from "./StardustBackdrop";
+import { PackAvatar } from "./AvatarPacks";
+import type { OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
+const OnboardingModal = dynamic(
+  () => import("./OnboardingModal").then((m) => m.OnboardingModal),
+  { ssr: false }
+);
+const NotificationsDrawer = dynamic(
+  () => import("./NotificationsDrawer").then((m) => m.NotificationsDrawer),
+  { ssr: false }
+);
 const MatchCentreDrawer = dynamic(
   () => import("./MatchCentreDrawer").then((m) => m.MatchCentreDrawer),
   { ssr: false }
@@ -106,6 +117,12 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("for-you");
   const [dark, setDark] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
+  const [hideBalance, setHideBalance] = useState(false);
+  const [userBalanceUsd, setUserBalanceUsd] = useState<number>(1240.5);
 
   // User & Settings
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -156,6 +173,12 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
     try {
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
+      const savedOnb = localStorage.getItem("sparta_onboarding_v1");
+      if (savedOnb) {
+        setOnboardingProfile(JSON.parse(savedOnb));
+      } else if (!localStorage.getItem("sparta_onboarding_dismissed")) {
+        setTimeout(() => setOnboardingOpen(true), 900);
+      }
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) setUser(JSON.parse(savedUser));
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
@@ -283,6 +306,20 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
         `${displayAmount} → ${Number(data.shares).toFixed(1)} shares · Max win $${Number(data.shares).toFixed(2)}`,
         "yes"
       );
+      setUserBalanceUsd((b) => Math.max(0, Number((b - defaultStakeUsd).toFixed(2))));
+      setLocalAlerts((prev) => [
+        {
+          id: `fill_${Date.now()}`,
+          type: "fill",
+          title: `Filled ${outcome.toUpperCase()} @ ${(data.averagePrice * 100).toFixed(0)}¢`,
+          body: `${displayAmount} on "${market.question}" → Max payout $${Number(data.shares).toFixed(2)}`,
+          marketId: market.id,
+          priority: "high",
+          createdAt: new Date().toISOString(),
+          read: false,
+        },
+        ...prev,
+      ]);
       await loadFeed();
     } catch (err) {
       showToast(
@@ -394,15 +431,44 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
     { id: "settings", label: "Settings", icon: Settings },
   ];
 
+  const allAlerts = useMemo(
+    () => [...localAlerts, ...(feed?.alerts ?? [])],
+    [localAlerts, feed?.alerts]
+  );
+  const unreadAlertCount = useMemo(
+    () => allAlerts.filter((a) => !a.read).length,
+    [allAlerts]
+  );
+
+  const handleMarkAllRead = () => {
+    setLocalAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+    setFeed((prev) =>
+      prev ? { ...prev, alerts: prev.alerts.map((a) => ({ ...a, read: true })) } : prev
+    );
+  };
+
   return (
     <div className="relative min-h-screen bg-[var(--bg)] text-[var(--ink)]">
       <AsciiMatrixTexture />
+      <StardustBackdrop />
       {/* Mobile Top Header */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-[var(--bg)]/85 px-4 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
         <Link href="/">
           <SpartaLogo size={30} />
         </Link>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setNotificationsOpen(true)}
+            className="gloss-card relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)]"
+            aria-label="Notifications"
+          >
+            <Bell className="h-4 w-4" />
+            {unreadAlertCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--live)] text-[9px] font-extrabold text-white">
+                {Math.min(9, unreadAlertCount)}
+              </span>
+            )}
+          </button>
           <button
             onClick={toggleTheme}
             className="gloss-card flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)]"
@@ -414,7 +480,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
             onClick={() => setAuthOpen(true)}
             className="gloss-cta rounded-full px-3.5 py-1.5 text-xs font-semibold"
           >
-            {user ? `@${user.handle}` : "Sign in"}
+            {user ? `@${user.handle}` : onboardingProfile ? `@${onboardingProfile.handle}` : "Sign in"}
           </button>
         </div>
       </header>
@@ -521,25 +587,76 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
               <Share2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
             </Link>
 
-            {/* Account Pill */}
+            {/* Notifications & Subtle USD Balance Pill */}
             <button
-              onClick={() => setAuthOpen(true)}
-              title={user ? `${user.displayName} (@${user.handle})` : "Sign in"}
+              onClick={() => setNotificationsOpen(true)}
+              title="Live Notifications"
+              className={`gloss-surface squircle-sm flex w-full items-center text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)] ${
+                sidebarCollapsed ? "relative justify-center p-2.5" : "justify-between px-3.5 py-2.5"
+              }`}
+            >
+              <span className="inline-flex items-center gap-2">
+                <Bell className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                {!sidebarCollapsed && <span>Notifications</span>}
+              </span>
+              {unreadAlertCount > 0 && (
+                <span className="rounded-full bg-[var(--live)] px-1.5 py-0.5 text-[10px] font-extrabold text-white tabular-nums">
+                  {unreadAlertCount}
+                </span>
+              )}
+            </button>
+
+            {!sidebarCollapsed && (
+              <div className="gloss-surface squircle-sm flex items-center justify-between px-3.5 py-2.5">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                    Available USD
+                  </div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+                    <span className="text-sm font-extrabold text-[var(--ink)]">
+                      {hideBalance ? "••••••" : `$${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                    </span>
+                    {!hideBalance && (
+                      <span className="text-[10px] font-bold text-[var(--yes)]">+$142.80</span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHideBalance(!hideBalance)}
+                  className="rounded-full p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                  title="Toggle balance privacy"
+                >
+                  <EyeOff className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            {/* Account & Avatar Pack Pill */}
+            <button
+              onClick={() => (onboardingProfile ? setAuthOpen(true) : setOnboardingOpen(true))}
+              title={user ? `${user.displayName} (@${user.handle})` : "Setup profile & avatar"}
               className={`gloss-card squircle-md flex w-full items-center text-left ${
                 sidebarCollapsed ? "justify-center p-2" : "justify-between p-2.5"
               }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
-                  {user ? user.avatarInitials : "SP"}
-                </div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <PackAvatar packId={onboardingProfile?.avatarId || "spartan-blue"} size={36} />
                 {!sidebarCollapsed && (
                   <div className="min-w-0">
                     <div className="truncate text-sm font-bold text-[var(--ink)]">
-                      {user ? user.displayName : "Sign in"}
+                      {user
+                        ? user.displayName
+                        : onboardingProfile
+                          ? `@${onboardingProfile.handle}`
+                          : "Pick Avatar"}
                     </div>
                     <div className="truncate text-[11px] text-[var(--muted)]">
-                      {user ? `@${user.handle}` : "Google · Solana · Privy"}
+                      {user
+                        ? `@${user.handle}`
+                        : onboardingProfile
+                          ? `${onboardingProfile.favoriteSports.slice(0, 2).join(" · ")}`
+                          : "10s Setup · Avatar Pack"}
                     </div>
                   </div>
                 )}
@@ -872,7 +989,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                 <div className="mt-2 flex items-start justify-between gap-2">
                                   <Link
                                     href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                    className="text-left text-sm font-bold text-[var(--ink)] transition hover:text-[var(--accent)]"
+                                    className="text-left text-[16px] leading-snug font-extrabold tracking-[-0.015em] text-[var(--ink)] transition hover:text-[var(--accent)]"
                                   >
                                     {mk.question}
                                   </Link>
@@ -896,7 +1013,7 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                   </div>
                                 </div>
 
-                                {/* 1-Click Order Buttons */}
+                                {/* 1-Click Order Buttons with Subtle USD Payout Value */}
                                 {isPool ? (
                                   <div className="mt-3 grid grid-cols-3 gap-2">
                                     <button
@@ -922,23 +1039,33 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                   <div className="mt-3 grid grid-cols-2 gap-2.5">
                                     <button
                                       onClick={() => executeOneClickOrder(mk, "yes")}
-                                      className="gloss-pill-yes squircle-sm flex items-center justify-between px-3.5 py-2.5 text-sm font-bold tabular-nums"
+                                      className="gloss-pill-yes squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
                                     >
-                                      <span className="inline-flex items-center gap-1.5">
-                                        <Zap className="h-3.5 w-3.5" />
-                                        YES · {formatStakeChip(defaultStakeUsd)}
+                                      <span className="flex flex-col items-start leading-tight">
+                                        <span className="inline-flex items-center gap-1">
+                                          <Zap className="h-3.5 w-3.5" />
+                                          YES · {formatStakeChip(defaultStakeUsd)}
+                                        </span>
+                                        <span className="text-[10px] font-semibold opacity-75">
+                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.yesPrice)).toFixed(0)}
+                                        </span>
                                       </span>
-                                      <span>{yesPct}¢</span>
+                                      <span className="text-base">{yesPct}¢</span>
                                     </button>
                                     <button
                                       onClick={() => executeOneClickOrder(mk, "no")}
-                                      className="gloss-pill-no squircle-sm flex items-center justify-between px-3.5 py-2.5 text-sm font-bold tabular-nums"
+                                      className="gloss-pill-no squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
                                     >
-                                      <span className="inline-flex items-center gap-1.5">
-                                        <Zap className="h-3.5 w-3.5" />
-                                        NO · {formatStakeChip(defaultStakeUsd)}
+                                      <span className="flex flex-col items-start leading-tight">
+                                        <span className="inline-flex items-center gap-1">
+                                          <Zap className="h-3.5 w-3.5" />
+                                          NO · {formatStakeChip(defaultStakeUsd)}
+                                        </span>
+                                        <span className="text-[10px] font-semibold opacity-75">
+                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.noPrice)).toFixed(0)}
+                                        </span>
                                       </span>
-                                      <span>{noPct}¢</span>
+                                      <span className="text-base">{noPct}¢</span>
                                     </button>
                                   </div>
                                 )}
@@ -964,6 +1091,20 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                           })}
                         </div>
                       )}
+
+                      {/* Chatty Social Accent — Live Inline Reply Preview */}
+                      <Link
+                        href={`/app/post/${encodeURIComponent(post.id)}`}
+                        className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)]/70 px-3 py-2 text-xs transition hover:bg-[var(--surface-2)]"
+                      >
+                        <span className="truncate text-[var(--ink-2)]">
+                          <span className="font-bold text-[var(--ink)]">@xg_oracle:</span>{" "}
+                          &ldquo;Still clean value under 65¢ — backing this live.&rdquo;
+                        </span>
+                        <span className="shrink-0 font-bold text-[var(--accent)]">
+                          {post.replies} replies →
+                        </span>
+                      </Link>
 
                       {/* X-Style Engagement & Tip Action Bar */}
                       <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs font-semibold text-[var(--muted)]">
@@ -1582,6 +1723,39 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
         defaultStakeLabel={formatStakeChip(defaultStakeUsd)}
         onClose={() => setSelectedMarketDetail(null)}
         onOneClickBet={executeOneClickOrder}
+      />
+
+      <NotificationsDrawer
+        open={notificationsOpen}
+        alerts={allAlerts}
+        onClose={() => setNotificationsOpen(false)}
+        onMarkAllRead={handleMarkAllRead}
+      />
+
+      <OnboardingModal
+        open={onboardingOpen}
+        onClose={() => {
+          setOnboardingOpen(false);
+          try {
+            localStorage.setItem("sparta_onboarding_dismissed", "1");
+          } catch {
+            // ignore
+          }
+        }}
+        onComplete={(profile) => {
+          setOnboardingProfile(profile);
+          setOnboardingOpen(false);
+          try {
+            localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
+          } catch {
+            // ignore
+          }
+          showToast(
+            `Welcome @${profile.handle}`,
+            `Feed tuned for ${profile.favoriteSports.slice(0, 3).join(", ")}`,
+            "accent"
+          );
+        }}
       />
     </div>
   );
