@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Flame, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Flame, Shield, Star } from "@/components/icons";
 import { ClubBadge } from "./ClubBadge";
 
 interface CreateMarketFlowProps {
@@ -307,7 +307,7 @@ export function CreateMarketFlow({
           </div>
 
           <div className="flex items-center gap-2 rounded-2xl bg-[var(--yes-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--yes)]">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
+            <Shield className="h-4 w-4 shrink-0" />
             <span>Verified by {source} · You earn 0.1% on every trade.</span>
           </div>
 
@@ -325,7 +325,7 @@ export function CreateMarketFlow({
               onClick={handleSubmit}
               className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-bold"
             >
-              <Sparkles className="h-4 w-4" />
+              <Star className="h-4 w-4" />
               {submitting ? "Launching..." : "Launch Market & Post to Feed"}
             </button>
           </div>

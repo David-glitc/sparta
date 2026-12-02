@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, CheckCheck, Flame, TrendingUp, X, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, CheckCircle, Flame, TrendingUp, X, Zap } from "@/components/icons";
 import { AlertItem } from "@/lib/types";
 
 export function NotificationsDrawer({
@@ -31,7 +31,7 @@ export function NotificationsDrawer({
               onClick={onMarkAllRead}
               className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)]"
             >
-              <CheckCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
+              <CheckCircle className="h-3.5 w-3.5 text-[var(--yes)]" />
               Mark read
             </button>
             <button

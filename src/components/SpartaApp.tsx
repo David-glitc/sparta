@@ -3,38 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {
-  ArrowUpRight,
-  Award,
-  BadgeCheck,
-  BarChart3,
-  Bell,
-  CheckCircle2,
-  Coins,
-  Compass,
-  EyeOff,
-  Flame,
-  Heart,
-  MessageCircle,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Radio,
-  Repeat2,
-  Send,
-  Settings,
-  Share2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  Trophy,
-  UserPlus,
-  Wallet,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, Award, BarChart2, Bell, CheckCircle, ChevronsLeft, ChevronsRight, Compass, CreditCard, DollarSign, EyeOff, Flame, Heart, MessageCircle, Moon, Plus, Radio, Repeat, Send, Settings, Share2, Shield, Sliders, Star, Sun, TrendingUp, UserPlus, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -473,7 +442,7 @@ export function SpartaApp({
     { id: "feed", label: "Feed", icon: Compass },
     { id: "matches", label: "Live Matches", icon: Radio },
     { id: "create", label: "Create Market", icon: Flame },
-    { id: "portfolio", label: "Portfolio", icon: Wallet },
+    { id: "portfolio", label: "Portfolio", icon: CreditCard },
     { id: "rewards", label: "Creator Rewards", icon: Award },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -693,7 +662,7 @@ export function SpartaApp({
                                 {post.authorName}
                               </Link>
                               {post.authorTier !== "Open" && (
-                                <BadgeCheck className="h-4 w-4 text-[var(--accent)]" />
+                                <CheckCircle className="h-4 w-4 text-[var(--accent)]" />
                               )}
                               <Link
                                 href={`/u/${encodeURIComponent(post.authorHandle)}`}
@@ -758,7 +727,7 @@ export function SpartaApp({
                       {isHotTakeWithoutMarket && (
                         <div className="gloss-surface squircle-md mt-3.5 flex flex-wrap items-center justify-between gap-3 p-3.5">
                           <div className="flex items-center gap-2">
-                            <Sparkles className="h-4 w-4 shrink-0 text-[var(--gold)]" />
+                            <Star className="h-4 w-4 shrink-0 text-[var(--gold)]" />
                             <div>
                               <div className="text-xs font-bold text-[var(--ink)]">
                                 Hot take without a market yet
@@ -855,7 +824,7 @@ export function SpartaApp({
                                       className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
                                       title="Quick chart preview"
                                     >
-                                      <BarChart3 className="h-3 w-3" />
+                                      <BarChart2 className="h-3 w-3" />
                                       Quick
                                     </button>
                                     <Link
@@ -951,7 +920,7 @@ export function SpartaApp({
                                     {sig.recommendedSide.toUpperCase()})
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
+                                    <Shield className="h-3.5 w-3.5 text-[var(--yes)]" />
                                     {mk.resolutionSource.split("·")[0].trim()}
                                   </span>
                                   <span>Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
@@ -1016,7 +985,7 @@ export function SpartaApp({
                             repostedIds[post.id] ? "text-[var(--yes)]" : ""
                           }`}
                         >
-                          <Repeat2 className="h-4 w-4" />
+                          <Repeat className="h-4 w-4" />
                           <span className="tabular-nums">
                             {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
                           </span>
@@ -1031,7 +1000,7 @@ export function SpartaApp({
                             }
                             className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[var(--gold)] transition hover:bg-[var(--gold-soft)]"
                           >
-                            <Coins className="h-4 w-4" />
+                            <DollarSign className="h-4 w-4" />
                             <span>Tip</span>
                           </button>
 
@@ -1599,7 +1568,7 @@ export function SpartaApp({
               }`}
             >
               {toast.tone === "yes" ? (
-                <CheckCircle2 className="h-5 w-5" />
+                <CheckCircle className="h-5 w-5" />
               ) : (
                 <Bell className="h-5 w-5" />
               )}

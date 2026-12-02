@@ -2,22 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Award,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Flame,
-  Moon,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  X,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Flame, Moon, Shield, Star, Sun, TrendingUp, X, Zap } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import {
   KalshiIcon,
@@ -399,7 +384,7 @@ export function LandingPage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-                <Sparkles className="h-3.5 w-3.5" /> Top 5 Global Sports
+                <Star className="h-3.5 w-3.5" /> Top 5 Global Sports
               </span>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
                 Every arena. Every night.
@@ -603,7 +588,7 @@ export function LandingPage() {
                 <div className="h-full w-[70%] rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" />
               </div>
               <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-[var(--muted)]">
-                <ShieldCheck className="h-4 w-4 text-[var(--yes)]" />
+                <Shield className="h-4 w-4 text-[var(--yes)]" />
                 Verified official league oracles · Winnings stay private by default
               </div>
             </div>
@@ -659,7 +644,7 @@ export function LandingPage() {
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="gloss-card squircle-lg p-7 text-center sm:p-10">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-              <Sparkles className="h-3.5 w-3.5" /> Match-Day Edge Brief
+              <Star className="h-3.5 w-3.5" /> Match-Day Edge Brief
             </span>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
               Get 3 sharp sports signals every weekend.

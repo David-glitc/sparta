@@ -2,24 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  BadgeCheck,
-  CheckCircle2,
-  Coins,
-  EyeOff,
-  Heart,
-  MessageCircle,
-  Moon,
-  Repeat2,
-  Send,
-  Share2,
-  ShieldCheck,
-  Sun,
-  UserPlus,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CheckCircle, DollarSign, EyeOff, Heart, MessageCircle, Moon, Repeat, Send, Share2, Shield, Sun, UserPlus, Zap } from "@/components/icons";
 import { Market, Match, SocialPost } from "@/lib/types";
 import { SpartaLogo } from "./SpartaLogo";
 import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
@@ -255,7 +238,7 @@ export function PostDetailClient({
                     {post.authorName}
                   </Link>
                   {post.authorTier !== "Open" && (
-                    <BadgeCheck className="h-4 w-4 text-[var(--accent)]" />
+                    <CheckCircle className="h-4 w-4 text-[var(--accent)]" />
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-xs text-[var(--muted)]">
@@ -358,7 +341,7 @@ export function PostDetailClient({
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <WorldIcon size={14} /> World.xyz ·{" "}
-                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes)]" />{" "}
+                        <Shield className="h-3.5 w-3.5 text-[var(--yes)]" />{" "}
                         {mk.resolutionSource.split("·")[0].trim()}
                       </span>
                     </div>
@@ -391,7 +374,7 @@ export function PostDetailClient({
                 reposted ? "text-[var(--yes)]" : ""
               }`}
             >
-              <Repeat2 className="h-4 w-4" />
+              <Repeat className="h-4 w-4" />
               <span>{reposted ? "Reposted" : "Repost"}</span>
             </button>
             <button
@@ -399,7 +382,7 @@ export function PostDetailClient({
               onClick={handleTip}
               className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold-soft)] px-3 py-1.5 text-[var(--gold)] transition hover:brightness-105"
             >
-              <Coins className="h-4 w-4" />
+              <DollarSign className="h-4 w-4" />
               Tip {payToken}
             </button>
             <button
@@ -458,7 +441,7 @@ export function PostDetailClient({
                     <div>
                       <div className="flex items-center gap-1 text-sm font-bold text-[var(--ink)]">
                         <span>{c.authorName}</span>
-                        {c.verified && <BadgeCheck className="h-3.5 w-3.5 text-[var(--accent)]" />}
+                        {c.verified && <CheckCircle className="h-3.5 w-3.5 text-[var(--accent)]" />}
                         <span className="font-medium text-[var(--muted)]">@{c.authorHandle}</span>
                         <span className="text-[var(--faint)]">· {c.createdAtLabel}</span>
                       </div>
@@ -502,7 +485,7 @@ export function PostDetailClient({
       {toast && (
         <div className="animate-fill-pop fixed bottom-6 right-4 z-50">
           <div className="gloss-card squircle-md flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-[var(--ink)]">
-            <CheckCircle2 className="h-4 w-4 text-[var(--yes)]" />
+            <CheckCircle className="h-4 w-4 text-[var(--yes)]" />
             {toast}
           </div>
         </div>

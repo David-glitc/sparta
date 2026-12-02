@@ -2,21 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowLeft,
-  BarChart3,
-  CheckCircle2,
-  Clock,
-  Flame,
-  Info,
-  Moon,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  Zap,
-} from "lucide-react";
+import { Activity, ArrowLeft, BarChart2, CheckCircle, Clock, Flame, Info, Moon, Shield, Star, Sun, TrendingUp, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
 import { SpartaLogo } from "./SpartaLogo";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
@@ -410,7 +396,7 @@ export function MarketDetailPageClient({
           <section className="gloss-card squircle-lg p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-                <Sparkles className="h-4 w-4" />
+                <Star className="h-4 w-4" />
                 Statistical Outcome Bias &amp; Edge Model
               </div>
               <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--accent)] tabular-nums">
@@ -458,7 +444,7 @@ export function MarketDetailPageClient({
             <div className="gloss-card squircle-lg p-5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  <BarChart2 className="h-3.5 w-3.5 text-[var(--accent)]" />
                   Order Book Depth
                 </span>
                 <span className="text-[11px] font-bold text-[var(--muted)] tabular-nums">
@@ -563,7 +549,7 @@ export function MarketDetailPageClient({
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-[var(--muted)]">
               <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
-                <ShieldCheck className="h-4 w-4 text-[var(--yes)]" />
+                <Shield className="h-4 w-4 text-[var(--yes)]" />
                 Verified Source: {market.resolutionSource}
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -786,7 +772,7 @@ export function MarketDetailPageClient({
       {toast && (
         <div className="animate-fill-pop fixed bottom-6 right-4 z-50">
           <div className="gloss-card squircle-md flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-[var(--ink)]">
-            <CheckCircle2 className="h-4 w-4 text-[var(--yes)]" />
+            <CheckCircle className="h-4 w-4 text-[var(--yes)]" />
             {toast}
           </div>
         </div>

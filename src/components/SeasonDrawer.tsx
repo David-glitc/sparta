@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, ShieldCheck, X, Zap } from "lucide-react";
+import { CheckCircle, Shield, X, Zap } from "@/components/icons";
 import { SeasonBanner } from "@/lib/sports-assets";
 import { Market } from "@/lib/types";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
@@ -69,7 +69,7 @@ export function SeasonDrawer({
 
         {/* Oracle Verifier Strip */}
         <div className="gloss-card squircle-md mt-4 flex items-center gap-2.5 p-3.5 text-xs">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--yes)]" />
+          <Shield className="h-4 w-4 shrink-0 text-[var(--yes)]" />
           <div>
             <span className="font-bold text-[var(--ink)]">Oracle Verifier: </span>
             <span className="text-[var(--muted)]">{season.oracleFeed}</span>
@@ -141,7 +141,7 @@ export function SeasonDrawer({
                 <p className="mt-2 text-xs text-[var(--ink-2)]">{pm.summary}</p>
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-[11px]">
                   <span className="inline-flex items-center gap-1 font-bold text-[var(--yes)]">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <CheckCircle className="h-3.5 w-3.5" />
                     {pm.resolvedOutcome}
                   </span>
                   <span className="text-[var(--muted)]">{pm.oracleSource}</span>

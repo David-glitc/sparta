@@ -4,23 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  Award,
-  Bell,
-  Compass,
-  EyeOff,
-  Flame,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Radio,
-  Settings,
-  Share2,
-  SlidersHorizontal,
-  Sun,
-  Wallet,
-} from "lucide-react";
+import { Award, Bell, ChevronsLeft, ChevronsRight, Compass, CreditCard, EyeOff, Flame, Moon, Plus, Radio, Settings, Share2, Sliders, Sun } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
@@ -43,7 +27,7 @@ const NAV_ITEMS = [
   { id: "feed", label: "Feed", href: "/app", icon: Compass },
   { id: "matches", label: "Live Matches", href: "/app?tab=matches", icon: Radio },
   { id: "create", label: "Create Market", href: "/app?tab=create", icon: Flame },
-  { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
+  { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: CreditCard },
   { id: "rewards", label: "Creator Rewards", href: "/app?tab=rewards", icon: Award },
   { id: "settings", label: "Settings", href: "/app?tab=settings", icon: Settings },
 ] as const;
@@ -190,9 +174,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
+                  <ChevronsRight className="h-4 w-4" />
                 ) : (
-                  <PanelLeftClose className="h-4 w-4" />
+                  <ChevronsLeft className="h-4 w-4" />
                 )}
               </button>
             </div>
@@ -368,7 +352,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               {!collapsed && (
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                <Sliders className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
               )}
             </button>
           </div>
@@ -384,7 +368,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           { id: "feed", href: "/app", icon: Compass, label: "Feed" },
           { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Live" },
           { id: "create", href: "/app?tab=create", icon: Flame, label: "Create" },
-          { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
+          { id: "portfolio", href: "/app?tab=portfolio", icon: CreditCard, label: "Portfolio" },
           { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
         ].map((item) => {
           const Icon = item.icon;

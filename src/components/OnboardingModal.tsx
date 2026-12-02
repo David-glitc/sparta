@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Star, X } from "@/components/icons";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 
 export interface OnboardingProfile {
@@ -87,7 +87,7 @@ export function OnboardingModal({
         </button>
 
         <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
-          <Sparkles className="h-3.5 w-3.5" />
+          <Star className="h-3.5 w-3.5" />
           Quick Setup · Step {step} of 2
         </div>
 

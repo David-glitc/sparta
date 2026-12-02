@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ShieldCheck, TrendingUp, X, Zap } from "lucide-react";
+import { Shield, TrendingUp, X, Zap } from "@/components/icons";
 import { Market } from "@/lib/types";
 import { getVenueAdapter } from "@/lib/venues";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
@@ -358,7 +358,7 @@ export function MarketDetailDrawer({
         {/* Oracle Verifier Rules */}
         <div className="gloss-card squircle-md mt-4 p-4 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-[var(--yes)]">
-            <ShieldCheck className="h-4 w-4" />
+            <Shield className="h-4 w-4" />
             Verified Resolution Source: {market.resolutionSource}
           </div>
           <p className="mt-1.5 leading-relaxed text-[var(--ink-2)]">{market.resolutionRule}</p>

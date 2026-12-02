@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Award, BadgeCheck, EyeOff, Share2, Sparkles, TrendingUp, Users } from "lucide-react";
+import { Award, CheckCircle, EyeOff, Share2, Star, TrendingUp, Users } from "@/components/icons";
 import { getSpartaState } from "@/lib/store";
 import { SpartaLogo } from "@/components/SpartaLogo";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
@@ -77,7 +77,7 @@ export default async function UserProfilePage({
               <div>
                 <div className="flex items-center gap-1.5 text-2xl font-extrabold text-[var(--ink)]">
                   <span>@{clean}</span>
-                  <BadgeCheck className="h-5 w-5 text-[var(--accent)]" />
+                  <CheckCircle className="h-5 w-5 text-[var(--accent)]" />
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1">
@@ -127,7 +127,7 @@ export default async function UserProfilePage({
         {/* Shareable Referral Card */}
         <section className="gloss-card squircle-lg p-6">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-            <Sparkles className="h-4 w-4" /> Referral Program
+            <Star className="h-4 w-4" /> Referral Program
           </div>
           <h2 className="mt-1.5 text-xl font-extrabold text-[var(--ink)]">
             Invite friends with @{clean}&apos;s link
