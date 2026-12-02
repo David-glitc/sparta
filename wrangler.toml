@@ -14,9 +14,7 @@ custom_domain = true
 [observability]
 enabled = true
 
-# Blocked by Cloudflare account D1 limit (10/10 databases in use, error 7406).
-# Uncomment and set database_id once a D1 slot is freed or upgraded:
-# [[d1_databases]]
-# binding = "SPARTA_DB"
-# database_name = "sparta-db"
-# database_id = "SET_YOUR_CLOUDFLARE_D1_DATABASE_ID"
+[[d1_databases]]
+binding = "SPARTA_DB"
+database_name = "sparta-db"
+database_id = "21af545e-a52e-47a0-ad4b-f532e539752c"
