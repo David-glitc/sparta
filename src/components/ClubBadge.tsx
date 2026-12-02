@@ -37,8 +37,8 @@ interface ClubBadgeProps {
 
 /**
  * Identity Badge:
- * - Football: 3-color circular tricolor flag + full club name (e.g. Arsenal, Bayern Munich).
- * - Basketball, Tennis, F1, UFC: Crisp Sport Icon (no flags!) + full team/athlete name.
+ * - Football: Iconic geometric club shield crest with primary/secondary kit colors + crisp monogram + full club name.
+ * - Basketball, Tennis, F1, UFC: Crisp Sport Icon (no flags/shields) + full team/athlete name.
  */
 export function ClubBadge({
   code,
@@ -55,6 +55,7 @@ export function ClubBadge({
     sport ?? NON_FOOTBALL_SPORT_BY_CODE[code.toUpperCase()] ?? "football";
   const isFootball = resolvedSport === "football";
   const displayLabel = name || (showFullName ? club.name : club.code);
+  const mono = club.code.slice(0, 3).toUpperCase();
 
   return (
     <span className={`inline-flex items-center gap-1.5 select-none ${className}`}>
@@ -68,34 +69,33 @@ export function ClubBadge({
           aria-label={displayLabel}
         >
           <defs>
-            <clipPath id={`clip-${uid}`}>
-              <circle cx="18" cy="18" r="16.5" />
+            <clipPath id={`shield-${uid}`}>
+              <path d="M18 2.5L31 7.2V17.4C31 25.1 25.4 30.8 18 33.5C10.6 30.8 5 25.1 5 17.4V7.2L18 2.5Z" />
             </clipPath>
-            <linearGradient
-              id={`gloss-${uid}`}
-              x1="18"
-              y1="1"
-              x2="18"
-              y2="20"
-              gradientUnits="userSpaceOnUse"
-            >
-              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.42" />
-              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-            </linearGradient>
           </defs>
-          <g clipPath={`url(#clip-${uid})`}>
-            <rect x="0" y="0" width="12.2" height="36" fill={club.colors[0]} />
-            <rect x="12" y="0" width="12.2" height="36" fill={club.colors[1]} />
-            <rect x="24" y="0" width="12" height="36" fill={club.colors[2]} />
-            <ellipse cx="18" cy="9" rx="14" ry="8" fill={`url(#gloss-${uid})`} />
+          <g clipPath={`url(#shield-${uid})`}>
+            <rect x="0" y="0" width="36" height="36" fill={club.colors[0]} />
+            <path d="M18 0H36V36H18Z" fill={club.colors[2]} fillOpacity="0.28" />
+            <path d="M0 24L36 12V16L0 28Z" fill={club.colors[1]} fillOpacity="0.32" />
           </g>
-          <circle
-            cx="18"
-            cy="18"
-            r="16.5"
-            stroke="rgba(15, 23, 42, 0.16)"
-            strokeWidth="1.2"
+          <path
+            d="M18 2.5L31 7.2V17.4C31 25.1 25.4 30.8 18 33.5C10.6 30.8 5 25.1 5 17.4V7.2L18 2.5Z"
+            stroke="rgba(255,255,255,0.45)"
+            strokeWidth="1.5"
           />
+          <text
+            x="18"
+            y="21"
+            textAnchor="middle"
+            fill="#FFFFFF"
+            fontSize="9.5"
+            fontWeight="900"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+            letterSpacing="-0.3"
+            style={{ textShadow: "0 1px 2px rgba(0,0,0,0.65)" }}
+          >
+            {mono}
+          </text>
         </svg>
       ) : (
         <span

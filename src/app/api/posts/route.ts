@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSocialPost } from "@/lib/store";
-import { persistPostToD1 } from "@/lib/d1";
+import { incrementPostReactionD1, persistPostToD1 } from "@/lib/d1";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, "posts", 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Too many posts — slow down slightly." }, { status: 429 });
+  }
   try {
     const body = await req.json();
     if (!body.body || String(body.body).trim().length < 2) {
@@ -14,7 +19,7 @@ export async function POST(req: NextRequest) {
       body: String(body.body),
       taggedMarketIds: Array.isArray(body.taggedMarketIds) ? body.taggedMarketIds : [],
     });
-    void persistPostToD1({
+    await persistPostToD1({
       id: post.id,
       authorHandle: post.authorHandle,
       authorName: post.authorName,
@@ -27,5 +32,27 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to publish post";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  const rl = checkRateLimit(req, "post-react", 60, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+  try {
+    const body = (await req.json()) as {
+      postId?: string;
+      action?: "like" | "unlike" | "repost" | "unrepost";
+    };
+    if (!body.postId || !body.action) {
+      return NextResponse.json({ error: "postId and action required" }, { status: 400 });
+    }
+    const field = body.action.includes("like") ? "likes" : "reposts";
+    const delta = body.action.startsWith("un") ? -1 : 1;
+    const savedToD1 = await incrementPostReactionD1(body.postId, field, delta);
+    return NextResponse.json({ ok: true, savedToD1 });
+  } catch {
+    return NextResponse.json({ error: "Invalid reaction payload" }, { status: 400 });
   }
 }

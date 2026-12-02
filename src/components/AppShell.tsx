@@ -21,11 +21,14 @@ import {
   Trophy,
   User,
   Wallet,
+  X,
 } from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
+import { PwaInstallPill } from "./PwaInstallPill";
+import { playClickSound } from "@/lib/sound";
 import type { AuthUser } from "./AuthModal";
 import type { OnboardingProfile } from "./OnboardingModal";
 import { AlertItem } from "@/lib/types";
@@ -58,6 +61,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOrbOpen, setMobileOrbOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -132,12 +136,13 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <AsciiMatrixTexture />
       <StardustBackdrop />
 
-      {/* Mobile Persistent Top Header */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-[var(--bg)]/85 px-4 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
+      {/* Mobile Persistent Top Header with PWA Install CTA */}
+      <header className="sticky top-0 z-40 flex h-13 items-center justify-between bg-[var(--bg)]/88 px-3.5 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
         <Link href="/app">
-          <SpartaLogo size={32} />
+          <SpartaLogo size={28} />
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <PwaInstallPill compact />
           <button
             onClick={() => setNotificationsOpen(true)}
             className="gloss-card relative flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-2)]"
@@ -157,12 +162,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <button
-            onClick={() => setAuthOpen(true)}
-            className="gloss-cta rounded-full px-3.5 py-1.5 text-xs font-bold"
-          >
-            {user ? `@${user.handle}` : onboardingProfile ? `@${onboardingProfile.handle}` : "Sign in"}
-          </button>
+          <Link href="/app/profile" prefetch className="shrink-0">
+            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={30} />
+          </Link>
         </div>
       </header>
 
@@ -381,32 +383,80 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <div className="relative z-10 min-w-0 flex-1">{children}</div>
       </div>
 
-      {/* Persistent Mobile Bottom Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around bg-[var(--surface)]/95 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur-xl lg:hidden">
-        {[
-          { id: "feed", href: "/app", icon: Compass, label: "Feed" },
-          { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Live" },
-          { id: "create", href: "/app?tab=create", icon: Flame, label: "Create" },
-          { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
-          { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = pathname === "/app" && activeTab === item.id;
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              prefetch
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold ${
-                active ? "text-[var(--accent)]" : "text-[var(--muted)]"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Non-Generic Floating Right-Side 3-Orb Mobile Navigation */}
+      <div className="fixed right-3.5 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
+        {mobileOrbOpen && (
+          <div className="gloss-card squircle-lg animate-fill-pop mb-1 w-48 space-y-1 p-2 shadow-2xl">
+            {[
+              { id: "feed", href: "/app", icon: Compass, label: "Feed" },
+              { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Matches" },
+              { id: "leaderboard", href: "/app?tab=leaderboard", icon: Trophy, label: "Leaderboard" },
+              { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
+              { id: "profile", href: "/app/profile", icon: User, label: "My Profile" },
+              { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active =
+                (item.id === "profile" && pathname === "/app/profile") ||
+                (pathname === "/app" && activeTab === item.id);
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  prefetch
+                  onClick={() => {
+                    playClickSound();
+                    setMobileOrbOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    active
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : "text-[var(--ink-2)] hover:bg-[var(--surface-2)]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Orb 1: Feed / Quick Home */}
+        <Link
+          href="/app"
+          prefetch
+          onClick={() => playClickSound()}
+          aria-label="Live Feed"
+          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] shadow-lg backdrop-blur-xl"
+        >
+          <Compass className="h-4 w-4 text-[var(--accent)]" />
+        </Link>
+
+        {/* Orb 2: Create Market Cobalt Orb */}
+        <Link
+          href="/app?tab=create"
+          prefetch
+          onClick={() => playClickSound()}
+          aria-label="Create Market"
+          className="gloss-cta flex h-12 w-12 items-center justify-center rounded-full shadow-xl"
+        >
+          <Plus className="h-5 w-5" />
+        </Link>
+
+        {/* Orb 3: Expandable Nav Menu Orb */}
+        <button
+          type="button"
+          onClick={() => {
+            playClickSound();
+            setMobileOrbOpen(!mobileOrbOpen);
+          }}
+          aria-label="Toggle Navigation Menu"
+          className="gloss-card flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)] shadow-xl"
+        >
+          {mobileOrbOpen ? <X className="h-5 w-5" /> : <SlidersHorizontal className="h-5 w-5" />}
+        </button>
+      </div>
 
       {/* Global Shell Modals */}
       <AuthModal

@@ -217,3 +217,93 @@ export async function fetchCommentsFromD1(postId: string): Promise<D1CommentRow[
   );
   return rows ?? [];
 }
+
+export interface D1PostRow {
+  id: string;
+  author_handle: string;
+  author_name: string;
+  body: string;
+  tagged_markets: string;
+  likes: number;
+  reposts: number;
+  created_at: string;
+}
+
+export async function fetchPostsFromD1(): Promise<D1PostRow[]> {
+  const rows = await queryD1<D1PostRow>(
+    `SELECT id, author_handle, author_name, body, tagged_markets, likes, reposts, created_at
+     FROM sparta_posts ORDER BY created_at DESC LIMIT 40`
+  );
+  return rows ?? [];
+}
+
+export async function incrementPostReactionD1(
+  postId: string,
+  field: "likes" | "reposts",
+  delta: 1 | -1
+): Promise<boolean> {
+  const col = field === "likes" ? "likes" : "reposts";
+  const res = await queryD1(
+    `UPDATE sparta_posts SET ${col} = MAX(0, ${col} + ?) WHERE id = ?`,
+    [delta, postId]
+  );
+  return res !== null;
+}
+
+export interface D1ProfileRow {
+  handle: string;
+  display_name: string;
+  bio: string;
+  avatar_url: string;
+  favorite_clubs: string;
+  favorite_players: string;
+  favorite_sports: string;
+  referral_code: string;
+  updated_at: string;
+}
+
+export async function upsertProfileInD1(profile: {
+  handle: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string;
+  favoriteClubs: string[];
+  favoritePlayers: string[];
+  favoriteSports: string[];
+  referralCode: string;
+}): Promise<boolean> {
+  const res = await queryD1(
+    `INSERT INTO sparta_profiles
+      (handle, display_name, bio, avatar_url, favorite_clubs, favorite_players, favorite_sports, referral_code, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(handle) DO UPDATE SET
+      display_name = excluded.display_name,
+      bio = excluded.bio,
+      avatar_url = excluded.avatar_url,
+      favorite_clubs = excluded.favorite_clubs,
+      favorite_players = excluded.favorite_players,
+      favorite_sports = excluded.favorite_sports,
+      referral_code = excluded.referral_code,
+      updated_at = excluded.updated_at`,
+    [
+      profile.handle.toLowerCase(),
+      profile.displayName,
+      profile.bio,
+      profile.avatarUrl,
+      JSON.stringify(profile.favoriteClubs),
+      JSON.stringify(profile.favoritePlayers),
+      JSON.stringify(profile.favoriteSports),
+      profile.referralCode,
+      new Date().toISOString(),
+    ]
+  );
+  return res !== null;
+}
+
+export async function fetchProfileFromD1(handle: string): Promise<D1ProfileRow | null> {
+  const rows = await queryD1<D1ProfileRow>(
+    `SELECT * FROM sparta_profiles WHERE handle = ? LIMIT 1`,
+    [handle.toLowerCase()]
+  );
+  return rows?.[0] ?? null;
+}

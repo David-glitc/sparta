@@ -64,3 +64,15 @@ CREATE TABLE IF NOT EXISTS sparta_comments (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sparta_comments_post_id ON sparta_comments(post_id);
+
+CREATE TABLE IF NOT EXISTS sparta_profiles (
+  handle TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  bio TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '/avatars/av-1.jpg',
+  favorite_clubs TEXT NOT NULL DEFAULT '[]',
+  favorite_players TEXT NOT NULL DEFAULT '[]',
+  favorite_sports TEXT NOT NULL DEFAULT '[]',
+  referral_code TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);

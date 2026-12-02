@@ -689,91 +689,79 @@ export function SpartaApp({
                 </div>
               </form>
 
-              {/* X-Style Social Feed Stream */}
-              <div className="space-y-4">
+              {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
+              <div className="gloss-card squircle-lg divide-y divide-[var(--border)] overflow-hidden">
                 {filteredPosts.map((post) => {
                   const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
+                  const postAvatarId =
+                    post.authorHandle === "xg_oracle"
+                      ? "av-1"
+                      : post.authorHandle === "touchline"
+                        ? "av-2"
+                        : post.authorHandle === "courtside_maya"
+                          ? "av-3"
+                          : post.authorHandle === "grid_intel"
+                            ? "av-4"
+                            : "av-5";
 
                   return (
-                    <article key={post.id} className="gloss-card squircle-lg p-4 sm:p-5">
-                      {/* Post Header with Verified Badge, Follow Button & Private Winnings */}
+                    <article key={post.id} className="p-3.5 transition hover:bg-[var(--surface-2)]/30 sm:p-5">
+                      {/* Compact Author Header with HD 3D Avatar */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-3)] text-xs font-extrabold text-[var(--ink)]">
-                            {post.authorName
-                              .split(/\s+/)
-                              .map((s) => s[0])
-                              .join("")
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1 text-sm font-bold text-[var(--ink)]">
+                          <Link href={`/u/${encodeURIComponent(post.authorHandle)}`}>
+                            <PackAvatar packId={postAvatarId} size={38} />
+                          </Link>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--ink)] sm:text-sm">
                               <Link
                                 href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="hover:text-[var(--accent)] hover:underline"
+                                className="truncate hover:text-[var(--accent)]"
                               >
                                 {post.authorName}
                               </Link>
-                              {post.authorTier !== "Open" && (
-                                <BadgeCheck className="h-4 w-4 text-[var(--accent)]" />
-                              )}
                               <Link
                                 href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                                className="truncate font-medium text-[var(--muted)]"
                               >
                                 @{post.authorHandle}
                               </Link>
                             </div>
                             <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
-                              <span className="tabular-nums">
-                                {post.authorHandle === "touchline"
-                                  ? "14.2k"
-                                  : post.authorHandle === "xg_oracle"
-                                    ? "28.9k"
-                                    : "6.4k"}{" "}
-                                followers
-                              </span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  playClickSound();
                                   setFollowedHandles((prev) => ({
                                     ...prev,
                                     [post.authorHandle]: !prev[post.authorHandle],
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
                                   followedHandles[post.authorHandle]
                                     ? "bg-[var(--surface-2)] text-[var(--ink-2)]"
                                     : "bg-[var(--accent-soft)] text-[var(--accent)]"
                                 }`}
                               >
-                                {!followedHandles[post.authorHandle] && (
-                                  <UserPlus className="h-2.5 w-2.5" />
-                                )}
-                                {followedHandles[post.authorHandle] ? "Following" : "Follow"}
+                                {followedHandles[post.authorHandle] ? "Following" : "+ Follow"}
                               </button>
                             </div>
                           </div>
                         </div>
 
                         {post.positionBadge && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--yes)] tabular-nums"
-                            title="Winnings and stake size are private by default"
-                          >
-                            Backed {post.positionBadge.outcome.toUpperCase()} @{" "}
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes)] tabular-nums sm:text-[11px]">
+                            {post.positionBadge.outcome.toUpperCase()} @{" "}
                             {Math.round(post.positionBadge.entryPrice * 100)}¢
-                            <EyeOff className="h-3 w-3 opacity-70" />
                           </span>
                         )}
                       </div>
 
-                      {/* Post Body — Clickable to Full Post Detail & Comments */}
+                      {/* Post Body — Tighter Mobile Typography */}
                       <Link
                         href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-3 block text-[15px] leading-relaxed text-[var(--ink)] transition hover:text-[var(--accent)]"
+                        className="mt-2.5 block text-[14px] leading-snug text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[15px]"
                       >
                         {post.body}
                       </Link>
@@ -1005,13 +993,23 @@ export function SpartaApp({
                         </span>
                       </Link>
 
-                      {/* X-Style Engagement & Tip Action Bar */}
-                      <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs font-semibold text-[var(--muted)]">
+                      {/* Compact X-Style Engagement & Tip Action Bar (D1-Persisted Reactions!) */}
+                      <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--muted)]">
                         <button
                           type="button"
-                          onClick={() =>
-                            setLikedIds((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
-                          }
+                          onClick={() => {
+                            playClickSound();
+                            const nextLiked = !liked;
+                            setLikedIds((prev) => ({ ...prev, [post.id]: nextLiked }));
+                            fetch("/api/posts", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                postId: post.id,
+                                action: nextLiked ? "like" : "unlike",
+                              }),
+                            }).catch(() => {});
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
                             liked ? "text-[var(--no)]" : ""
                           }`}
