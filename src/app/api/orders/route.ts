@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { executeOrder } from "@/lib/store";
 import { persistOrderToD1 } from "@/lib/d1";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
 import { OrderRequest } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, "orders", 30, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Rate limit exceeded. Try again shortly." }, { status: 429 });
+  }
+
   try {
     const body = (await req.json()) as Partial<OrderRequest>;
     const idempotencyKey =
@@ -18,6 +25,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Mainnet Strict Guardrail: require real on-chain Solana signature when enabled
+    let onChainVerified = false;
+    if (isMainnetStrictMode()) {
+      if (!body.txSignature) {
+        return NextResponse.json(
+          { error: "Mainnet strict mode requires a signed Solana transaction signature." },
+          { status: 400 }
+        );
+      }
+      const check = await verifySolanaTxSignature(body.txSignature);
+      if (!check.verified) {
+        return NextResponse.json(
+          { error: check.error || "On-chain Solana transaction could not be verified." },
+          { status: 400 }
+        );
+      }
+      onChainVerified = true;
+    } else if (body.txSignature) {
+      const check = await verifySolanaTxSignature(body.txSignature);
+      onChainVerified = check.verified;
+    }
+
     const receipt = executeOrder({
       idempotencyKey,
       marketId: body.marketId,
@@ -29,10 +58,10 @@ export async function POST(req: NextRequest) {
       maxSlippageBps: body.maxSlippageBps ?? 100,
       walletAddress: body.walletAddress,
       txSignature: body.txSignature,
-      mode: body.mode ?? "simulation",
+      mode: onChainVerified ? "solana-devnet" : (body.mode ?? "simulation"),
     });
 
-    void persistOrderToD1({
+    await persistOrderToD1({
       id: receipt.orderId,
       idempotencyKey: receipt.idempotencyKey,
       marketId: receipt.marketId,
@@ -45,7 +74,7 @@ export async function POST(req: NextRequest) {
       createdAt: receipt.createdAt,
     });
 
-    return NextResponse.json(receipt, { status: 201 });
+    return NextResponse.json({ ...receipt, onChainVerified }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";
     return NextResponse.json({ error: message }, { status: 400 });

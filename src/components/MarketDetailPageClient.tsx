@@ -202,38 +202,26 @@ export function MarketDetailPageClient({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 bg-[var(--bg)]/85 shadow-[0_1px_0_var(--border)] backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/app"
-              className="gloss-card inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Feed
-            </Link>
-            <span className="hidden text-xs font-bold text-[var(--muted)] sm:inline">
-              {market.league}
-            </span>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <Link href="/">
-              <SpartaLogo size={28} />
-            </Link>
-            <button
-              onClick={toggleTheme}
-              className="gloss-card flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)]"
-              aria-label="Toggle theme"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
+    <div className="space-y-4 pb-24 lg:pb-12">
+      {/* Inline Sticky Market Header (Persistent Left Sidebar stays mounted!) */}
+      <div className="gloss-card squircle-md sticky top-16 z-30 flex items-center justify-between px-3.5 py-2.5 lg:top-5">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/app"
+            prefetch
+            className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Feed
+          </Link>
+          <span className="truncate text-xs font-bold text-[var(--muted)]">{market.league}</span>
         </div>
-      </header>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--yes)]">
+          <WorldIcon size={13} /> World.xyz · Live
+        </span>
+      </div>
 
-      <main className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-6 pb-20 sm:px-6 lg:flex-row">
+      <div className="flex flex-col items-start gap-6 xl:flex-row">
         {/* LEFT MAIN ANALYTICS COLUMN */}
         <div className="min-w-0 flex-1 space-y-5 w-full">
           {/* Market Hero Header + Timing & Resolution */}
@@ -722,7 +710,7 @@ export function MarketDetailPageClient({
             </div>
           </div>
         </aside>
-      </main>
+      </div>
 
       {toast && (
         <div className="animate-fill-pop fixed bottom-6 right-4 z-50">

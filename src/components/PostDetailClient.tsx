@@ -93,17 +93,18 @@ export function PostDetailClient({
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
-    try {
-      const saved = localStorage.getItem(`sparta_comments_${post.id}`);
-      if (saved) {
-        const extra = JSON.parse(saved) as CommentItem[];
-        if (Array.isArray(extra) && extra.length > 0) {
-          setComments([...extra, ...seedCommentsForPost(post)]);
+    let cancelled = false;
+    fetch(`/api/comments?postId=${encodeURIComponent(post.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { comments?: CommentItem[] } | null) => {
+        if (!cancelled && data?.comments && data.comments.length > 0) {
+          setComments([...data.comments, ...seedCommentsForPost(post)]);
         }
-      }
-    } catch {
-      // ignore
-    }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [post.id]);
 
   const showNotice = (msg: string) => {
@@ -122,28 +123,36 @@ export function PostDetailClient({
     }
   };
 
-  const handleReplySubmit = (e: React.FormEvent) => {
+  const handleReplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim()) return;
+    const text = replyText.trim();
     const newComment: CommentItem = {
       id: `reply_${Date.now()}`,
       authorName: "You",
       authorHandle: "alex_sports",
       verified: true,
-      body: replyText.trim(),
+      body: text,
       likes: 1,
       createdAtLabel: "Just now",
     };
-    const next = [newComment, ...comments];
-    setComments(next);
+    setComments((prev) => [newComment, ...prev]);
     setReplyText("");
     try {
-      const userOnly = next.filter((c) => c.id.startsWith("reply_"));
-      localStorage.setItem(`sparta_comments_${post.id}`, JSON.stringify(userOnly));
+      await fetch("/api/comments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          postId: post.id,
+          authorName: "Alex Rivera",
+          authorHandle: "alex_sports",
+          body: text,
+        }),
+      });
     } catch {
       // ignore
     }
-    showNotice("Reply posted to thread");
+    showNotice("Reply saved to thread");
   };
 
   const handleQuickBet = async (mk: Market, outcome: "yes" | "no") => {
@@ -199,45 +208,32 @@ export function PostDetailClient({
   };
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--ink)]">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 bg-[var(--bg)]/85 shadow-[0_1px_0_var(--border)] backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-3xl items-center justify-between px-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/app"
-              className="gloss-card inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Feed
-            </Link>
-            <span className="text-sm font-extrabold tracking-tight text-[var(--ink)]">
-              Post Thread
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link href="/" className="hidden sm:block">
-              <SpartaLogo size={28} />
-            </Link>
-            <button
-              onClick={() => setPayToken(payToken === "USDC" ? "SOL" : "USDC")}
-              className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)]"
-            >
-              {payToken === "USDC" ? <UsdcIcon size={14} /> : <SolIcon size={14} />}
-              {payToken}
-            </button>
-            <button
-              onClick={toggleTheme}
-              className="gloss-card flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-2)]"
-              aria-label="Toggle theme"
-            >
-              {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
+    <div className="mx-auto max-w-3xl space-y-5 pb-24 lg:pb-12">
+      {/* Inline Sticky Thread Bar (Left Sidebar stays mounted via AppShell!) */}
+      <div className="gloss-card squircle-md sticky top-16 z-30 flex items-center justify-between px-3.5 py-2.5 lg:top-5">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/app"
+            prefetch
+            className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Feed
+          </Link>
+          <span className="text-sm font-extrabold tracking-tight text-[var(--ink)]">
+            Post Thread
+          </span>
         </div>
-      </header>
+        <button
+          onClick={() => setPayToken(payToken === "USDC" ? "SOL" : "USDC")}
+          className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)]"
+        >
+          {payToken === "USDC" ? <UsdcIcon size={14} /> : <SolIcon size={14} />}
+          {payToken}
+        </button>
+      </div>
 
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-6 pb-20">
+      <div className="space-y-5">
         {/* Main Post Card */}
         <article className="gloss-card squircle-lg p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -501,7 +497,7 @@ export function PostDetailClient({
             );
           })}
         </section>
-      </main>
+      </div>
 
       {toast && (
         <div className="animate-fill-pop fixed bottom-6 right-4 z-50">

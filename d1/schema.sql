@@ -37,3 +37,30 @@ CREATE TABLE IF NOT EXISTS sparta_follows (
   created_at TEXT NOT NULL,
   PRIMARY KEY (follower_handle, target_handle)
 );
+
+CREATE TABLE IF NOT EXISTS sparta_newsletter (
+  email TEXT PRIMARY KEY,
+  source TEXT NOT NULL DEFAULT 'landing',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sparta_onboarding (
+  id TEXT PRIMARY KEY,
+  handle TEXT NOT NULL,
+  avatar_id TEXT NOT NULL,
+  favorite_sports TEXT NOT NULL,
+  experience TEXT NOT NULL,
+  platforms TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sparta_comments (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  author_handle TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sparta_comments_post_id ON sparta_comments(post_id);

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
+import { isD1Configured } from "@/lib/d1";
+import { isMainnetStrictMode } from "@/lib/solana-verify";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,12 @@ export async function GET() {
   return NextResponse.json({
     ok: true,
     measuredAt: new Date().toISOString(),
+    mainnetReadiness: {
+      d1Bound: isD1Configured(),
+      strictMode: isMainnetStrictMode(),
+      privyConfigured: Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID),
+      dedicatedRpcConfigured: Boolean(process.env.NEXT_PUBLIC_SOLANA_RPC_URL),
+    },
     sportsFeed: {
       liveMatches: matches.length,
       espnLiveCount: matches.filter((m) => m.source === "espn-live").length,
