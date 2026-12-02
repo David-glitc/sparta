@@ -1,4 +1,10 @@
-import { SpartaApp } from "@/components/SpartaApp";
+import { SpartaApp, type FeedPayload } from "@/components/SpartaApp";
+import { fetchLiveSportsMatches } from "@/lib/sports-feed";
+import { getSpartaState } from "@/lib/store";
+import { rankMarkets } from "@/lib/ranking";
+import { VENUE_CAPABILITIES } from "@/lib/venues";
+
+export const dynamic = "force-dynamic";
 
 export default async function AppRoutePage({
   searchParams,
@@ -11,5 +17,19 @@ export default async function AppRoutePage({
     ? (params.tab as (typeof validTabs)[number])
     : "feed";
 
-  return <SpartaApp initialTab={initialTab} />;
+  // Instant Twitter/X-like SSR feed: zero blank skeleton on first paint
+  const matches = await fetchLiveSportsMatches();
+  const state = getSpartaState();
+  const rankedMarkets = rankMarkets(state.markets, matches);
+  const initialFeed: FeedPayload = {
+    matches,
+    markets: rankedMarkets,
+    posts: state.posts,
+    positions: state.positions,
+    accruals: state.accruals,
+    alerts: state.alerts.slice(0, 20),
+    venues: Object.values(VENUE_CAPABILITIES),
+  };
+
+  return <SpartaApp initialTab={initialTab} initialFeed={initialFeed} />;
 }

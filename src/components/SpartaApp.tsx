@@ -93,7 +93,7 @@ type AppTab = "feed" | "matches" | "create" | "portfolio" | "rewards" | "setting
 type FeedFilter = "for-you" | "hot-takes" | "live";
 type PayToken = "USDC" | "SOL";
 
-interface FeedPayload {
+export interface FeedPayload {
   matches: Match[];
   markets: Market[];
   posts: SocialPost[];
@@ -112,7 +112,13 @@ interface ToastNotice {
 
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
-export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
+export function SpartaApp({
+  initialTab = "feed",
+  initialFeed = null,
+}: {
+  initialTab?: AppTab;
+  initialFeed?: FeedPayload | null;
+}) {
   const [tab, setTab] = useState<AppTab>(initialTab);
   useEffect(() => {
     setTab(initialTab);
@@ -136,9 +142,9 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
   const [oneClickEnabled, setOneClickEnabled] = useState<boolean>(true);
   const [liveAlertsEnabled, setLiveAlertsEnabled] = useState<boolean>(true);
 
-  // Data
-  const [feed, setFeed] = useState<FeedPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Data (hydrated instantly from SSR initialFeed — zero blank skeleton flash!)
+  const [feed, setFeed] = useState<FeedPayload | null>(initialFeed);
+  const [loading, setLoading] = useState(!initialFeed);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedMarketDetail, setSelectedMarketDetail] = useState<Market | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -745,13 +751,13 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                                         onClick={() => setSelectedMatch(mt)}
                                         className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums hover:underline"
                                       >
-                                        <ClubBadge code={mt.home.abbr} size={18} />
+                                        <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
                                         <span>
                                           {mt.home.score !== null
                                             ? `${mt.home.score}–${mt.away.score}`
                                             : "vs"}
                                         </span>
-                                        <ClubBadge code={mt.away.abbr} size={18} />
+                                        <ClubBadge code={mt.away.abbr} name={mt.away.shortName || mt.away.name} sport={mt.sport} size={20} />
                                       </button>
                                     )}
                                   </div>
@@ -1375,12 +1381,12 @@ export function SpartaApp({ initialTab = "feed" }: { initialTab?: AppTab }) {
                         {m.status === "live" ? `● ${m.clock}` : m.clock.slice(0, 10)}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center justify-between text-xs font-bold text-[var(--ink)] tabular-nums">
-                      <ClubBadge code={m.home.abbr} size={20} />
-                      <span>
-                        {m.home.score !== null ? `${m.home.score} – ${m.away.score}` : "vs"}
+                    <div className="mt-1.5 flex items-center justify-between gap-1 text-xs font-bold text-[var(--ink)] tabular-nums">
+                      <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={18} />
+                      <span className="shrink-0">
+                        {m.home.score !== null ? `${m.home.score}–${m.away.score}` : "vs"}
                       </span>
-                      <ClubBadge code={m.away.abbr} size={20} />
+                      <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={18} />
                     </div>
                   </button>
                 ))}

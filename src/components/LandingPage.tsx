@@ -232,45 +232,44 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* SECTION 1: FULL-SCREEN PARALLAX HERO */}
-      <section className="relative flex min-h-[92vh] items-center overflow-hidden">
-        {/* Parallax Stadium Photography Backdrop */}
+      {/* SECTION 1: CRISP ADAPTIVE LIGHT & DARK EDITORIAL HERO (ZERO SLOP) */}
+      <section className="relative flex min-h-[88vh] items-center overflow-hidden bg-[var(--bg)]">
+        {/* Clean architectural studio lighting — bright alabaster in Light Mode, deep obsidian in Dark Mode */}
         <div
-          className="pointer-events-none absolute inset-0 bg-cover bg-center transition-transform duration-100 ease-out"
+          className="pointer-events-none absolute inset-0 opacity-[0.045] dark:opacity-[0.08]"
           style={{
-            backgroundImage: "url('/sports/football.jpg')",
-            transform: `translateY(${Math.min(scrollY * 0.16, 140)}px) scale(1.06)`,
+            backgroundImage:
+              "radial-gradient(var(--ink) 1px, transparent 1px)",
+            backgroundSize: "28px 28px",
           }}
         />
-        {/* Adaptive Theme Overlay so Light Mode stays crisp ceramic & Dark Mode stays deep obsidian */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#060912]/80 via-[#060912]/68 to-[var(--bg)] dark:from-[#04060b]/84 dark:via-[#06080d]/74 dark:to-[var(--bg)]" />
-        <div className="pointer-events-none absolute -top-24 right-1/4 h-[420px] w-[420px] rounded-full bg-blue-600/20 blur-[120px] animate-spotlight" />
+        <div className="pointer-events-none absolute -top-32 right-1/4 h-[460px] w-[460px] rounded-full bg-[var(--accent)]/12 blur-[120px] dark:bg-blue-600/20 animate-spotlight" />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12">
-          {/* Left Hero Copy */}
-          <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-blue-200 ring-1 ring-white/15 backdrop-blur-md">
-              <span className="live-dot h-2 w-2 rounded-full bg-emerald-400" />
+        <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
+          {/* Left Hero Copy — Razor-Sharp Contrast in Both Light & Dark Mode */}
+          <div className="lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent)] shadow-xs ring-1 ring-[var(--border)]">
+              <span className="live-dot h-2 w-2 rounded-full bg-[var(--yes)]" />
               Live Sports Social Prediction Feed · Solana
             </div>
 
-            <h1 className="mt-6 text-4xl leading-[1.04] font-extrabold tracking-tight text-white sm:text-6xl lg:text-7xl">
+            <h1 className="mt-6 text-4xl leading-[1.03] font-extrabold tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[68px]">
               Trade the game.
               <br />
-              <span className="bg-gradient-to-r from-blue-400 via-sky-300 to-emerald-300 bg-clip-text text-transparent">
-                Back your takes.
-              </span>
+              <span className="text-[var(--accent)]">Back your takes.</span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-200 sm:text-lg">
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
               The live sports feed where scores, takes, and instant markets are the exact same
-              object. Trade in 1 click with USDC or SOL, ride statistical edge signals, and earn{" "}
-              <strong className="text-white">0.1%</strong> on every market you spark.
+              object. Trade in 1 click with USDC or SOL, follow statistical edge ratings, and earn{" "}
+              <strong className="font-extrabold text-[var(--ink)]">0.1%</strong> on every market you
+              spark.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <Link
                 href="/app"
+                prefetch
                 className="gloss-cta inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-extrabold sm:text-base"
               >
                 Enter Live Feed
@@ -278,97 +277,104 @@ export function LandingPage() {
               </Link>
               <a
                 href="#sports"
-                className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-3.5 text-sm font-bold text-white ring-1 ring-white/20 backdrop-blur-md transition hover:bg-white/20 sm:text-base"
+                className="gloss-card inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-sm font-bold text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-base"
               >
                 Explore 5 Sports
               </a>
             </div>
 
             {/* Partner Venues & Settlement Tokens Strip */}
-            <div className="mt-10 flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-2 rounded-full bg-black/45 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/12 backdrop-blur-md">
-                <WorldIcon size={18} />
+            <div className="mt-9 flex flex-wrap items-center gap-2.5">
+              <div className="gloss-card inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-[var(--ink)]">
+                <WorldIcon size={17} />
                 <span>World.xyz</span>
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">
+                <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] text-[var(--yes)]">
                   LIVE
                 </span>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-black/40 px-3.5 py-2 text-xs font-semibold text-slate-300 ring-1 ring-white/10 backdrop-blur-md">
-                <PolymarketIcon size={18} />
+              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
+                <PolymarketIcon size={17} />
                 <span>Polymarket</span>
-                <span className="text-[10px] text-slate-400">Soon</span>
+                <span className="text-[10px] text-[var(--muted)]">Soon</span>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-full bg-black/40 px-3.5 py-2 text-xs font-semibold text-slate-300 ring-1 ring-white/10 backdrop-blur-md">
-                <KalshiIcon size={18} />
+              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
+                <KalshiIcon size={17} />
                 <span>Kalshi</span>
-                <span className="text-[10px] text-slate-400">Soon</span>
+                <span className="text-[10px] text-[var(--muted)]">Soon</span>
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-black/40 px-3 py-2 text-xs font-bold text-slate-200 ring-1 ring-white/10 backdrop-blur-md">
-                <UsdcIcon size={16} />
-                <SolIcon size={16} />
+              <div className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-[var(--ink)]">
+                <UsdcIcon size={15} />
+                <SolIcon size={15} />
                 <span>USDC &amp; SOL</span>
               </div>
             </div>
           </div>
 
-          {/* Right Floating Interactive Match Card Preview */}
-          <div className="lg:col-span-5">
-            <div className="animate-float-slow squircle-lg bg-[#0B101D]/85 p-5 text-white shadow-2xl ring-1 ring-white/15 backdrop-blur-2xl sm:p-6">
-              <div className="flex items-center justify-between text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-1 font-bold text-rose-300 tabular-nums">
+          {/* Right Framed Editorial Stadium Showcase + Interactive Match Card */}
+          <div className="lg:col-span-6">
+            <div className="gloss-card squircle-lg overflow-hidden p-3 sm:p-4">
+              <div className="relative h-56 overflow-hidden rounded-[20px] sm:h-64">
+                <img
+                  src="/sports/football.jpg"
+                  alt="UEFA Champions League Night Match"
+                  className="h-full w-full object-cover transition-transform duration-700"
+                  style={{ transform: `scale(${1.04 + Math.min(scrollY * 0.0002, 0.08)})` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/90 via-[#060912]/25 to-transparent" />
+                <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-rose-300 backdrop-blur-md tabular-nums">
                   <span className="live-dot h-2 w-2 rounded-full bg-rose-400" />
-                  LIVE · UCL 67&apos;
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
-                  <WorldIcon size={15} /> World.xyz
-                </span>
-              </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-                <div className="flex items-center gap-2.5">
-                  <ClubBadge code="ARS" size={28} />
-                  <span className="text-sm font-extrabold">Arsenal</span>
+                  LIVE · UEFA Champions League · 67&apos;
                 </div>
-                <span className="text-2xl font-extrabold tabular-nums">2 – 1</span>
-                <div className="flex items-center gap-2.5">
-                  <span className="text-sm font-extrabold">Bayern</span>
-                  <ClubBadge code="FCB" size={28} />
+                <div className="absolute inset-x-4 bottom-4 flex items-center justify-between text-white">
+                  <div className="flex items-center gap-2">
+                    <ClubBadge code="ARS" name="Arsenal" sport="football" size={24} className="[&_span]:text-white" />
+                  </div>
+                  <span className="text-2xl font-extrabold tabular-nums">2 – 1</span>
+                  <div className="flex items-center gap-2">
+                    <ClubBadge code="FCB" name="Bayern Munich" sport="football" size={24} className="[&_span]:text-white" />
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-4">
-                <div className="text-xs font-bold text-blue-300">@touchline · Verified</div>
-                <p className="mt-1 text-sm text-slate-200">
-                  &ldquo;Saka broke Bayern&apos;s press wide open. Still value under 65¢.&rdquo;
+              <div className="p-3 pt-4 sm:p-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[var(--accent)]">@touchline · Verified</span>
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] tabular-nums">
+                    Edge Signal: 71% YES (+8%)
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm font-medium text-[var(--ink)]">
+                  &ldquo;Saka broke Bayern&apos;s press wide open. Still clean value under 65¢.&rdquo;
                 </p>
-              </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2.5">
-                <Link
-                  href="/app"
-                  className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-4 py-3 text-sm font-extrabold text-emerald-300 ring-1 ring-emerald-400/25 transition hover:bg-emerald-500 hover:text-white tabular-nums"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <Zap className="h-3.5 w-3.5" /> YES $25
-                  </span>
-                  <span>63¢</span>
-                </Link>
-                <Link
-                  href="/app"
-                  className="squircle-sm flex items-center justify-between bg-rose-500/20 px-4 py-3 text-sm font-extrabold text-rose-300 ring-1 ring-rose-400/25 transition hover:bg-rose-500 hover:text-white tabular-nums"
-                >
-                  <span className="inline-flex items-center gap-1">
-                    <Zap className="h-3.5 w-3.5" /> NO $25
-                  </span>
-                  <span>37¢</span>
-                </Link>
-              </div>
-
-              <div className="mt-3.5 flex items-center justify-between text-[11px] font-semibold text-slate-400 tabular-nums">
-                <span className="rounded-full bg-blue-500/20 px-2.5 py-0.5 text-blue-300">
-                  Edge Signal: 68% YES (+5%)
-                </span>
-                <span>Instant Full-Time Payout</span>
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <Link
+                    href="/app"
+                    prefetch
+                    className="gloss-pill-yes squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
+                  >
+                    <span className="flex flex-col leading-tight">
+                      <span className="inline-flex items-center gap-1">
+                        <Zap className="h-3.5 w-3.5" /> YES · $25
+                      </span>
+                      <span className="text-[10px] font-semibold opacity-75">Pays $39</span>
+                    </span>
+                    <span className="text-base">63¢</span>
+                  </Link>
+                  <Link
+                    href="/app"
+                    prefetch
+                    className="gloss-pill-no squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
+                  >
+                    <span className="flex flex-col leading-tight">
+                      <span className="inline-flex items-center gap-1">
+                        <Zap className="h-3.5 w-3.5" /> NO · $25
+                      </span>
+                      <span className="text-[10px] font-semibold opacity-75">Pays $67</span>
+                    </span>
+                    <span className="text-base">37¢</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
