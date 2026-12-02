@@ -35,10 +35,12 @@ export function ScrollReveal({
   return (
     <div
       ref={ref}
-      className={`transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${className}`}
+      className={`transition-all duration-[580ms] ease-[cubic-bezier(0.22,1.18,0.36,1)] will-change-transform ${className}`}
       style={{
         opacity: visible ? 1 : 0,
-        transform: visible ? "translate3d(0,0,0)" : `translate3d(0,${y}px,0)`,
+        transform: visible
+          ? "translate3d(0,0,0) scale(1)"
+          : `translate3d(0,${y}px,0) scale(0.975)`,
         transitionDelay: `${delayMs}ms`,
       }}
     >

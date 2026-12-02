@@ -144,10 +144,10 @@ const YEAR_ROUND_MONTHS = [
 
 export function LandingPage() {
   const [dark, setDark] = useState(false);
-  const [scrollY, setScrollY] = useState(0);
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const carouselRef = useRef<HTMLDivElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,9 +169,24 @@ export function LandingPage() {
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
-    const onScroll = () => setScrollY(window.scrollY || 0);
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY || 0;
+        if (heroImgRef.current) {
+          const sc = 1.03 + Math.min(y * 0.00018, 0.08);
+          const ty = Math.min(y * 0.06, 28);
+          heroImgRef.current.style.transform = `translate3d(0,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)})`;
+        }
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 
   const toggleTheme = () => {
@@ -316,10 +331,11 @@ export function LandingPage() {
             <div className="gloss-card squircle-lg overflow-hidden p-3 sm:p-4">
               <div className="relative h-56 overflow-hidden rounded-[20px] sm:h-64">
                 <img
+                  ref={heroImgRef}
                   src="/sports/football.jpg"
                   alt="UEFA Champions League Night Match"
-                  className="h-full w-full object-cover transition-transform duration-700"
-                  style={{ transform: `scale(${1.04 + Math.min(scrollY * 0.0002, 0.08)})` }}
+                  className="h-full w-full object-cover will-change-transform"
+                  style={{ transform: "translate3d(0,0,0) scale(1.03)" }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/90 via-[#060912]/25 to-transparent" />
                 <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-rose-300 backdrop-blur-md tabular-nums">
