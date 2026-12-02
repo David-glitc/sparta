@@ -1,0 +1,28 @@
+# SPARTA — Trade the Game (Solana Social Sports Prediction)
+
+> Social sports prediction feed on Solana where live scores, hot takes, and 1-click markets live in one stream. Powered by World as the default live sports provider, with Creator Markets paying 0.1% of volume in USDC/SOL.
+
+## Canonical Surfaces
+- Landing Page: https://sparta.kierkegaard.space/
+- Live Social Feed App: https://sparta.kierkegaard.space/app
+- Brand Kit: https://sparta.kierkegaard.space/app?tab=brand
+- Launch Video Studio (1080p 60fps WebM): https://sparta.kierkegaard.space/sparta-launch-studio.html
+
+## Public Machine-Readable APIs
+- `GET /api/feed` — Ranked sports markets, live fixtures across Top 5 sports (Football, NBA, ATP Tennis, Formula 1, UFC), social posts, alerts, and active venue registry.
+- `GET /api/solana` — Live on-chain verification for World (`prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM`) and PREDICT Spark pm-AMM (`EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV`).
+- `POST /api/orders` — Execute an order (`Idempotency-Key` supported, USDC/SOL, 0.1% creator reward carve-out).
+- `POST /api/forge` — Launch a new Creator Market (Instant Market or Community Launch).
+- `POST /api/posts` — Publish a take with optional attached market IDs.
+- `POST /api/tips` — Tip a creator directly from the feed in USDC or SOL.
+
+## Solana Contract Footprint
+- Custom SPARTA contracts deployed: **0** (zero custom program footprint).
+- Default live sports venue: **World** (`prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM`, Chainlink Data Streams + CRE resolution).
+- Creator markets liquidity engine: **PREDICT Spark pm-AMM** (`EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV`, Gaussian AMM + Commitment Vault on Solana Devnet).
+- Coming Soon venues: **Polymarket** (Polygon CLOB), **Kalshi** (Regulated Event Contracts).
+
+## Business Model & Viability
+- 0.50% taker fee split: 0.40% SPARTA platform + 0.10% paid weekly in USDC to the market creator.
+- Promoted Creator Market Boosts + SPARTA Pro real-time xG & sharp-money feeds.
+- Addresses the $147B/month prediction market boom (~70% driven by live sports) with instant full-time payouts vs. 9-month Fantasy Football lockups.

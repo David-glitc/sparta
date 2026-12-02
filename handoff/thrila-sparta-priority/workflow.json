@@ -1,0 +1,45 @@
+{
+  "schema": "https://sitalk.kierkegaard.space/schemas/workflow.v1.json",
+  "id": "sparta-thrila-priority-handoff",
+  "name": "SPARTA Super Sports Social App — Priority Handoff",
+  "version": "1.0.0",
+  "priority": "P0",
+  "assignee": "@thrila",
+  "repository": "David-glitc/sparta-solana",
+  "stack": ["Next.js 15", "TypeScript", "Tailwind CSS v4", "Cloudflare D1", "Cloudflare R2", "Solana", "Privy"],
+  "tasks": [
+    {
+      "id": "P0-1",
+      "title": "Massive Sports Indexing, Listing & Display Data Structure",
+      "priority": "P0",
+      "targets": ["d1/sports-index-schema.sql", "src/app/api/sports/**", "src/components/SeasonDrawer.tsx"],
+      "acceptance": "Top 10 sports indexed in D1 with teams (3-color flags), full player rosters, live/past/upcoming fixtures, and <150ms cursor-paginated listing endpoints."
+    },
+    {
+      "id": "P0-2",
+      "title": "Display Carousels, R2 Image Uploads & GIF Posting",
+      "priority": "P0",
+      "targets": ["src/app/api/media/presign/route.ts", "src/components/SpartaApp.tsx", "src/components/MatchCentreDrawer.tsx"],
+      "acceptance": "Users can upload up to 4 images via R2 presigned URLs, attach searchable GIFs, and swipe smooth squircle carousels in feed posts."
+    },
+    {
+      "id": "P0-3",
+      "title": "Live Sports News Ingestion & Feed Integration",
+      "priority": "P0",
+      "targets": ["src/app/api/news/route.ts", "src/components/SpartaApp.tsx"],
+      "acceptance": "Breaking sports news cards render in the feed linked to live fixtures with 1-click Turn News into Market CTA."
+    },
+    {
+      "id": "P0-4",
+      "title": "Production Privy Wallet & Google/X Auth Setup",
+      "priority": "P0",
+      "targets": ["src/components/Providers.tsx", "src/components/AuthModal.tsx"],
+      "acceptance": "Live PrivyProvider configured with Google login, Solana embedded + external wallets, and X Auth behind Coming Soon flag."
+    }
+  ],
+  "performance_budgets": {
+    "lcp_ms_target": "<= 300ms (2-3 digit ms)",
+    "landing_route_js_kb": "< 15 kB",
+    "aeo_files": ["public/llms.txt", "src/app/robots.ts", "src/app/sitemap.ts"]
+  }
+}

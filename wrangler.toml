@@ -1,0 +1,8 @@
+name = "sparta-solana"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "SPARTA_DB"
+database_name = "sparta-db"
+database_id = "SET_YOUR_CLOUDFLARE_D1_DATABASE_ID"
