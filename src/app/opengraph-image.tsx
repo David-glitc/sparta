@@ -16,9 +16,9 @@ export default async function Image() {
           alignItems: "center",
           justifyContent: "space-between",
           padding: "56px 64px",
-          background: "linear-gradient(135deg, #F5F7FB 0%, #E8EEF8 55%, #F8FAFC 100%)",
+          background: "linear-gradient(135deg, #03050A 0%, #0D1730 58%, #05070D 100%)",
           fontFamily: "system-ui, -apple-system, sans-serif",
-          color: "#0C1220",
+          color: "#F8FAFC",
         }}
       >
         {/* Left Brand Column */}
@@ -26,27 +26,27 @@ export default async function Image() {
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
             <div
               style={{
-                width: "64px",
-                height: "64px",
-                borderRadius: "20px",
-                background: "linear-gradient(135deg, #1E293B 0%, #0C1220 100%)",
+                width: "60px",
+                height: "60px",
+                borderRadius: "18px",
+                background: "#000000",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                border: "2px solid #F5B23B",
-                color: "#F5B23B",
-                fontSize: "34px",
+                border: "2px solid #3B82F6",
+                color: "#60A5FA",
+                fontSize: "32px",
                 fontWeight: 800,
               }}
             >
               Λ
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "28px", fontWeight: 800, letterSpacing: "0.14em" }}>
-                SPARTA
+              <span style={{ fontSize: "30px", fontWeight: 800, letterSpacing: "0.2em" }}>
+                SPΛRTΛ
               </span>
-              <span style={{ fontSize: "15px", color: "#6C778C", fontWeight: 600 }}>
-                Social Sports Prediction
+              <span style={{ fontSize: "15px", color: "#60A5FA", fontWeight: 600 }}>
+                All-Year Social Sports Prediction
               </span>
             </div>
           </div>
@@ -54,7 +54,7 @@ export default async function Image() {
           <div
             style={{
               marginTop: "32px",
-              fontSize: "64px",
+              fontSize: "62px",
               fontWeight: 800,
               lineHeight: 1.03,
               letterSpacing: "-0.03em",
@@ -65,13 +65,13 @@ export default async function Image() {
 
           <div
             style={{
-              marginTop: "20px",
-              fontSize: "22px",
-              color: "#3D485C",
+              marginTop: "18px",
+              fontSize: "21px",
+              color: "#94A3B8",
               lineHeight: 1.4,
             }}
           >
-            1-click fills in USDC &amp; SOL. Turn hot takes into live markets and earn 0.1% creator rewards.
+            1-click fills in USDC &amp; SOL · Statistical edge signals · 0.1% creator rewards.
           </div>
 
           <div style={{ display: "flex", gap: "12px", marginTop: "28px" }}>
@@ -81,7 +81,7 @@ export default async function Image() {
                 borderRadius: "999px",
                 background: "#2563EB",
                 color: "#FFFFFF",
-                fontSize: "17px",
+                fontSize: "16px",
                 fontWeight: 700,
               }}
             >
@@ -91,34 +91,33 @@ export default async function Image() {
               style={{
                 padding: "10px 20px",
                 borderRadius: "999px",
-                background: "#FFFFFF",
-                border: "1px solid rgba(15,23,42,0.12)",
-                color: "#0C1220",
-                fontSize: "17px",
+                background: "rgba(255,255,255,0.08)",
+                border: "1px solid rgba(255,255,255,0.14)",
+                color: "#E2E8F0",
+                fontSize: "16px",
                 fontWeight: 600,
               }}
             >
-              USDC · SOL
+              Football · NBA · Tennis · F1 · UFC
             </div>
           </div>
         </div>
 
-        {/* Right Floating Glossy Card */}
+        {/* Right Floating Live Sports Card */}
         <div
           style={{
             width: "42%",
-            background: "#FFFFFF",
+            background: "#11151F",
             borderRadius: "28px",
             padding: "28px",
-            border: "1px solid rgba(15, 23, 42, 0.1)",
-            boxShadow: "0 24px 60px -16px rgba(15, 23, 42, 0.18)",
+            border: "1px solid rgba(96, 165, 250, 0.25)",
             display: "flex",
             flexDirection: "column",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "15px", fontWeight: 700 }}>
-            <span style={{ color: "#6C778C" }}>Champions League</span>
-            <span style={{ color: "#F04438" }}>● LIVE 67&apos;</span>
+            <span style={{ color: "#94A3B8" }}>UEFA Champions League</span>
+            <span style={{ color: "#FF5A52" }}>LIVE 67&apos;</span>
           </div>
 
           <div
@@ -126,7 +125,7 @@ export default async function Image() {
               marginTop: "18px",
               padding: "18px 20px",
               borderRadius: "18px",
-              background: "#F5F7FB",
+              background: "#181E2E",
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
@@ -149,8 +148,8 @@ export default async function Image() {
                 flex: 1,
                 padding: "14px 16px",
                 borderRadius: "16px",
-                background: "rgba(0, 184, 107, 0.12)",
-                color: "#009958",
+                background: "rgba(16, 216, 126, 0.16)",
+                color: "#10D87E",
                 fontSize: "20px",
                 fontWeight: 800,
                 display: "flex",
@@ -165,8 +164,8 @@ export default async function Image() {
                 flex: 1,
                 padding: "14px 16px",
                 borderRadius: "16px",
-                background: "rgba(240, 68, 56, 0.12)",
-                color: "#D92D20",
+                background: "rgba(255, 90, 82, 0.16)",
+                color: "#FF5A52",
                 fontSize: "20px",
                 fontWeight: 800,
                 display: "flex",
@@ -182,16 +181,16 @@ export default async function Image() {
             style={{
               marginTop: "20px",
               paddingTop: "14px",
-              borderTop: "1px solid rgba(15,23,42,0.08)",
+              borderTop: "1px solid rgba(255,255,255,0.08)",
               display: "flex",
               justifyContent: "space-between",
               fontSize: "14px",
-              color: "#6C778C",
+              color: "#94A3B8",
               fontWeight: 600,
             }}
           >
-            <span>Created by @touchline</span>
-            <span style={{ color: "#D98A12" }}>0.1% Creator Reward</span>
+            <span style={{ color: "#60A5FA" }}>Signal: 71% YES (+8% Edge)</span>
+            <span>sparta.kierkegaard.space</span>
           </div>
         </div>
       </div>

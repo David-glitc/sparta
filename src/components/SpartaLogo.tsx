@@ -11,21 +11,15 @@ interface SpartaLogoProps {
 }
 
 export const SPARTA_LOGO_SVG_STRING = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <defs>
-    <linearGradient id="spartaCobalt" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3B82F6"/>
-      <stop offset="55%" stop-color="#2563EB"/>
-      <stop offset="100%" stop-color="#1D4ED8"/>
-    </linearGradient>
-  </defs>
-  <rect x="3" y="3" width="58" height="58" rx="18" fill="url(#spartaCobalt)"/>
-  <path d="M16 20.5C21 13 31 10.5 41 14C45.5 15.5 49 18.5 51 22.2C45.5 19.4 38.5 18.2 32 19.4C25.5 20.6 20.5 23.4 16 20.5Z" fill="#FFFFFF" fill-opacity="0.92"/>
+  <rect x="3" y="3" width="58" height="58" rx="18" fill="#000000"/>
+  <path d="M16 20.5C21 13 31 10.5 41 14C45.5 15.5 49 18.5 51 22.2C45.5 19.4 38.5 18.2 32 19.4C25.5 20.6 20.5 23.4 16 20.5Z" fill="#3B82F6"/>
   <path d="M32 19.5L46 47.5L38.6 49.5L32 34.8L25.4 49.5L18 47.5L32 19.5Z" fill="#FFFFFF"/>
 </svg>`;
 
 /**
- * Finalized SPARTA Brand Logo
- * Uses the sculptural obsidian/silver/electric-cobalt Spartan Corinthian Helmet emblem (zero green).
+ * Flagship SPARTA Brand Lockup
+ * Pairs the finalized electric-blue rim-lit Spartan Helmet mark (/brand/1-logo.png)
+ * with the exact custom SPΛRTΛ wordmark (/brand/4-wordmark-only.png & /brand/4b-wordmark-only-dark.png).
  */
 export function SpartaLogo({
   size = 36,
@@ -34,32 +28,54 @@ export function SpartaLogo({
   subtitle,
   className = "",
 }: SpartaLogoProps) {
-  const src =
-    variant === "mono-dark"
-      ? "/brand/sparta-helmet-isolated.png"
-      : "/brand/sparta-helmet-bg.png";
+  const wordmarkHeight = Math.max(14, Math.round(size * 0.46));
 
   return (
     <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <img
-        src={src}
+        src="/brand/1-logo.png"
         alt="SPARTA"
         width={size}
         height={size}
-        className="shrink-0 rounded-[28%] object-cover shadow-sm"
+        className="shrink-0 rounded-[26%] bg-black object-cover shadow-sm ring-1 ring-white/10"
         style={{ width: size, height: size }}
       />
       {showWordmark && (
         <span className="flex flex-col leading-none">
-          <span
-            className={`text-[16px] font-extrabold tracking-[0.14em] ${
-              variant === "mono-dark" ? "text-[#0C1220]" : "text-[var(--ink)]"
-            }`}
-          >
-            SPARTA
-          </span>
+          {variant === "mono-light" ? (
+            <img
+              src="/brand/4-wordmark-only.png"
+              alt="SPARTA"
+              style={{ height: wordmarkHeight, width: "auto" }}
+              className="object-contain object-left"
+            />
+          ) : variant === "mono-dark" ? (
+            <img
+              src="/brand/4b-wordmark-only-dark.png"
+              alt="SPARTA"
+              style={{ height: wordmarkHeight, width: "auto" }}
+              className="object-contain object-left"
+            />
+          ) : (
+            <>
+              <img
+                src="/brand/4b-wordmark-only-dark.png"
+                alt="SPARTA"
+                style={{ height: wordmarkHeight, width: "auto" }}
+                className="object-contain object-left dark:hidden"
+              />
+              <img
+                src="/brand/4-wordmark-only.png"
+                alt="SPARTA"
+                style={{ height: wordmarkHeight, width: "auto" }}
+                className="hidden object-contain object-left dark:block"
+              />
+            </>
+          )}
           {subtitle && (
-            <span className="mt-0.5 text-[11px] font-medium text-[var(--muted)]">{subtitle}</span>
+            <span className="mt-1 text-[10px] font-semibold tracking-wide text-[var(--muted)]">
+              {subtitle}
+            </span>
           )}
         </span>
       )}
