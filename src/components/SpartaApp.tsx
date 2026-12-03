@@ -23,7 +23,8 @@ import {
   XLogoIcon,
 } from "./BrandIcons";
 import type { AuthUser } from "./AuthModal";
-import { ClubBadge, SportIllustration } from "./ClubBadge";
+import { ClubBadge } from "./ClubBadge";
+import { SportIcon } from "./SportIcons";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
@@ -78,6 +79,12 @@ interface ToastNotice {
   subtitle: string;
   tone: "yes" | "gold" | "accent";
 }
+
+const SEASON_STATUS: Record<SeasonBanner["status"], string> = {
+  "LIVE NOW": "Live now",
+  "ONGOING SEASON": "In season",
+  "FINALE WEEK": "Finale week",
+};
 
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
@@ -720,27 +727,33 @@ export function SpartaApp({
                 );
               })()}
 
-              {/* Visual Live Seasons Banner Strip (Top 5 Sports — Click to Browse Past & Upcoming!) */}
-              <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {/* Competitions: one tap opens fixtures, results and the oracle for that league */}
+              <div className="no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1">
                 {LIVE_SEASONS.map((s) => (
                   <button
                     key={s.id}
                     type="button"
                     onClick={() => setSelectedSeason(s)}
-                    className="squircle-md relative min-w-[170px] shrink-0 overflow-hidden p-3.5 text-left text-white shadow-sm transition hover:-translate-y-0.5"
-                    style={{
-                      background: `linear-gradient(135deg, ${s.accentFrom} 0%, ${s.accentTo} 100%)`,
-                    }}
+                    className="group relative min-w-[208px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition hover:border-[var(--border-strong)] active:scale-[0.99]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">
-                        {s.sportLabel}
-                      </span>
-                      <SportIllustration sport={s.sport} size={24} className="text-white/40" />
+                    <SportIcon
+                      sport={s.sport}
+                      size={132}
+                      strokeWidth={1.2}
+                      className="pointer-events-none absolute -bottom-10 -right-8 text-[var(--ink)] opacity-[0.11] transition duration-500 group-hover:rotate-12 group-hover:opacity-[0.16] dark:opacity-[0.14]"
+                    />
+                    <div className="relative flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)]">
+                      <SportIcon sport={s.sport} size={14} />
+                      {s.sportLabel}
                     </div>
-                    <div className="mt-2 truncate text-xs font-extrabold">{s.title}</div>
-                    <div className="mt-0.5 text-[10px] text-white/75 tabular-nums">
-                      {s.status} · {s.volumeLabel}
+                    <div className="relative mt-2 line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--ink)]">
+                      {s.title}
+                    </div>
+                    <div className="relative mt-3 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-2)] tabular-nums">
+                      {s.status === "LIVE NOW" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />}
+                      {SEASON_STATUS[s.status]}
+                      <span className="text-[var(--faint)]">·</span>
+                      <span className="text-[var(--muted)]">{s.volumeLabel.replace(/ live vol$/, "")} traded</span>
                     </div>
                   </button>
                 ))}
