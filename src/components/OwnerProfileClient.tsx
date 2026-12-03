@@ -141,6 +141,11 @@ export function OwnerProfileClient() {
         if (p.handle) {
           setHandle(p.handle);
           localHandle = p.handle;
+          // Start from a blank profile of their own, not the demo persona.
+          setDisplayName(p.handle);
+          setBio("");
+          setFavoriteClubs([]);
+          setFavoritePlayers([]);
         }
         if (typeof p.completedAt === "string") setJoinedAt(p.completedAt);
         if (p.avatarId) {
@@ -165,7 +170,7 @@ export function OwnerProfileClient() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.profile) {
-          setDisplayName(data.profile.displayName || displayName);
+          if (data.profile.displayName) setDisplayName(data.profile.displayName);
           if (data.profile.bio) setBio(data.profile.bio);
           if (data.profile.avatarUrl) setAvatarUrl(data.profile.avatarUrl);
           if (data.profile.favoriteClubs?.length) setFavoriteClubs(data.profile.favoriteClubs);
@@ -273,8 +278,8 @@ export function OwnerProfileClient() {
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 pb-24 lg:pb-12">
-      {/* Compact Solid Navigation Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Back / install / sound strip: desktop only; phones already have the app header and tab bar. */}
+      <div className="hidden flex-wrap items-center justify-between gap-2 sm:flex">
         <div className="flex items-center gap-2">
           <Link
             href="/app"
@@ -328,6 +333,15 @@ export function OwnerProfileClient() {
             <div className="flex items-center gap-2 pt-3">
               <button
                 type="button"
+                onClick={toggleSound}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] text-[#0C1220] transition hover:bg-[#F3F5FA] sm:hidden dark:border-[#232A3E] dark:text-white dark:hover:bg-[#171C2B]"
+                aria-label={muted ? "Turn sound on" : "Mute sound"}
+                aria-pressed={!muted}
+              >
+                {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}`);
                   playClickSound();
@@ -347,7 +361,7 @@ export function OwnerProfileClient() {
                   setEditOpen((v) => !v);
                 }}
                 aria-expanded={editOpen}
-                className="h-9 rounded-full border border-[#E4E7EC] px-4 text-[14px] font-bold text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:text-white dark:hover:bg-[#171C2B]"
+                className="h-9 shrink-0 whitespace-nowrap rounded-full border border-[#E4E7EC] px-3 text-[14px] font-bold sm:px-4 text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:text-white dark:hover:bg-[#171C2B]"
               >
                 {editOpen ? "Done" : "Edit profile"}
               </button>
@@ -392,7 +406,21 @@ export function OwnerProfileClient() {
 
           {/* Collectible Club & Player Cards (Clickable -> Search Feed) */}
           <div className="mt-4 border-t border-[#E4E7EC] pt-4 dark:border-[#1E2332]">
-            <ClubPlayerCards clubs={favoriteClubs} players={favoritePlayers} />
+            {favoriteClubs.length > 0 || favoritePlayers.length > 0 ? (
+              <ClubPlayerCards clubs={favoriteClubs} players={favoritePlayers} />
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setEditOpen(true);
+                }}
+                className="w-full rounded-xl border border-dashed border-[#D5DAE3] px-4 py-3 text-left text-[14px] text-[#6C778C] transition hover:bg-[#F3F5FA] dark:border-[#2A3146] dark:text-[#7E879E] dark:hover:bg-[#171C2B]"
+              >
+                <span className="font-semibold text-[#0C1220] dark:text-white">Add your clubs and players</span>
+                <span className="block">They show here, and tapping one finds its markets.</span>
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -530,7 +558,7 @@ export function OwnerProfileClient() {
 
           {/* 2. Solid Total Cash + Rebates Vault Card */}
           <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#F3F5FA] text-base font-extrabold text-[#0C1220] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white">
                   $
@@ -545,7 +573,7 @@ export function OwnerProfileClient() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex w-full items-center gap-2 min-[360px]:w-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -553,7 +581,7 @@ export function OwnerProfileClient() {
                     setClaimedToast("Withdraw flow opens connected Solana wallet");
                     setTimeout(() => setClaimedToast(null), 2400);
                   }}
-                  className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-3.5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#232B42]"
+                  className="flex-1 rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-3.5 py-2 text-[13px] font-extrabold text-[#0C1220] min-[360px]:flex-none transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#232B42]"
                 >
                   Withdraw
                 </button>
@@ -565,7 +593,7 @@ export function OwnerProfileClient() {
                     setClaimedToast("+$100.00 USDC instant practice deposit added");
                     setTimeout(() => setClaimedToast(null), 2400);
                   }}
-                  className="rounded-xl bg-[#4F7DF3] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                  className="flex-1 rounded-xl bg-[#4F7DF3] px-4 py-2 text-[13px] font-extrabold text-white transition hover:bg-[#3B6AE6] min-[360px]:flex-none"
                 >
                   Deposit
                 </button>
