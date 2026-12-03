@@ -101,6 +101,9 @@ function timeAgo(iso: string): string {
 
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
+// Background photo per sport for the feed spotlight (files in public/sports). "esports" holds UFC fights.
+const HERO_IMAGE: Record<string, string> = { football: "football", basketball: "basketball", tennis: "tennis", motorsport: "racing", esports: "ufc" };
+
 export function SpartaApp({
   initialTab = "feed",
   initialFeed = null,
@@ -657,57 +660,64 @@ export function SpartaApp({
                 ))}
               </div>
 
-              {/* Spectacular Live Match-Day Spotlight Banner (Top of Feed) */}
+              {/* Spotlight: a market on a game that is live right now if there is one, otherwise the top
+                  market. Everything shown is real: no invented clock, score or teams. */}
               {feed?.markets?.[0] && (() => {
-                const heroMk = feed.markets[0];
-                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : feed.matches[0];
+                const liveMk = feed.markets.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
+                const heroMk = liveMk ?? feed.markets[0];
+                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : undefined;
+                const isLive = heroMt?.status === "live";
                 const heroYes = Math.round(heroMk.yesPrice * 100);
                 const heroNo = Math.round(heroMk.noPrice * 100);
                 return (
                   <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
                     <img
-                      src="/sports/football.jpg"
-                      alt="Live Match Spotlight"
+                      src={`/sports/${HERO_IMAGE[heroMt?.sport ?? "football"]}.jpg`}
+                      alt=""
                       className="absolute inset-0 h-full w-full object-cover opacity-45"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#050810]/95 via-[#070C18]/80 to-[#050810]/70" />
+                    <div className="absolute inset-0 bg-[#050810]/80" />
                     <div className="relative z-10 p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
-                          <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
-                          LIVE SPOTLIGHT · {heroMt?.clock || "67'"}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
+                        {isLive ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
+                            <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                            Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">Featured market</span>
+                        )}
                         <Link
                           href={`/app/market/${encodeURIComponent(heroMk.id)}`}
                           className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
                         >
-                          Full Market <ArrowUpRight className="h-3.5 w-3.5" />
+                          Full market <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <ClubBadge
-                          code={heroMt?.home.abbr || "ARS"}
-                          name={heroMt?.home.shortName || "Arsenal"}
-                          sport={heroMt?.sport || "football"}
-                          size={18}
-                          className="[&_span]:text-white"
-                        />
-                        <span className="rounded-xl bg-white/10 px-3 py-1 text-lg font-extrabold tabular-nums backdrop-blur-md">
-                          {heroMt?.home.score !== null && heroMt?.home.score !== undefined
-                            ? `${heroMt.home.score} – ${heroMt.away.score}`
-                            : "2 – 1"}
-                        </span>
-                        <ClubBadge
-                          code={heroMt?.away.abbr || "FCB"}
-                          name={heroMt?.away.shortName || "Bayern Munich"}
-                          sport={heroMt?.sport || "football"}
-                          size={18}
-                          className="[&_span]:text-white"
-                        />
-                      </div>
+                      {heroMt && (
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <ClubBadge
+                            code={heroMt.home.abbr}
+                            name={heroMt.home.shortName || heroMt.home.name}
+                            sport={heroMt.sport}
+                            size={18}
+                            className="[&_span]:text-white"
+                          />
+                          <span className="shrink-0 rounded-xl bg-white/10 px-3 py-1 text-[17px] font-semibold tabular-nums">
+                            {formatMatchScoreBadge(heroMt)}
+                          </span>
+                          <ClubBadge
+                            code={heroMt.away.abbr}
+                            name={heroMt.away.shortName || heroMt.away.name}
+                            sport={heroMt.sport}
+                            size={18}
+                            className="[&_span]:text-white"
+                          />
+                        </div>
+                      )}
 
-                      <div className="mt-2.5 text-sm font-extrabold tracking-[-0.015em] text-white sm:text-base">
+                      <div className="mt-3 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white sm:text-[17px]">
                         {heroMk.question}
                       </div>
 
