@@ -429,12 +429,13 @@ export function MarketDetailPageClient({
 
                 {/* Subtle Bottom Activity Volume Bars */}
                 {yesCoords.map((pt, i) => {
-                  const barH = 6 + ((Math.sin(i * 2.1 + 1.4) + 1) * 0.5) * 18;
+                  // Rounded so the server and browser print the same number (avoids a hydration mismatch).
+                  const barH = Math.round((6 + ((Math.sin(i * 2.1 + 1.4) + 1) * 0.5) * 18) * 100) / 100;
                   return (
                     <rect
                       key={i}
-                      x={pt.x - 2.5}
-                      y={H - PAD_B - barH}
+                      x={Math.round((pt.x - 2.5) * 100) / 100}
+                      y={Math.round((H - PAD_B - barH) * 100) / 100}
                       width="5"
                       height={barH}
                       rx="2"
