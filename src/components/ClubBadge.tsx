@@ -36,15 +36,15 @@ interface ClubBadgeProps {
 }
 
 /**
- * Identity Badge:
- * - Football: Iconic geometric club shield crest with primary/secondary kit colors + crisp monogram + full club name.
- * - Basketball, Tennis, F1, UFC: Crisp Sport Icon (no flags/shields) + full team/athlete name.
+ * Clean Identity Badge (Zero shields, zero text inside icons):
+ * - Football: Crisp 2-tone circular kit disc + full club name (nowrap).
+ * - Basketball, Tennis, F1, UFC: Crisp monochrome Sport Icon + full team/athlete name.
  */
 export function ClubBadge({
   code,
   name,
   sport,
-  size = 24,
+  size = 18,
   showCode = true,
   showFullName = true,
   className = "",
@@ -55,60 +55,43 @@ export function ClubBadge({
     sport ?? NON_FOOTBALL_SPORT_BY_CODE[code.toUpperCase()] ?? "football";
   const isFootball = resolvedSport === "football";
   const displayLabel = name || (showFullName ? club.name : club.code);
-  const mono = club.code.slice(0, 3).toUpperCase();
+  const dotSize = Math.min(20, Math.max(14, size));
 
   return (
-    <span className={`inline-flex items-center gap-1.5 select-none ${className}`}>
+    <span className={`inline-flex min-w-0 items-center gap-1.5 select-none ${className}`}>
       {isFootball ? (
         <svg
-          width={size}
-          height={size}
-          viewBox="0 0 36 36"
+          width={dotSize}
+          height={dotSize}
+          viewBox="0 0 24 24"
           fill="none"
           className="shrink-0"
-          aria-label={displayLabel}
+          aria-hidden="true"
         >
           <defs>
-            <clipPath id={`shield-${uid}`}>
-              <path d="M18 2.5L31 7.2V17.4C31 25.1 25.4 30.8 18 33.5C10.6 30.8 5 25.1 5 17.4V7.2L18 2.5Z" />
+            <clipPath id={`kit-${uid}`}>
+              <circle cx="12" cy="12" r="10.5" />
             </clipPath>
           </defs>
-          <g clipPath={`url(#shield-${uid})`}>
-            <rect x="0" y="0" width="36" height="36" fill={club.colors[0]} />
-            <path d="M18 0H36V36H18Z" fill={club.colors[2]} fillOpacity="0.28" />
-            <path d="M0 24L36 12V16L0 28Z" fill={club.colors[1]} fillOpacity="0.32" />
+          <g clipPath={`url(#kit-${uid})`}>
+            <rect x="0" y="0" width="24" height="24" fill={club.colors[0]} />
+            <path d="M12 0H24V24H12Z" fill={club.colors[1]} />
+            <path d="M10.5 0H13.5V24H10.5Z" fill={club.colors[2]} fillOpacity="0.85" />
           </g>
-          <path
-            d="M18 2.5L31 7.2V17.4C31 25.1 25.4 30.8 18 33.5C10.6 30.8 5 25.1 5 17.4V7.2L18 2.5Z"
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="1.5"
-          />
-          <text
-            x="18"
-            y="21"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="9.5"
-            fontWeight="900"
-            fontFamily="ui-sans-serif, system-ui, sans-serif"
-            letterSpacing="-0.3"
-            style={{ textShadow: "0 1px 2px rgba(0,0,0,0.65)" }}
-          >
-            {mono}
-          </text>
+          <circle cx="12" cy="12" r="10.5" stroke="rgba(15,23,42,0.16)" strokeWidth="1" />
         </svg>
       ) : (
         <span
-          className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]"
-          style={{ width: size, height: size }}
-          aria-label={displayLabel}
+          className="inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--ink-2)]"
+          style={{ width: dotSize + 2, height: dotSize + 2 }}
+          aria-hidden="true"
         >
-          <SportIllustration sport={resolvedSport} size={Math.round(size * 0.68)} />
+          <SportIllustration sport={resolvedSport} size={Math.round(dotSize * 0.72)} />
         </span>
       )}
 
       {showCode && (
-        <span className="text-[13px] font-bold tracking-[-0.015em] text-[var(--ink)]">
+        <span className="truncate whitespace-nowrap text-[12.5px] font-bold tracking-[-0.015em] text-[var(--ink)] sm:text-[13px]">
           {displayLabel}
         </span>
       )}
@@ -172,12 +155,6 @@ export function SportIllustration({
         fillOpacity="0.12"
         stroke="currentColor"
         strokeWidth="2.4"
-      />
-      <polygon
-        points="19,13 29,13 35,19 35,29 29,35 19,35 13,29 13,19"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeOpacity="0.55"
       />
     </svg>
   );

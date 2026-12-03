@@ -957,18 +957,13 @@ export function SpartaApp({
                                   </div>
                                 )}
 
-                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
-                                    Signal: {Math.round(sig.modelYesProb * 100)}% YES (+{sig.edgePct}%{" "}
-                                    {sig.recommendedSide.toUpperCase()})
+                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                                  <span className="truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
+                                    Model {Math.round(sig.modelYesProb * 100)}% (+{sig.edgePct}%)
                                   </span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
-                                    {mk.resolutionSource.split("·")[0].trim()}
-                                  </span>
-                                  <span>Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
+                                  <span className="shrink-0">Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
                                   {mk.creatorFeeBps > 0 && (
-                                    <span className="font-semibold text-[var(--gold)]">
+                                    <span className="hidden shrink-0 font-semibold text-[var(--gold)] sm:inline">
                                       @{mk.creatorHandle} · 0.1%
                                     </span>
                                   )}

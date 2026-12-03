@@ -1,9 +1,26 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, CheckCheck, Flame, TrendingUp, X, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, CheckCheck, Flame, SlidersHorizontal, TrendingUp, X, Zap } from "lucide-react";
 import { AlertItem } from "@/lib/types";
+import { playClickSound } from "@/lib/sound";
+
+export interface NotificationPrefs {
+  enabled: boolean;
+  fills: boolean;
+  goals: boolean;
+  creators: boolean;
+  oddsMoves: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  enabled: true,
+  fills: true,
+  goals: true,
+  creators: true,
+  oddsMoves: true,
+};
 
 export function NotificationsDrawer({
   open,
@@ -16,7 +33,40 @@ export function NotificationsDrawer({
   onClose: () => void;
   onMarkAllRead: () => void;
 }) {
+  const [showSettings, setShowSettings] = useState(false);
+  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("sparta_notif_prefs_v1");
+      if (saved) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(saved) });
+    } catch {
+      // ignore
+    }
+  }, []);
+
   if (!open) return null;
+
+  const updatePref = (key: keyof NotificationPrefs) => {
+    playClickSound();
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    try {
+      localStorage.setItem("sparta_notif_prefs_v1", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const visibleAlerts = !prefs.enabled
+    ? []
+    : alerts.filter((a) => {
+        if (a.type === "fill" && !prefs.fills) return false;
+        if (a.type === "goal" && !prefs.goals) return false;
+        if ((a.type === "forge_live" || a.type === "vault_launch") && !prefs.creators) return false;
+        if (a.type === "price_move" && !prefs.oddsMoves) return false;
+        return true;
+      });
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm">
@@ -24,15 +74,29 @@ export function NotificationsDrawer({
         <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-4">
           <div className="flex items-center gap-2">
             <Bell className="h-4 w-4 text-[var(--accent)]" />
-            <h2 className="text-sm font-extrabold text-[var(--ink)]">Live Notifications</h2>
+            <h2 className="text-sm font-extrabold text-[var(--ink)]">Notifications</h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => {
+                playClickSound();
+                setShowSettings(!showSettings);
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                showSettings
+                  ? "bg-[var(--accent)] text-white"
+                  : "bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <SlidersHorizontal className="h-3 w-3" />
+              Filters
+            </button>
             <button
               onClick={onMarkAllRead}
               className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)]"
             >
               <CheckCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
-              Mark read
+              Read
             </button>
             <button
               onClick={onClose}
@@ -44,13 +108,55 @@ export function NotificationsDrawer({
           </div>
         </div>
 
+        {/* Granular Notification Type Restrictions */}
+        {showSettings && (
+          <div className="space-y-2.5 border-b border-[var(--border)] bg-[var(--surface-2)]/60 px-5 py-4">
+            {(
+              [
+                { key: "enabled", label: "All Notifications", desc: "Master switch for alerts" },
+                { key: "fills", label: "Trades & Payouts", desc: "Instant fills, cash-outs & settlements" },
+                { key: "goals", label: "Live Match Goals", desc: "Goals, red cards & full-time whistles" },
+                { key: "creators", label: "Creator Markets & Tips", desc: "New markets & incoming tips" },
+                { key: "oddsMoves", label: "Odds Swings (±10¢)", desc: "Major live probability shifts" },
+              ] as const
+            ).map((row) => {
+              const on = prefs[row.key];
+              return (
+                <div key={row.key} className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[var(--ink)]">{row.label}</div>
+                    <div className="truncate text-[11px] text-[var(--muted)]">{row.desc}</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updatePref(row.key)}
+                    className={`h-5 w-9 shrink-0 rounded-full transition ${
+                      on ? "bg-[var(--yes)]" : "bg-[var(--surface-3)]"
+                    }`}
+                  >
+                    <span
+                      className={`block h-4 w-4 translate-y-0.5 rounded-full bg-white shadow transition ${
+                        on ? "translate-x-4" : "translate-x-0.5"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
-          {alerts.length === 0 ? (
+          {!prefs.enabled ? (
+            <div className="py-12 text-center text-xs font-semibold text-[var(--muted)]">
+              Notifications are muted. Re-enable them in Filters above.
+            </div>
+          ) : visibleAlerts.length === 0 ? (
             <div className="py-12 text-center text-xs text-[var(--muted)]">
-              You&apos;re all caught up. Live goals, fills, and creator tips will appear here.
+              You&apos;re all caught up.
             </div>
           ) : (
-            alerts.map((a) => (
+            visibleAlerts.map((a) => (
               <div
                 key={a.id}
                 className={`squircle-md p-3.5 transition ${
@@ -81,8 +187,8 @@ export function NotificationsDrawer({
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[var(--ink)]">{a.title}</span>
-                      {!a.read && <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />}
+                      <span className="truncate text-xs font-extrabold text-[var(--ink)]">{a.title}</span>
+                      {!a.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />}
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">{a.body}</p>
                     {a.marketId && (

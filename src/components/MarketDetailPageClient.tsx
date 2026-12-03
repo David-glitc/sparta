@@ -249,37 +249,50 @@ export function MarketDetailPageClient({
         </div>
       </div>
 
-      {/* 1. COMPACT MARKET HEADER */}
-      <section className="gloss-card squircle-lg p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
+      {/* 1. COMPACT MARKET HEADER (Zero Awkward Wrapping on Mobile) */}
+      <section className="gloss-card squircle-lg p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="flex min-w-0 items-center gap-2">
             {match?.status === "live" && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--no-soft)] px-2.5 py-1 font-bold text-[var(--live)] tabular-nums">
-                <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
+              <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--live)] tabular-nums">
+                <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
                 {match.clock}
               </span>
             )}
-            {match && (
-              <span className="inline-flex items-center gap-2 font-extrabold text-[var(--ink)] tabular-nums">
-                <ClubBadge code={match.home.abbr} name={match.home.shortName || match.home.name} sport={match.sport} size={22} />
-                <span className="rounded-lg bg-[var(--surface-2)] px-2 py-0.5">
-                  {match.home.score !== null ? `${match.home.score}–${match.away.score}` : "vs"}
-                </span>
-                <ClubBadge code={match.away.abbr} name={match.away.shortName || match.away.name} sport={match.sport} size={22} />
-              </span>
-            )}
+            <span className="truncate text-[11px] font-bold text-[var(--muted)]">
+              {market.league}
+            </span>
           </div>
-
-          <div className="flex items-center gap-3 text-xs font-bold text-[var(--muted)] tabular-nums">
+          <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[11px] font-bold text-[var(--muted)] tabular-nums">
             <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
+              <Clock className="h-3 w-3 text-[var(--accent)]" />
               {formatCountdown(market.closeAt, nowMs)}
             </span>
-            <span>${(market.volume24h / 1000).toFixed(1)}k Vol</span>
+            <span>${(market.volume24h / 1000).toFixed(1)}k</span>
           </div>
         </div>
 
-        <h1 className="mt-3 text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
+        {match && (
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)] px-3 py-2">
+            <ClubBadge
+              code={match.home.abbr}
+              name={match.home.shortName || match.home.name}
+              sport={match.sport}
+              size={18}
+            />
+            <span className="shrink-0 whitespace-nowrap rounded-lg bg-[var(--surface)] px-2.5 py-0.5 text-sm font-extrabold text-[var(--ink)] tabular-nums">
+              {match.home.score !== null ? `${match.home.score} – ${match.away.score}` : "vs"}
+            </span>
+            <ClubBadge
+              code={match.away.abbr}
+              name={match.away.shortName || match.away.name}
+              sport={match.sport}
+              size={18}
+            />
+          </div>
+        )}
+
+        <h1 className="mt-3 text-lg leading-snug font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
           {market.question}
         </h1>
       </section>

@@ -136,40 +136,42 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <AsciiMatrixTexture />
       <StardustBackdrop />
 
-      {/* Mobile Persistent Top Header with PWA Install CTA */}
-      <header className="sticky top-0 z-40 flex h-13 items-center justify-between bg-[var(--bg)]/88 px-3.5 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
-        <Link href="/app">
-          <SpartaLogo size={28} />
+      {/* Mobile Floating Dynamic Islands (No Full-Width Top Bar — True Full-Screen PWA!) */}
+      <div className="pointer-events-none fixed inset-x-3 top-3 z-40 flex items-center justify-between lg:hidden">
+        <Link
+          href="/app"
+          className="gloss-card pointer-events-auto inline-flex items-center rounded-full bg-[var(--surface)]/88 px-3 py-1.5 shadow-lg backdrop-blur-xl"
+        >
+          <SpartaLogo size={24} />
         </Link>
-        <div className="flex items-center gap-1.5">
+
+        <div className="gloss-card pointer-events-auto flex items-center gap-1 rounded-full bg-[var(--surface)]/88 p-1 shadow-lg backdrop-blur-xl">
           <PwaInstallPill compact />
           <button
             onClick={() => setNotificationsOpen(true)}
-            className="gloss-card relative flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-2)]"
+            className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             aria-label="Notifications"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--live)] text-[9px] font-extrabold text-white">
-                {unreadCount}
-              </span>
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)]" />
             )}
           </button>
           <button
             onClick={toggleTheme}
-            className="gloss-card flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-2)]"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             aria-label="Toggle theme"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <Link href="/app/profile" prefetch className="shrink-0">
-            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={30} />
+          <Link href="/app/profile" prefetch className="shrink-0 pl-0.5">
+            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={28} />
           </Link>
         </div>
-      </header>
+      </div>
 
-      {/* Persistent Desktop Shell: Sticky Collapsible Left Sidebar + Swappable Center/Right Content */}
-      <div className="mx-auto flex max-w-[1340px] items-start gap-6 px-3 py-4 sm:px-6 lg:py-5">
+      {/* Full-Screen Desktop Grid: Sticky Collapsible Left Sidebar + Swappable Center/Right Content */}
+      <div className="mx-auto flex max-w-[1440px] items-start gap-6 px-3 pt-16 pb-4 sm:px-6 lg:py-5">
         {/* PERSISTENT LEFT SIDEBAR — Never unmounts on Post/Market navigation! */}
         <aside
           className={`sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between overflow-y-auto no-scrollbar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
@@ -422,29 +424,29 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Orb 1: Feed / Quick Home */}
+        {/* Orb 1: Feed / Quick Home (Unified Monochrome Glass) */}
         <Link
           href="/app"
           prefetch
           onClick={() => playClickSound()}
           aria-label="Live Feed"
-          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] shadow-lg backdrop-blur-xl"
+          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-lg backdrop-blur-xl"
         >
-          <Compass className="h-4 w-4 text-[var(--accent)]" />
+          <Compass className="h-4 w-4" />
         </Link>
 
-        {/* Orb 2: Create Market Cobalt Orb */}
+        {/* Orb 2: Create Market Cobalt Accent Orb */}
         <Link
           href="/app?tab=create"
           prefetch
           onClick={() => playClickSound()}
           aria-label="Create Market"
-          className="gloss-cta flex h-12 w-12 items-center justify-center rounded-full shadow-xl"
+          className="gloss-cta flex h-11 w-11 items-center justify-center rounded-full text-white shadow-xl"
         >
           <Plus className="h-5 w-5" />
         </Link>
 
-        {/* Orb 3: Expandable Nav Menu Orb */}
+        {/* Orb 3: Expandable Nav Menu Orb (Unified Monochrome Glass) */}
         <button
           type="button"
           onClick={() => {
@@ -452,9 +454,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             setMobileOrbOpen(!mobileOrbOpen);
           }}
           aria-label="Toggle Navigation Menu"
-          className="gloss-card flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ink)] text-[var(--bg)] shadow-xl"
+          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-xl backdrop-blur-xl"
         >
-          {mobileOrbOpen ? <X className="h-5 w-5" /> : <SlidersHorizontal className="h-5 w-5" />}
+          {mobileOrbOpen ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
         </button>
       </div>
 

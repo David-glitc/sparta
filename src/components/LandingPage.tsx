@@ -262,27 +262,22 @@ export function LandingPage() {
         <div className="pointer-events-none absolute -top-32 right-1/4 h-[460px] w-[460px] rounded-full bg-[var(--accent)]/12 blur-[120px] dark:bg-blue-600/20 animate-spotlight" />
 
         <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
-          {/* Left Hero Copy — Razor-Sharp Contrast in Both Light & Dark Mode */}
+          {/* Left Hero Copy — Pure Editorial Restraint (Zero Slop Chips) */}
           <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent)] shadow-xs ring-1 ring-[var(--border)]">
-              <span className="live-dot h-2 w-2 rounded-full bg-[var(--yes)]" />
-              Live Sports Social Prediction Feed · Solana
-            </div>
-
-            <h1 className="mt-6 text-4xl leading-[1.03] font-extrabold tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[68px]">
+            <h1 className="text-4xl leading-[1.03] font-extrabold tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[70px]">
               Trade the game.
               <br />
               <span className="text-[var(--accent)]">Back your takes.</span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
               The live sports feed where scores, takes, and instant markets are the exact same
-              object. Trade in 1 click with USDC or SOL, follow statistical edge ratings, and earn{" "}
+              object. Trade in 1 click with USDC or SOL and earn{" "}
               <strong className="font-extrabold text-[var(--ink)]">0.1%</strong> on every market you
               spark.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/app"
                 prefetch
@@ -299,30 +294,14 @@ export function LandingPage() {
               </a>
             </div>
 
-            {/* Partner Venues & Settlement Tokens Strip */}
-            <div className="mt-9 flex flex-wrap items-center gap-2.5">
-              <div className="gloss-card inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-[var(--ink)]">
-                <WorldIcon size={17} />
-                <span>World.xyz</span>
-                <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] text-[var(--yes)]">
-                  LIVE
-                </span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
-                <PolymarketIcon size={17} />
-                <span>Polymarket</span>
-                <span className="text-[10px] text-[var(--muted)]">Soon</span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
-                <KalshiIcon size={17} />
-                <span>Kalshi</span>
-                <span className="text-[10px] text-[var(--muted)]">Soon</span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-[var(--ink)]">
-                <UsdcIcon size={15} />
-                <SolIcon size={15} />
-                <span>USDC &amp; SOL</span>
-              </div>
+            <div className="mt-7 flex items-center gap-3 text-xs font-semibold text-[var(--muted)]">
+              <span className="inline-flex items-center gap-2">
+                Powered by <WorldIcon size={15} />
+              </span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <UsdcIcon size={14} /> <SolIcon size={14} /> Solana
+              </span>
             </div>
           </div>
 
