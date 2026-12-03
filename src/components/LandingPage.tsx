@@ -216,6 +216,12 @@ export function LandingPage() {
             <a href="#compare" className="transition hover:text-[var(--ink)]">
               vs Fantasy
             </a>
+            <Link href="/deck" className="transition hover:text-[var(--ink)]">
+              Pitch Deck
+            </Link>
+            <Link href="/whitepaper" className="transition hover:text-[var(--ink)]">
+              Whitepaper
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -992,6 +998,16 @@ export function LandingPage() {
                   >
                     sparta.kierkegaard.space
                   </a>
+                </li>
+                <li>
+                  <Link href="/deck" className="hover:text-white">
+                    Pitch Deck
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/whitepaper" className="hover:text-white">
+                    PM-AMM Whitepaper
+                  </Link>
                 </li>
                 <li className="text-slate-500">
                   $SP<span className="blur-[3px] select-none">RT</span> Economics · Coming Soon
