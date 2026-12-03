@@ -181,7 +181,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={32} />
           </button>
           <Link href="/app" aria-label="SPARTA home" className="absolute left-1/2 -translate-x-1/2">
-            <SpartaLogo size={28} showWordmark={false} />
+            <SpartaLogo size={28} showWordmark={false} className="dark:[&_img]:brightness-0 dark:[&_img]:invert" />
           </Link>
           <Link
             href="/app?tab=settings"
