@@ -1297,15 +1297,8 @@ export function SpartaApp({
 
                     <div className="space-y-2.5">
                       {items.map((m) => {
-                        const linkedMarket =
-                          (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ??
-                          feed?.markets?.[0];
-                        const isFootball = m.sport === "football";
-                        const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
-                        const drawPct = isFootball
-                          ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28)))
-                          : 0;
-                        const awayPct = Math.max(5, 100 - homePct - drawPct);
+                        // Only this match's own market. Falling back to another market would place a bet on a different game.
+                        const linkedMarket = (feed?.markets ?? []).find((mk) => mk.matchId === m.id);
 
                         return (
                           <div
@@ -1359,35 +1352,42 @@ export function SpartaApp({
                               </p>
                             )}
 
-                            {/* 1X2 Football or 2-Way Winner Instant Odds Strip */}
+                            {/* Show the game's own market as it really is: its question, then Yes and No at their
+                                real prices. Matches used to show invented draw and away prices here. */}
                             {linkedMarket && m.status !== "final" && (
-                              <div className={`mt-3 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
-                                <button
-                                  type="button"
-                                  onClick={() => executeOneClickOrder(linkedMarket, "yes")}
-                                  className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                              <div className="mt-3">
+                                <Link
+                                  href={`/app/market/${encodeURIComponent(linkedMarket.id)}`}
+                                  className="line-clamp-2 text-[14px] font-medium leading-snug text-[var(--ink)] hover:underline"
                                 >
-                                  <span className="truncate">{m.home.abbr}</span>
-                                  <span>{homePct}¢</span>
-                                </button>
-                                {isFootball && (
-                                  <button
-                                    type="button"
+                                  {linkedMarket.question}
+                                </Link>
+                                <div className="mt-2 grid grid-cols-2 gap-2">
+                                  <OutcomeButton
+                                    side="yes"
+                                    size="sm"
+                                    priceCents={Math.round(linkedMarket.yesPrice * 100)}
+                                    onClick={() => executeOneClickOrder(linkedMarket, "yes")}
+                                  />
+                                  <OutcomeButton
+                                    side="no"
+                                    size="sm"
+                                    priceCents={Math.round(linkedMarket.noPrice * 100)}
                                     onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                                    className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
-                                  >
-                                    <span>Draw</span>
-                                    <span>{drawPct}¢</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                                  className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                            {!linkedMarket && m.status !== "final" && (
+                              <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
+                                <span className="min-w-0">No market yet</span>
+                                <Link
+                                  href="/app?tab=create"
+                                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border)] px-3 font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
                                 >
-                                  <span className="truncate">{m.away.abbr}</span>
-                                  <span>{awayPct}¢</span>
-                                </button>
+                                  <Plus className="h-3.5 w-3.5" />
+                                  Launch a market
+                                </Link>
                               </div>
                             )}
                           </div>
