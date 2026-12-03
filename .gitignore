@@ -9,3 +9,4 @@ out/
 *.cred
 .DS_Store
 video/node_modules/
+.dev.vars

@@ -1,5 +1,5 @@
 name = "sparta-solana"
-main = ".open-next/worker.js"
+main = "custom-worker.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
@@ -18,3 +18,8 @@ enabled = true
 binding = "SPARTA_DB"
 database_name = "sparta-db"
 database_id = "21af545e-a52e-47a0-ad4b-f532e539752c"
+
+# Sports index ingestion (custom-worker.ts -> POST /api/sports/ingest).
+# Needs the secret: npx wrangler secret put SPORTS_INGEST_SECRET
+[triggers]
+crons = ["* * * * *"]
