@@ -39,7 +39,9 @@ import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
 import { feedQuery, rememberTeams, savedSports, savedTeams } from "@/lib/interests";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
-
+import { DepositModal } from "./DepositModal";
+import { PullToRefresh } from "./PullToRefresh";
+import { ShareSheet } from "./ShareSheet";
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
 const NotificationsDrawer = dynamic(
@@ -124,7 +126,11 @@ export function SpartaApp({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
   const [hideBalance, setHideBalance] = useState(false);
-  const [userBalanceUsd, setUserBalanceUsd] = useState<number>(1240.5);
+  const [userBalanceUsd, setUserBalanceUsd] = useState<number>(0);
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [liveNews, setLiveNews] = useState<
+    Array<{ id: string; sport: string; headline: string; publishedAt: string; url: string }>
+  >([]);
 
   // User & Settings
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -153,6 +159,7 @@ export function SpartaApp({
     xg_oracle: true,
   });
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
+  const [shareOpenPostId, setShareOpenPostId] = useState<string | null>(null);
   const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});
   const [claimableRebateUsd, setClaimableRebateUsd] = useState(14.85);
   const [portfolioStatusTab, setPortfolioStatusTab] = useState<"open" | "closed">("open");
@@ -213,6 +220,27 @@ export function SpartaApp({
     setDark(next);
     applyTheme(next);
   };
+
+  useEffect(() => {
+    fetch("/api/news")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.items) setLiveNews(d.items.slice(0, 6));
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!user?.walletAddress) return;
+    fetch(`/api/solana?address=${encodeURIComponent(user.walletAddress)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.wallet) {
+          setUserBalanceUsd(d.wallet.usdcBalance);
+        }
+      })
+      .catch(() => {});
+  }, [user?.walletAddress]);
 
   const handleSignIn = (u: AuthUser) => {
     setUser(u);
@@ -906,6 +934,7 @@ export function SpartaApp({
               </form>
 
               {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
+<PullToRefresh onRefresh={loadFeed}>
               <div className="-mx-3 divide-y divide-[var(--border)] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:mx-0 sm:rounded-[26px] sm:border sm:shadow-[var(--gloss-shadow)]">
                 {filteredPosts.map((post) => {
                   const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
@@ -1259,11 +1288,8 @@ export function SpartaApp({
 
                         <button
                           type="button"
-                          aria-label="Copy link to post"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(`${window.location.origin}/app/post/${encodeURIComponent(post.id)}`);
-                            showToast("Link copied", "Ready to share", "accent");
-                          }}
+                          aria-label="Share post"
+                          onClick={() => setShareOpenPostId(post.id)}
                           className="group/act inline-flex items-center transition hover:text-[var(--accent)]"
                         >
                           <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
@@ -1276,6 +1302,16 @@ export function SpartaApp({
                   );
                 })}
               </div>
+              {shareOpenPostId && (
+                <ShareSheet
+                  open={shareOpenPostId === shareOpenPostId}
+                  onClose={() => setShareOpenPostId(null)}
+                  title="SPARTA — Trade the Game"
+                  text="Check out this take on SPARTA"
+                  url={`${window.location.origin}/app/post/${encodeURIComponent(shareOpenPostId)}`}
+                />
+              )}
+</PullToRefresh>
             </>
           ) : tab === "leaderboard" ? (
             <LeaderboardView />
@@ -1555,13 +1591,12 @@ export function SpartaApp({
                     <button
                       type="button"
                       onClick={() => {
-                        playFillSound();
-                        setUserBalanceUsd((v) => Number((v + 100).toFixed(2)));
-                        showToast("Deposited $100.00", "Added to your SPARTA USDC balance", "yes");
+                        playClickSound();
+                        setDepositOpen(true);
                       }}
                       className="rounded-xl bg-[#4F7DF3] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
                     >
-                      Deposit
+                      Deposit USDC
                     </button>
                   </div>
                 </div>
@@ -2028,6 +2063,39 @@ export function SpartaApp({
                 </div>
               </div>
             </div>
+
+            {/* Live Breaking Sports News (Real ESPN Feeds) */}
+            {liveNews.length > 0 && (
+              <div className="gloss-card squircle-lg p-4">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                    Live Sports Wire
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--yes-ink)]">
+                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                    LIVE
+                  </span>
+                </div>
+                <div className="divide-y divide-[var(--border)]">
+                  {liveNews.slice(0, 4).map((item) => (
+                    <a
+                      key={item.id}
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block py-2 transition hover:opacity-80"
+                    >
+                      <div className="text-[10px] font-extrabold uppercase text-[var(--accent)]">
+                        {item.sport}
+                      </div>
+                      <div className="mt-0.5 line-clamp-2 text-xs font-bold leading-snug text-[var(--ink)]">
+                        {item.headline}
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </aside>
 
@@ -2078,6 +2146,14 @@ export function SpartaApp({
         user={user}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
+      />
+
+      <DepositModal
+        open={depositOpen}
+        onClose={() => setDepositOpen(false)}
+        walletAddress={user?.walletAddress}
+        onOpenAuth={() => setAuthOpen(true)}
+        onBalanceSynced={(usdc) => setUserBalanceUsd(usdc)}
       />
 
       <MatchCentreDrawer

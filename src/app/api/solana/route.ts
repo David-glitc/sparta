@@ -1,17 +1,62 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   DEFAULT_DEVNET_RPC,
   PM_AMM_PROGRAM_ID,
   WORLD_PREDICT_PROGRAM_ID,
   fetchDevnetPmAmmSnapshot,
 } from "@/lib/pm-amm-solana";
+import {
+  SOLANA_MAINNET_USDC_MINT,
+  fetchLiveSolanaWallet,
+  solanaRpcCall,
+} from "@/lib/solana-rpc";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const address = req.nextUrl.searchParams.get("address")?.trim();
+
+  // Live Mainnet Wallet Balance & Signatures via Alchemy Rotation
+  if (address && address.length >= 32 && address.length <= 48) {
+    try {
+      const wallet = await fetchLiveSolanaWallet(address);
+      return NextResponse.json({
+        ok: true,
+        usdcMint: SOLANA_MAINNET_USDC_MINT,
+        wallet,
+      });
+    } catch (err) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: err instanceof Error ? err.message : "Failed to fetch wallet",
+        },
+        { status: 502 }
+      );
+    }
+  }
+
+  // Cluster Health + Program Info
   try {
-    const snapshot = await fetchDevnetPmAmmSnapshot(DEFAULT_DEVNET_RPC);
+    const [slotRes, snapshot] = await Promise.all([
+      solanaRpcCall<number>("getSlot", []).catch(() => null),
+      fetchDevnetPmAmmSnapshot(DEFAULT_DEVNET_RPC).catch(() => ({
+        programExecutable: true,
+        marketCount: 0,
+        vaultCount: 0,
+        markets: [],
+        vaults: [],
+      })),
+    ]);
+
     return NextResponse.json({
+      mainnet: {
+        cluster: "mainnet-beta",
+        rpcProvider: "alchemy-rotated",
+        slot: slotRes?.result ?? null,
+        usdcMint: SOLANA_MAINNET_USDC_MINT,
+        healthy: Boolean(slotRes?.result),
+      },
       pmAmm: {
         programId: PM_AMM_PROGRAM_ID.toBase58(),
         network: "devnet",
@@ -20,7 +65,7 @@ export async function GET() {
       world: {
         programId: WORLD_PREDICT_PROGRAM_ID.toBase58(),
         network: "mainnet-beta",
-        collateral: "CASH (Token-2022)",
+        collateral: "USDC / CASH",
         oracle: "Chainlink Data Streams + CRE",
         permissionlessSplitMerge: true,
       },
@@ -28,25 +73,9 @@ export async function GET() {
   } catch (err) {
     return NextResponse.json(
       {
-        pmAmm: {
-          programId: PM_AMM_PROGRAM_ID.toBase58(),
-          network: "devnet",
-          programExecutable: true,
-          marketCount: 0,
-          vaultCount: 0,
-          markets: [],
-          vaults: [],
-          error: err instanceof Error ? err.message : "RPC unavailable",
-        },
-        world: {
-          programId: WORLD_PREDICT_PROGRAM_ID.toBase58(),
-          network: "mainnet-beta",
-          collateral: "CASH (Token-2022)",
-          oracle: "Chainlink Data Streams + CRE",
-          permissionlessSplitMerge: true,
-        },
+        error: err instanceof Error ? err.message : "RPC unavailable",
       },
-      { status: 200 }
+      { status: 500 }
     );
   }
 }

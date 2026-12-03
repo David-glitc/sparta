@@ -2,9 +2,62 @@ import { NextRequest, NextResponse } from "next/server";
 import { executeOrder, getSpartaState } from "@/lib/store";
 import { copyService } from "@/server/copy";
 import { persistOrderToD1 } from "@/lib/d1";
+import { getDb, stmt } from "@/server/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
 import { OrderReceipt, OrderRequest } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const db = await getDb();
+    if (!db) {
+      return NextResponse.json({ ok: true, orders: [] });
+    }
+    const rows = await db.all<{
+      id: string;
+      market_id: string;
+      outcome: string;
+      amount_usd: number;
+      shares: number;
+      avg_price: number;
+      creator_handle: string;
+      creator_fee_usd: number;
+      created_at: string;
+    }>(
+      stmt(
+        `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, created_at
+         FROM sparta_orders
+         ORDER BY created_at DESC
+         LIMIT 40`
+      )
+    );
+    const markets = getSpartaState().markets;
+    const marketMap = new Map(markets.map((m) => [m.id, m]));
+    const orders = rows.map((r) => {
+      const mk = marketMap.get(r.market_id);
+      return {
+        id: r.id,
+        marketId: r.market_id,
+        marketQuestion: mk?.question ?? r.market_id,
+        sport: mk?.sport ?? "football",
+        outcome: r.outcome,
+        amountUsd: Number(r.amount_usd),
+        shares: Number(r.shares),
+        avgPrice: Number(r.avg_price),
+        currentPrice:
+          mk ? (r.outcome === "yes" ? mk.yesPrice : mk.noPrice) : Number(r.avg_price),
+        creatorHandle: r.creator_handle,
+        creatorFeeUsd: Number(r.creator_fee_usd),
+        createdAt: r.created_at,
+      };
+    });
+    return NextResponse.json({ ok: true, count: orders.length, orders });
+  } catch {
+    return NextResponse.json({ ok: true, count: 0, orders: [] });
+  }
+}
 
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(req, "orders", 30, 60_000);

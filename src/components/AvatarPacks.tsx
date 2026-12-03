@@ -12,7 +12,6 @@ export const DEFAULT_AVATAR_PACKS: AvatarPackItem[] = [
   { id: "av-2", src: "/avatars/av-2.jpg" },
   { id: "av-3", src: "/avatars/av-3.jpg" },
   { id: "av-4", src: "/avatars/av-4.jpg" },
-  { id: "av-5", src: "/brand/1-logo.png" },
 ];
 
 export function PackAvatar({
