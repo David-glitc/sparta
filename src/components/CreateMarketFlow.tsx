@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Flame, ShieldCheck, Sparkles } from "lucide-react";
-import { ClubBadge } from "./ClubBadge";
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Clock, Flame, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { playClickSound } from "@/lib/sound";
 
 interface CreateMarketFlowProps {
   initialQuestion?: string;
@@ -20,35 +20,198 @@ interface CreateMarketFlowProps {
   }) => Promise<void>;
 }
 
-const PRESETS = [
+type SportCategory = "Football" | "Basketball" | "Formula 1" | "Tennis" | "Boxing / UFC";
+
+interface OutcomeShape {
+  id: string;
+  label: string;
+  defaultSubject: string;
+  defaultTarget: string;
+  unit: string;
+  showTarget: boolean;
+  buildQuestion: (subject: string, target: string, timeframe: string) => string;
+  buildRule: (subject: string, target: string, timeframe: string) => string;
+}
+
+const SPORT_CONFIG: Record<
+  SportCategory,
   {
-    club: "MCI",
-    league: "Premier League",
-    question: "Erling Haaland to score 2+ goals this weekend?",
-    rule: "Resolves YES if Erling Haaland scores 2 or more official goals in regular time.",
-    source: "PremierLeague.com Official Match Report",
+    league: string;
+    verifier: string;
+    shapes: OutcomeShape[];
+  }
+> = {
+  Football: {
+    league: "Premier League / UCL",
+    verifier: "Opta / Official League Match Report",
+    shapes: [
+      {
+        id: "player_goals",
+        label: "Player Scores X+ Goals",
+        defaultSubject: "Erling Haaland",
+        defaultTarget: "2",
+        unit: "goals",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s} to score ${t}+ goals (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if ${s} scores ${t} or more official goals within ${tf} per Opta & official match report.`,
+      },
+      {
+        id: "match_winner",
+        label: "Match Winner (1X2)",
+        defaultSubject: "Arsenal",
+        defaultTarget: "",
+        unit: "",
+        showTarget: false,
+        buildQuestion: (s, _t, tf) => `${s} to win the match (${tf})?`,
+        buildRule: (s, _t, tf) =>
+          `Resolves YES if ${s} wins in ${tf} per official competition result.`,
+      },
+      {
+        id: "total_goals",
+        label: "Total Goals Over X.5",
+        defaultSubject: "Arsenal vs Bayern",
+        defaultTarget: "2.5",
+        unit: "goals",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s}: Over ${t} total goals (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if combined official goals in ${s} exceed ${t} during ${tf}.`,
+      },
+    ],
   },
-  {
-    club: "BOS",
+  Basketball: {
     league: "NBA",
-    question: "Jayson Tatum 30+ points vs Lakers?",
-    rule: "Resolves YES if Jayson Tatum finishes with 30+ points per NBA.com official box score.",
-    source: "NBA.com Official Box Score",
+    verifier: "NBA.com Official Box Score",
+    shapes: [
+      {
+        id: "player_pts",
+        label: "Player Scores X+ Points",
+        defaultSubject: "Jayson Tatum",
+        defaultTarget: "30",
+        unit: "pts",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s} to score ${t}+ points (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if ${s} records ${t} or more points in ${tf} per NBA.com official box score.`,
+      },
+      {
+        id: "spread",
+        label: "Point Spread (-X.5)",
+        defaultSubject: "Boston Celtics",
+        defaultTarget: "5.5",
+        unit: "pts",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s} to win by ${t}+ points (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if ${s} finishes ahead by more than ${t} points in ${tf}.`,
+      },
+    ],
   },
-  {
-    club: "ALC",
-    league: "ATP Tennis Open",
-    question: "Carlos Alcaraz to win in straight sets?",
-    rule: "Resolves YES if Carlos Alcaraz wins 2-0 per ATPTour.com official umpire feed.",
-    source: "ATPTour.com Official",
+  "Formula 1": {
+    league: "Formula 1 Grand Prix",
+    verifier: "FIA.com Official Classification",
+    shapes: [
+      {
+        id: "podium",
+        label: "Podium Finish (Top 3)",
+        defaultSubject: "Lewis Hamilton",
+        defaultTarget: "3",
+        unit: "Top P",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s} to finish Top ${t} (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if ${s} classifies P1–P${t} in FIA official final classification (${tf}).`,
+      },
+      {
+        id: "pole_or_win",
+        label: "Race Winner / Pole (P1)",
+        defaultSubject: "Max Verstappen",
+        defaultTarget: "1",
+        unit: "P1",
+        showTarget: false,
+        buildQuestion: (s, _t, tf) => `${s} to finish P1 (${tf})?`,
+        buildRule: (s, _t, tf) =>
+          `Resolves YES if ${s} is officially classified P1 by FIA (${tf}).`,
+      },
+      {
+        id: "fastest_lap",
+        label: "Fastest Lap",
+        defaultSubject: "Charles Leclerc",
+        defaultTarget: "",
+        unit: "",
+        showTarget: false,
+        buildQuestion: (s, _t, tf) => `${s} to set the Fastest Lap (${tf})?`,
+        buildRule: (s, _t, tf) =>
+          `Resolves YES if ${s} holds the official FIA fastest race lap (${tf}).`,
+      },
+    ],
   },
-  {
-    club: "FER",
-    league: "Formula 1",
-    question: "Lewis Hamilton podium finish at Abu Dhabi GP?",
-    rule: "Resolves YES if Lewis Hamilton classifies P1–P3 per FIA official race results.",
-    source: "FIA.com Official Classification",
+  Tennis: {
+    league: "ATP / WTA Tour",
+    verifier: "ATPTour.com Official Umpire Feed",
+    shapes: [
+      {
+        id: "straight_sets",
+        label: "Win in Straight Sets (2-0 / 3-0)",
+        defaultSubject: "Carlos Alcaraz",
+        defaultTarget: "2-0",
+        unit: "sets",
+        showTarget: false,
+        buildQuestion: (s, _t, tf) => `${s} to win in straight sets (${tf})?`,
+        buildRule: (s, _t, tf) =>
+          `Resolves YES if ${s} wins without dropping a set (${tf}) per official umpire feed.`,
+      },
+      {
+        id: "total_games",
+        label: "Total Games Over X.5",
+        defaultSubject: "Alcaraz vs Sinner",
+        defaultTarget: "22.5",
+        unit: "games",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s}: Over ${t} total games (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if total completed games in ${s} exceed ${t} (${tf}).`,
+      },
+    ],
   },
+  "Boxing / UFC": {
+    league: "UFC / Championship Boxing",
+    verifier: "UFCStats / Official Athletic Commission",
+    shapes: [
+      {
+        id: "method_ko",
+        label: "Win by KO / TKO / Sub",
+        defaultSubject: "Ilia Topuria",
+        defaultTarget: "",
+        unit: "",
+        showTarget: false,
+        buildQuestion: (s, _t, tf) => `${s} to win inside the distance (${tf})?`,
+        buildRule: (s, _t, tf) =>
+          `Resolves YES if ${s} wins by KO, TKO, or Submission (${tf}) per official bout result.`,
+      },
+      {
+        id: "rounds_ou",
+        label: "Fight Over X.5 Rounds",
+        defaultSubject: "Main Event Bout",
+        defaultTarget: "2.5",
+        unit: "rounds",
+        showTarget: true,
+        buildQuestion: (s, t, tf) => `${s} to go Over ${t} rounds (${tf})?`,
+        buildRule: (s, t, tf) =>
+          `Resolves YES if the bout surpasses ${t} rounds (${tf}) per official timekeeper.`,
+      },
+    ],
+  },
+};
+
+const TIMEFRAMES = [
+  "Full Time (90m)",
+  "1st Half / Q1",
+  "This Matchday",
+  "Next 72 Hours",
+  "End of Month",
+  "End of Season",
 ];
 
 export function CreateMarketFlow({
@@ -59,17 +222,52 @@ export function CreateMarketFlow({
   onPublish,
 }: CreateMarketFlowProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [question, setQuestion] = useState(initialQuestion || PRESETS[0].question);
-  const [league, setLeague] = useState(PRESETS[0].league);
-  const [rule, setRule] = useState(initialRule || PRESETS[0].rule);
-  const [source, setSource] = useState(PRESETS[0].source);
+  const [sport, setSport] = useState<SportCategory>("Football");
+  const [shapeIdx, setShapeIdx] = useState(0);
+  const [subject, setSubject] = useState(SPORT_CONFIG.Football.shapes[0].defaultSubject);
+  const [target, setTarget] = useState(SPORT_CONFIG.Football.shapes[0].defaultTarget);
+  const [timeframe, setTimeframe] = useState(TIMEFRAMES[0]);
+
+  const [question, setQuestion] = useState(
+    initialQuestion ||
+      SPORT_CONFIG.Football.shapes[0].buildQuestion("Erling Haaland", "2", TIMEFRAMES[0])
+  );
+  const [league, setLeague] = useState(SPORT_CONFIG.Football.league);
+  const [rule, setRule] = useState(
+    initialRule ||
+      SPORT_CONFIG.Football.shapes[0].buildRule("Erling Haaland", "2", TIMEFRAMES[0])
+  );
+  const [source, setSource] = useState(SPORT_CONFIG.Football.verifier);
   const [launchMode, setLaunchMode] = useState<"direct_pool" | "commit_vault">("direct_pool");
   const [odds, setOdds] = useState(50);
   const [seedUsd, setSeedUsd] = useState(100);
 
+  const activeConfig = SPORT_CONFIG[sport];
+  const activeShape = activeConfig.shapes[shapeIdx] ?? activeConfig.shapes[0];
+
+  const applyTemplate = (
+    nextSport: SportCategory,
+    nextShapeIdx: number,
+    nextSubject: string,
+    nextTarget: string,
+    nextTimeframe: string
+  ) => {
+    const cfg = SPORT_CONFIG[nextSport];
+    const sh = cfg.shapes[nextShapeIdx] ?? cfg.shapes[0];
+    setLeague(cfg.league);
+    setSource(cfg.verifier);
+    setQuestion(sh.buildQuestion(nextSubject || sh.defaultSubject, nextTarget || sh.defaultTarget, nextTimeframe));
+    setRule(sh.buildRule(nextSubject || sh.defaultSubject, nextTarget || sh.defaultTarget, nextTimeframe));
+  };
+
+  useEffect(() => {
+    if (initialQuestion) setQuestion(initialQuestion);
+    if (initialRule) setRule(initialRule);
+  }, [initialQuestion, initialRule]);
+
   const steps = [
-    { n: 1, label: "Pick Angle" },
-    { n: 2, label: "Question & Verifier" },
+    { n: 1, label: "Sport & Shape" },
+    { n: 2, label: "Question & Rule" },
     { n: 3, label: "Odds & Launch" },
   ] as const;
 
@@ -86,162 +284,267 @@ export function CreateMarketFlow({
   };
 
   return (
-    <div className="gloss-card squircle-lg p-6">
-      {/* Header + Animated Flowing Step Path */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold-soft)] px-3 py-1 text-xs font-bold text-[var(--gold)]">
-          <Flame className="h-3.5 w-3.5" /> Creator Rewards · 0.1% of Volume
-        </span>
-        <span className="text-xs font-bold text-[var(--muted)]">@{creatorHandle}</span>
-      </div>
-
-      {/* Animated Flowing Progress Path */}
-      <div className="mt-5">
-        <div className="relative flex items-center justify-between">
-          <div className="absolute inset-x-6 top-4 h-1 rounded-full bg-[var(--surface-3)]">
-            <div
-              className="h-full rounded-full bg-[var(--accent)] transition-all duration-500 ease-out"
-              style={{ width: step === 1 ? "0%" : step === 2 ? "50%" : "100%" }}
-            />
-          </div>
-
-          {steps.map((s) => {
-            const done = step > s.n;
-            const active = step === s.n;
-            return (
-              <button
-                key={s.n}
-                type="button"
-                onClick={() => setStep(s.n)}
-                className="relative z-10 flex flex-col items-center gap-1.5"
-              >
-                <span
-                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold transition-all duration-300 ${
-                    done
-                      ? "bg-[var(--yes)] text-white shadow-sm"
-                      : active
-                        ? "bg-[var(--accent)] text-white ring-4 ring-[var(--accent-soft)]"
-                        : "bg-[var(--surface-2)] text-[var(--muted)]"
-                  }`}
-                >
-                  {done ? <Check className="h-4 w-4" /> : s.n}
-                </span>
-                <span
-                  className={`text-[11px] font-bold ${
-                    active ? "text-[var(--ink)]" : "text-[var(--muted)]"
-                  }`}
-                >
-                  {s.label}
-                </span>
-              </button>
-            );
-          })}
+    <div className="rounded-2xl border border-[#D7DDE8] bg-white p-5 shadow-sm sm:p-6 dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+      {/* Clean Solid Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E7EC] pb-4 dark:border-[#1E2332]">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] dark:bg-[#2A200D] dark:text-[#F5B23B]">
+            <Flame className="h-3.5 w-3.5" /> 0.1% Creator Pool Fee
+          </span>
+          <span className="hidden rounded-lg bg-[#E6F7EF] px-2.5 py-1 text-[11px] font-extrabold text-[#008A4F] sm:inline-flex dark:bg-[#0E2A22] dark:text-[#10D87E]">
+            0% Registered MM Fees
+          </span>
         </div>
+        <span className="text-xs font-bold text-[#6C778C] dark:text-[#7E879E]">@{creatorHandle}</span>
       </div>
 
-      {/* Step 1: Pick Sport / Hot Take Preset */}
+      {/* Crisp Step Progress Bar */}
+      <div className="mt-5 grid grid-cols-3 gap-2">
+        {steps.map((s) => {
+          const done = step > s.n;
+          const active = step === s.n;
+          return (
+            <button
+              key={s.n}
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setStep(s.n);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-extrabold transition ${
+                active
+                  ? "border-[#4F7DF3] bg-[#4F7DF3] text-white"
+                  : done
+                    ? "border-[#10D87E]/40 bg-[#E6F7EF] text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]"
+                    : "border-[#E4E7EC] bg-[#F3F5FA] text-[#6C778C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#7E879E]"
+              }`}
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black/15 text-[11px]">
+                {done ? <Check className="h-3 w-3" /> : s.n}
+              </span>
+              <span className="hidden sm:inline">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* STEP 1: SPORT-NATIVE OUTCOME SHAPE + PLAYER STAT + TIMEFRAME */}
       {step === 1 && (
-        <div key="s1" className="animate-step-in mt-6 space-y-4">
+        <div key="s1" className="animate-step-in mt-6 space-y-5">
           <div>
-            <h2 className="text-xl font-extrabold text-[var(--ink)]">
-              Start from a live fixture or your own call
+            <h2 className="text-lg font-extrabold text-[#0C1220] dark:text-white">
+              Pick sport, outcome shape &amp; timeframe
             </h2>
-            <p className="mt-1 text-xs text-[var(--muted)]">
-              Tap a preset below or customize your own question next.
+            <p className="mt-0.5 text-xs font-medium text-[#6C778C] dark:text-[#7E879E]">
+              Every sport uses its native outcome format — goals, points, podiums, sets, or rounds.
             </p>
           </div>
 
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {PRESETS.map((p) => (
+          {/* Sport Selector */}
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(SPORT_CONFIG) as SportCategory[]).map((sp) => (
               <button
-                key={p.question}
+                key={sp}
                 type="button"
                 onClick={() => {
-                  setQuestion(p.question);
-                  setLeague(p.league);
-                  setRule(p.rule);
-                  setSource(p.source);
-                  setStep(2);
+                  playClickSound();
+                  setSport(sp);
+                  setShapeIdx(0);
+                  const first = SPORT_CONFIG[sp].shapes[0];
+                  setSubject(first.defaultSubject);
+                  setTarget(first.defaultTarget);
+                  applyTemplate(sp, 0, first.defaultSubject, first.defaultTarget, timeframe);
                 }}
-                className="gloss-surface squircle-md flex items-start gap-3 p-3.5 text-left transition hover:-translate-y-0.5 hover:bg-[var(--surface-3)]"
+                className={`rounded-xl border px-3.5 py-2 text-xs font-extrabold transition ${
+                  sport === sp
+                    ? "border-[#0C1220] bg-[#0C1220] text-white dark:border-[#4F7DF3] dark:bg-[#4F7DF3] dark:text-white"
+                    : "border-[#D7DDE8] bg-[#F3F5FA] text-[#3D485C] hover:text-[#0C1220] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9] dark:hover:text-white"
+                }`}
               >
-                <ClubBadge code={p.club} size={28} showCode={false} />
-                <div>
-                  <div className="text-[11px] font-bold text-[var(--accent)]">{p.league}</div>
-                  <div className="mt-0.5 text-xs font-bold text-[var(--ink)]">{p.question}</div>
-                </div>
+                {sp}
               </button>
             ))}
           </div>
 
-          <div className="flex justify-end pt-2">
+          {/* Outcome Shape Selector */}
+          <div className="space-y-2">
+            <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C778C] dark:text-[#7E879E]">
+              Outcome Shape ({sport})
+            </label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {activeConfig.shapes.map((sh, idx) => (
+                <button
+                  key={sh.id}
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setShapeIdx(idx);
+                    setSubject(sh.defaultSubject);
+                    setTarget(sh.defaultTarget);
+                    applyTemplate(sport, idx, sh.defaultSubject, sh.defaultTarget, timeframe);
+                  }}
+                  className={`rounded-xl border p-3 text-left text-xs font-extrabold transition ${
+                    shapeIdx === idx
+                      ? "border-[#4F7DF3] bg-[#EEF3FE] text-[#1D4ED8] dark:border-[#4F7DF3] dark:bg-[#17213B] dark:text-white"
+                      : "border-[#D7DDE8] bg-[#F8FAFC] text-[#3D485C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9]"
+                  }`}
+                >
+                  {sh.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Player / Team + Target X + Timeframe */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+            <div className={activeShape.showTarget ? "sm:col-span-5" : "sm:col-span-7"}>
+              <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C778C] dark:text-[#7E879E]">
+                Player / Team / Bout
+              </label>
+              <input
+                type="text"
+                value={subject}
+                onChange={(e) => {
+                  setSubject(e.target.value);
+                  applyTemplate(sport, shapeIdx, e.target.value, target, timeframe);
+                }}
+                className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-bold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
+              />
+            </div>
+
+            {activeShape.showTarget && (
+              <div className="sm:col-span-3">
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C778C] dark:text-[#7E879E]">
+                  Target ({activeShape.unit})
+                </label>
+                <input
+                  type="text"
+                  value={target}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    applyTemplate(sport, shapeIdx, subject, e.target.value, timeframe);
+                  }}
+                  className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-extrabold text-[#0C1220] tabular-nums outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
+                />
+              </div>
+            )}
+
+            <div className={activeShape.showTarget ? "sm:col-span-4" : "sm:col-span-5"}>
+              <label className="inline-flex items-center gap-1 text-[11px] font-extrabold uppercase tracking-wider text-[#6C778C] dark:text-[#7E879E]">
+                <Clock className="h-3 w-3" /> Timeframe
+              </label>
+              <select
+                value={timeframe}
+                onChange={(e) => {
+                  setTimeframe(e.target.value);
+                  applyTemplate(sport, shapeIdx, subject, target, e.target.value);
+                }}
+                className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3 py-2.5 text-sm font-bold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
+              >
+                {TIMEFRAMES.map((tf) => (
+                  <option key={tf} value={tf}>
+                    {tf}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Live NLP Preview Box */}
+          <div className="rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] p-3.5 dark:border-[#232A3E] dark:bg-[#0B0D14]">
+            <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#4F7DF3]">
+              Auto-Framed Market Question
+            </div>
+            <div className="mt-1 text-sm font-extrabold text-[#0C1220] dark:text-white">
+              {question}
+            </div>
+          </div>
+
+          <div className="flex justify-end">
             <button
               type="button"
-              onClick={() => setStep(2)}
-              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold"
+              onClick={() => {
+                playClickSound();
+                setStep(2);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F7DF3] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
             >
-              Custom Question <ArrowRight className="h-3.5 w-3.5" />
+              Review Question &amp; Rule <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
       )}
 
-      {/* Step 2: Frame Question & Official Verifier */}
+      {/* STEP 2: QUESTION & VERIFIER */}
       {step === 2 && (
         <div key="s2" className="animate-step-in mt-6 space-y-4">
           <div>
-            <label className="text-xs font-bold text-[var(--muted)]">Market Question (Yes / No)</label>
+            <label className="text-xs font-extrabold text-[#6C778C] dark:text-[#7E879E]">
+              Market Question (Yes / No)
+            </label>
             <input
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              className="squircle-sm mt-1 w-full bg-[var(--surface-2)] px-3.5 py-2.5 text-sm font-semibold text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-bold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
             />
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="text-xs font-bold text-[var(--muted)]">League / Competition</label>
+              <label className="text-xs font-extrabold text-[#6C778C] dark:text-[#7E879E]">
+                League / Competition
+              </label>
               <input
                 type="text"
                 value={league}
                 onChange={(e) => setLeague(e.target.value)}
-                className="squircle-sm mt-1 w-full bg-[var(--surface-2)] px-3.5 py-2 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
               />
             </div>
             <div>
-              <label className="text-xs font-bold text-[var(--muted)]">Oracle Verifier Source</label>
+              <label className="text-xs font-extrabold text-[#6C778C] dark:text-[#7E879E]">
+                Official Verifier Source
+              </label>
               <input
                 type="text"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                className="squircle-sm mt-1 w-full bg-[var(--surface-2)] px-3.5 py-2 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+                className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-[var(--muted)]">Clear Settlement Rule</label>
+            <label className="text-xs font-extrabold text-[#6C778C] dark:text-[#7E879E]">
+              Settlement Rule
+            </label>
             <textarea
               rows={2}
               value={rule}
               onChange={(e) => setRule(e.target.value)}
-              className="squircle-sm mt-1 w-full bg-[var(--surface-2)] px-3.5 py-2 text-sm text-[var(--ink)] outline-none focus:ring-2 focus:ring-[var(--accent)]"
+              className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-medium text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
             />
           </div>
 
           <div className="flex items-center justify-between pt-2">
             <button
               type="button"
-              onClick={() => setStep(1)}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+              onClick={() => {
+                playClickSound();
+                setStep(1);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] px-4 py-2 text-xs font-extrabold text-[#0C1220] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </button>
             <button
               type="button"
-              onClick={() => setStep(3)}
-              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold"
+              onClick={() => {
+                playClickSound();
+                setStep(3);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F7DF3] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
             >
               Set Odds &amp; Launch <ArrowRight className="h-3.5 w-3.5" />
             </button>
@@ -249,84 +552,128 @@ export function CreateMarketFlow({
         </div>
       )}
 
-      {/* Step 3: Opening Odds & Launch */}
+      {/* STEP 3: OPENING ODDS, POOL FEE ECONOMICS & LAUNCH */}
       {step === 3 && (
-        <div key="s3" className="animate-step-in mt-6 space-y-4">
-          <div className="grid grid-cols-2 gap-2.5">
+        <div key="s3" className="animate-step-in mt-6 space-y-5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
-              onClick={() => setLaunchMode("direct_pool")}
-              className={`squircle-md p-3.5 text-left transition ${
+              onClick={() => {
+                playClickSound();
+                setLaunchMode("direct_pool");
+              }}
+              className={`rounded-xl border p-3.5 text-left transition ${
                 launchMode === "direct_pool"
-                  ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]"
-                  : "bg-[var(--surface-2)]"
+                  ? "border-[#4F7DF3] bg-[#EEF3FE] dark:bg-[#17213B]"
+                  : "border-[#D7DDE8] bg-[#F8FAFC] dark:border-[#232A3E] dark:bg-[#0B0D14]"
               }`}
             >
-              <div className="text-xs font-extrabold text-[var(--ink)]">Instant Market</div>
-              <div className="mt-0.5 text-[11px] text-[var(--muted)]">Open for 1-click bets immediately</div>
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0C1220] dark:text-white">
+                <Zap className="h-3.5 w-3.5 text-[#4F7DF3]" />
+                Instant Live Pool
+              </div>
+              <p className="mt-1 text-[11px] font-medium text-[#6C778C] dark:text-[#7E879E]">
+                Seed liquidity and open 1-click Buy/Sell trading immediately.
+              </p>
             </button>
+
             <button
               type="button"
-              onClick={() => setLaunchMode("commit_vault")}
-              className={`squircle-md p-3.5 text-left transition ${
+              onClick={() => {
+                playClickSound();
+                setLaunchMode("commit_vault");
+              }}
+              className={`rounded-xl border p-3.5 text-left transition ${
                 launchMode === "commit_vault"
-                  ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]"
-                  : "bg-[var(--surface-2)]"
+                  ? "border-[#4F7DF3] bg-[#EEF3FE] dark:bg-[#17213B]"
+                  : "border-[#D7DDE8] bg-[#F8FAFC] dark:border-[#232A3E] dark:bg-[#0B0D14]"
               }`}
             >
-              <div className="text-xs font-extrabold text-[var(--ink)]">Community Launch</div>
-              <div className="mt-0.5 text-[11px] text-[var(--muted)]">Crowd sets opening odds together</div>
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#0C1220] dark:text-white">
+                <Sparkles className="h-3.5 w-3.5 text-[#10D87E]" />
+                Crowd Commit Vault
+              </div>
+              <p className="mt-1 text-[11px] font-medium text-[#6C778C] dark:text-[#7E879E]">
+                Let traders commit YES/NO first before opening live trading.
+              </p>
             </button>
           </div>
 
-          <div className="gloss-surface squircle-md grid gap-4 p-4 sm:grid-cols-2">
-            <div>
-              <div className="flex justify-between text-xs font-bold tabular-nums">
-                <span className="text-[var(--yes)]">YES {odds}¢</span>
-                <span className="text-[var(--no)]">NO {100 - odds}¢</span>
-              </div>
-              <input
-                type="range"
-                min={10}
-                max={90}
-                value={odds}
-                onChange={(e) => setOdds(Number(e.target.value))}
-                className="mt-2 w-full accent-[var(--accent)]"
-              />
+          {/* Opening Probability Slider */}
+          <div className="rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] p-4 dark:border-[#232A3E] dark:bg-[#0B0D14]">
+            <div className="flex items-center justify-between text-xs font-extrabold tabular-nums">
+              <span className="text-[#00B86B] dark:text-[#10D87E]">YES {odds}¢</span>
+              <span className="text-[#6C778C] dark:text-[#7E879E]">Opening Odds</span>
+              <span className="text-[#F04438] dark:text-[#FF5A52]">NO {100 - odds}¢</span>
             </div>
-            <div>
-              <label className="text-xs font-bold text-[var(--muted)]">Starting Pool (USDC)</label>
-              <input
-                type="number"
-                min={10}
-                value={seedUsd}
-                onChange={(e) => setSeedUsd(Number(e.target.value))}
-                className="squircle-sm mt-1 w-full bg-[var(--surface)] px-3 py-1.5 text-sm font-extrabold text-[var(--ink)] tabular-nums outline-none"
-              />
-            </div>
+            <input
+              type="range"
+              min={10}
+              max={90}
+              value={odds}
+              onChange={(e) => setOdds(Number(e.target.value))}
+              className="mt-3 w-full accent-[#4F7DF3]"
+            />
           </div>
 
-          <div className="flex items-center gap-2 rounded-2xl bg-[var(--yes-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--yes)]">
-            <ShieldCheck className="h-4 w-4 shrink-0" />
-            <span>Verified by {source} · You earn 0.1% on every trade.</span>
+          {/* Initial Seed Liquidity */}
+          {launchMode === "direct_pool" && (
+            <div className="space-y-2">
+              <label className="text-xs font-extrabold text-[#6C778C] dark:text-[#7E879E]">
+                Initial Pool Seed (USDC)
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {[50, 100, 250, 500].map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      setSeedUsd(amt);
+                    }}
+                    className={`rounded-xl border py-2 text-xs font-extrabold tabular-nums transition ${
+                      seedUsd === amt
+                        ? "border-[#0C1220] bg-[#0C1220] text-white dark:border-[#4F7DF3] dark:bg-[#4F7DF3]"
+                        : "border-[#D7DDE8] bg-[#F8FAFC] text-[#3D485C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9]"
+                    }`}
+                  >
+                    ${amt}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Pool Volume Fee & Market Maker Zero-Fee Economics Strip */}
+          <div className="rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] p-3.5 text-[11px] font-medium text-[#3D485C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9]">
+            <div className="flex items-center gap-1.5 font-extrabold text-[#0C1220] dark:text-white">
+              <ShieldCheck className="h-3.5 w-3.5 text-[#10D87E]" />
+              Pool Volume Fees &amp; Maker Incentives
+            </div>
+            <p className="mt-1 leading-relaxed">
+              Every Buy &amp; Sell carries a <strong className="text-[#0C1220] dark:text-white">1.0% pool volume fee</strong> (0.1% goes to you as creator, plus protocol treasury &amp; daily USDC rebates). Registered Market Makers trade at <strong className="text-[#00B86B] dark:text-[#10D87E]">0% maker fees</strong> via the SPARTA MM API.
+            </p>
           </div>
 
           <div className="flex items-center justify-between pt-1">
             <button
               type="button"
-              onClick={() => setStep(2)}
-              className="inline-flex items-center gap-1 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
+              onClick={() => {
+                playClickSound();
+                setStep(2);
+              }}
+              className="inline-flex items-center gap-1 rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] px-4 py-2 text-xs font-extrabold text-[#0C1220] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back
             </button>
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || !question.trim()}
               onClick={handleSubmit}
-              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-bold"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#4F7DF3] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6] disabled:opacity-50"
             >
-              <Sparkles className="h-4 w-4" />
-              {submitting ? "Launching..." : "Launch Market & Post to Feed"}
+              <Zap className="h-3.5 w-3.5" />
+              {submitting ? "Publishing..." : "Publish Market Live"}
             </button>
           </div>
         </div>

@@ -17,6 +17,7 @@ import { Market, Match, OrderBook } from "@/lib/types";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
 
 interface TapeEvent {
@@ -293,7 +294,7 @@ export function MarketDetailPageClient({
                   size={20}
                 />
                 <span className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-sm font-extrabold text-[var(--ink)] tabular-nums">
-                  {match.home.score !== null ? `${match.home.score} – ${match.away.score}` : "vs"}
+                  {formatMatchScoreBadge(match)}
                 </span>
                 <ClubBadge
                   code={match.away.abbr}

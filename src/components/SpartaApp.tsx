@@ -62,6 +62,7 @@ import { PackAvatar } from "./AvatarPacks";
 import type { OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
@@ -918,11 +919,7 @@ export function SpartaApp({
                                         className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums hover:underline"
                                       >
                                         <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
-                                        <span>
-                                          {mt.home.score !== null
-                                            ? `${mt.home.score}–${mt.away.score}`
-                                            : "vs"}
-                                        </span>
+                                        <span>{formatMatchScoreBadge(mt)}</span>
                                         <ClubBadge code={mt.away.abbr} name={mt.away.shortName || mt.away.name} sport={mt.sport} size={20} />
                                       </button>
                                     )}
@@ -1341,7 +1338,7 @@ export function SpartaApp({
                                 size={18}
                               />
                               <span className="shrink-0 whitespace-nowrap rounded-xl bg-[var(--surface-2)] px-3 py-1 text-sm font-extrabold text-[var(--ink)] tabular-nums sm:text-base">
-                                {m.home.score !== null ? `${m.home.score} – ${m.away.score}` : "vs"}
+                                {formatMatchScoreBadge(m)}
                               </span>
                               <ClubBadge
                                 code={m.away.abbr}
@@ -1936,7 +1933,7 @@ export function SpartaApp({
                     <div className="mt-1.5 flex items-center justify-between gap-1 text-xs font-bold text-[var(--ink)] tabular-nums">
                       <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={18} />
                       <span className="shrink-0">
-                        {m.home.score !== null ? `${m.home.score}–${m.away.score}` : "vs"}
+                        {formatMatchScoreBadge(m)}
                       </span>
                       <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={18} />
                     </div>
