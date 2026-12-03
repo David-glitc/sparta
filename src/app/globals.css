@@ -368,3 +368,17 @@ button:active:not(:disabled),
 .theme-switching * {
   transition: none !important;
 }
+
+/* Phone chrome, X-style: the header slides up while reading and the feed tabs follow it */
+@media (max-width: 1023.98px) {
+  .mobile-chrome-top,
+  .sticky-under-chrome {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[data-chrome-hidden] .mobile-chrome-top {
+    transform: translateY(-100%);
+  }
+  html[data-chrome-hidden] .sticky-under-chrome {
+    transform: translateY(calc(-3.5rem - env(safe-area-inset-top)));
+  }
+}
