@@ -23,6 +23,7 @@ import {
   Radio,
   RefreshCw,
   Repeat2,
+  Search,
   Send,
   Settings,
   Share2,
@@ -130,6 +131,7 @@ export function SpartaApp({
   }, [initialTab]);
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("for-you");
   const [sportFilter, setSportFilter] = useState<"all" | "football" | "basketball" | "motorsport" | "tennis" | "esports">("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [dark, setDark] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -190,6 +192,8 @@ export function SpartaApp({
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
     try {
+      const qParam = new URLSearchParams(window.location.search).get("q");
+      if (qParam) setSearchQuery(qParam);
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
       const savedOnb = localStorage.getItem("sparta_onboarding_v1");
@@ -291,8 +295,25 @@ export function SpartaApp({
         return p.taggedMarketIds.some((mid) => marketMap.get(mid)?.sport === sportFilter);
       });
     }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter((p) => {
+        const hay = [
+          p.body,
+          p.authorHandle,
+          p.authorName,
+          ...p.taggedMarketIds.map((mid) => {
+            const mk = marketMap.get(mid);
+            return mk ? `${mk.question} ${mk.league}` : "";
+          }),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      });
+    }
     return list;
-  }, [feed?.posts, feedFilter, sportFilter, marketMap]);
+  }, [feed?.posts, feedFilter, sportFilter, searchQuery, marketMap]);
 
   const handleCashOutPosition = async (pos: Position) => {
     const idemKey = `sparta_sell_${pos.id}_${Date.now()}`;
@@ -738,6 +759,59 @@ export function SpartaApp({
                 ))}
               </div>
 
+              {/* Global Search + Clickable Player & Club Tag Bar */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
+                <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search players, clubs, fixtures, or #tags (e.g. Saka, Arsenal, Tatum)..."
+                    className="w-full bg-transparent text-xs font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSearchQuery("");
+                      }}
+                      className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {["Saka", "Arsenal", "Tatum", "Hamilton", "Alcaraz", "Topuria"].map((tag) => {
+                    const active = searchQuery.toLowerCase() === tag.toLowerCase();
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setSearchQuery(active ? "" : tag);
+                        }}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                          active
+                            ? "border-[#4F7DF3] bg-[#4F7DF3] text-white"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:border-[#4F7DF3]"
+                        }`}
+                      >
+                        #{tag}
+                      </button>
+                    );
+                  })}
+                  {searchQuery && (
+                    <span className="ml-auto text-[11px] font-bold text-[var(--accent)] tabular-nums">
+                      {filteredPosts.length} match{filteredPosts.length === 1 ? "" : "es"}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* X-Style Post Composer */}
               <form onSubmit={handlePublishPost} className="gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
@@ -750,9 +824,24 @@ export function SpartaApp({
                       value={postBody}
                       onChange={(e) => setPostBody(e.target.value)}
                       maxLength={500}
-                      placeholder="Drop a match take... attach a live market or let fans bet on your call."
+                      placeholder="Drop a match take... tag #Saka, #Arsenal or attach a live market."
                       className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                     />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                      {["#Saka", "#Arsenal", "#Tatum", "#Hamilton", "#Alcaraz"].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setPostBody((b) => (b.includes(chip) ? b : `${b.trim()} ${chip} `.trimStart()));
+                          }}
+                          className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--accent)]"
+                        >
+                          + {chip}
+                        </button>
+                      ))}
+                    </div>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
                       <select
                         value={taggedMarketId}
@@ -2042,6 +2131,21 @@ export function SpartaApp({
         alerts={allAlerts}
         onClose={() => setNotificationsOpen(false)}
         onMarkAllRead={handleMarkAllRead}
+        onSendTestAlert={() => {
+          playFillSound();
+          const testAlert: AlertItem = {
+            id: `test_${Date.now()}`,
+            type: "goal",
+            title: "Live Match Goal · Test Push",
+            body: "Bukayo Saka scored! Arsenal YES jumped +11¢ → 74¢",
+            priority: "high",
+            marketId: "mkt-world-ars-bay-ft",
+            createdAt: new Date().toISOString(),
+            read: false,
+          };
+          setLocalAlerts((prev) => [testAlert, ...prev]);
+          showToast("Test Alert Delivered", "Live goal alert pushed to your notifications", "yes");
+        }}
       />
 
       <OnboardingModal
@@ -2057,15 +2161,49 @@ export function SpartaApp({
         onComplete={(profile) => {
           setOnboardingProfile(profile);
           setOnboardingOpen(false);
+          const cleanHandle = profile.handle || "sparta_trader";
+          const signedInUser: AuthUser = {
+            displayName: cleanHandle,
+            handle: cleanHandle,
+            authMethod: "google",
+            walletAddress: "7xSP...9kR2",
+            avatarInitials: cleanHandle.slice(0, 2).toUpperCase(),
+          };
+          setUser(signedInUser);
+          setUserBalanceUsd((b) => Math.max(b, 1250));
+          setLocalAlerts((prev) => [
+            {
+              id: `welcome_${Date.now()}`,
+              type: "fill",
+              title: `Welcome @${cleanHandle}!`,
+              body: "$1,250 practice USDC + 15% daily fee rebates active.",
+              priority: "normal",
+              createdAt: new Date().toISOString(),
+              read: false,
+            },
+            ...prev,
+          ]);
           try {
             localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
+            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedInUser));
           } catch {
             // ignore
           }
+          fetch("/api/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              handle: cleanHandle,
+              displayName: cleanHandle,
+              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
+              favoriteSports: profile.favoriteSports,
+            }),
+          }).catch(() => {});
+          playFillSound();
           showToast(
-            `Welcome @${profile.handle}`,
-            `Feed tuned for ${profile.favoriteSports.slice(0, 3).join(", ")}`,
-            "accent"
+            `Welcome @${cleanHandle}`,
+            `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
+            "yes"
           );
         }}
       />

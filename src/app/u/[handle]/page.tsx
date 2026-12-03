@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Calendar, Coins, TrendingUp } from "lucide-react";
 import { SpartaLogo } from "@/components/SpartaLogo";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
+import { ClubPlayerCards } from "@/components/ClubPlayerCards";
 import { EquityCurveChart } from "@/components/EquityCurveChart";
 import { fetchProfileFromD1 } from "@/lib/d1";
 import { getSpartaState } from "@/lib/store";
@@ -194,23 +195,11 @@ export default async function PublicUserProfilePage({
               {bio}
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {(clubs.length ? clubs : seeded.clubs).map((c) => (
-                <span
-                  key={c}
-                  className="rounded-lg bg-[#EDF1F8] px-2.5 py-1 text-[11px] font-bold text-[#0C1220] dark:bg-[#191F30] dark:text-[#E2E8F0]"
-                >
-                  {c}
-                </span>
-              ))}
-              {(players.length ? players : seeded.players).map((p) => (
-                <span
-                  key={p}
-                  className="rounded-lg bg-[#E6F7EF] px-2.5 py-1 text-[11px] font-bold text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]"
-                >
-                  {p}
-                </span>
-              ))}
+            <div className="mt-4 border-t border-[#E4E7EC] pt-4 dark:border-[#1E2332]">
+              <ClubPlayerCards
+                clubs={clubs.length ? clubs : seeded.clubs}
+                players={players.length ? players : seeded.players}
+              />
             </div>
           </div>
         </section>

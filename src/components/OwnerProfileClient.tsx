@@ -19,6 +19,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
+import { ClubPlayerCards } from "./ClubPlayerCards";
 import { EquityCurveChart } from "./EquityCurveChart";
 import { PnlCardStudio } from "./PnlCardStudio";
 import { PwaInstallPill } from "./PwaInstallPill";
@@ -454,24 +455,9 @@ export function OwnerProfileClient() {
             </p>
           )}
 
-          {/* Solid Club & Player Tag Strip */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            {favoriteClubs.map((club) => (
-              <span
-                key={club}
-                className="rounded-lg bg-[#EDF1F8] px-2.5 py-1 text-[11px] font-bold text-[#0C1220] dark:bg-[#191F30] dark:text-[#E2E8F0]"
-              >
-                {club}
-              </span>
-            ))}
-            {favoritePlayers.map((player) => (
-              <span
-                key={player}
-                className="rounded-lg bg-[#E6F7EF] px-2.5 py-1 text-[11px] font-bold text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]"
-              >
-                {player}
-              </span>
-            ))}
+          {/* Collectible Club & Player Cards (Clickable -> Search Feed) */}
+          <div className="mt-4 border-t border-[#E4E7EC] pt-4 dark:border-[#1E2332]">
+            <ClubPlayerCards clubs={favoriteClubs} players={favoritePlayers} />
           </div>
         </div>
       </section>
@@ -583,7 +569,7 @@ export function OwnerProfileClient() {
                   onClick={saveProfile}
                   className="rounded-xl bg-[#4F7DF3] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6] disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : savedNotice ? "Saved to D1 ✓" : "Save Profile"}
+                  {saving ? "Saving..." : savedNotice ? "Profile Saved ✓" : "Save Profile"}
                 </button>
               </div>
             </div>

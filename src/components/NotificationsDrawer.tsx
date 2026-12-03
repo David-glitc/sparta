@@ -27,14 +27,17 @@ export function NotificationsDrawer({
   alerts,
   onClose,
   onMarkAllRead,
+  onSendTestAlert,
 }: {
   open: boolean;
   alerts: AlertItem[];
   onClose: () => void;
   onMarkAllRead: () => void;
+  onSendTestAlert?: () => void;
 }) {
   const [showSettings, setShowSettings] = useState(false);
   const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+  const [pushStatus, setPushStatus] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -106,6 +109,47 @@ export function NotificationsDrawer({
               <X className="h-4 w-4" />
             </button>
           </div>
+        </div>
+
+        {/* 1-Click Test Push & Browser Notification Activation Strip */}
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-2)]/50 px-5 py-2.5">
+          <div className="min-w-0">
+            <div className="text-[11px] font-extrabold text-[var(--ink)]">Live Push Alerts</div>
+            <div className="truncate text-[10px] font-semibold text-[var(--muted)]">
+              {pushStatus || "Test browser & in-app match alerts"}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              playClickSound();
+              onSendTestAlert?.();
+              if (typeof window !== "undefined" && "Notification" in window) {
+                try {
+                  let perm = Notification.permission;
+                  if (perm === "default") {
+                    perm = await Notification.requestPermission();
+                  }
+                  if (perm === "granted") {
+                    new Notification("SPARTA Live Match Alert", {
+                      body: "Bukayo Saka scored! Arsenal YES jumped +11¢ → 74¢",
+                      icon: "/icon.png",
+                    });
+                    setPushStatus("Test push delivered ✓");
+                  } else {
+                    setPushStatus("In-app alert sent (browser push blocked)");
+                  }
+                } catch {
+                  setPushStatus("In-app test alert delivered ✓");
+                }
+              } else {
+                setPushStatus("In-app test alert delivered ✓");
+              }
+            }}
+            className="shrink-0 rounded-lg bg-[#4F7DF3] px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-[#3B6AE6]"
+          >
+            Send Test Push
+          </button>
         </div>
 
         {/* Granular Notification Type Restrictions */}

@@ -19,7 +19,7 @@ export async function GET(req: Request) {
       verified: true,
       body: r.body,
       likes: 1,
-      createdAtLabel: "Live · D1",
+      createdAtLabel: "Just now",
     })),
   });
 }
