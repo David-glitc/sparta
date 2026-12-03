@@ -5,6 +5,7 @@ import { Award, CheckCircle, EyeOff, Share2, Star, TrendingUp, Users } from "@/c
 import { getSpartaState } from "@/lib/store";
 import { SpartaLogo } from "@/components/SpartaLogo";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
+import { ProfileCopyButton } from "@/components/ProfileCopyButton";
 
 export async function generateMetadata({
   params,
@@ -90,6 +91,8 @@ export default async function UserProfilePage({
               </div>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+            <ProfileCopyButton leaderHandle={clean} />
             <a
               href={`https://x.com/intent/tweet?text=${encodeURIComponent(
                 `Backing live sports takes with @${clean} on SPARTA. 1-click USDC & SOL fills →`
@@ -101,6 +104,7 @@ export default async function UserProfilePage({
               <Share2 className="h-3.5 w-3.5 text-[var(--accent)]" />
               Share Profile on X
             </a>
+            </div>
           </div>
 
           {/* Public Record Metrics */}

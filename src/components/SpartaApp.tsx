@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { DEMO_HANDLE } from "@/lib/session";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, Award, BarChart2, Bell, CheckCircle, ChevronsLeft, ChevronsRight, Compass, CreditCard, DollarSign, EyeOff, Flame, Heart, MessageCircle, Moon, Plus, Radio, Repeat, Send, Settings, Share2, Shield, Sliders, Star, Sun, TrendingUp, UserPlus, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, BarChart2, Bell, CheckCircle, ChevronsLeft, ChevronsRight, Compass, Copy, CreditCard, DollarSign, EyeOff, Flame, Heart, MessageCircle, Moon, Plus, Radio, Repeat, Send, Settings, Share2, Shield, Sliders, Star, Sun, TrendingUp, UserPlus, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -45,6 +46,8 @@ const MatchCentreDrawer = dynamic(
   () => import("./MatchCentreDrawer").then((m) => m.MatchCentreDrawer),
   { ssr: false }
 );
+const CopySheet = dynamic(() => import("./CopySheet").then((m) => m.CopySheet), { ssr: false });
+const CopyingPanel = dynamic(() => import("./CopyingPanel").then((m) => m.CopyingPanel), { ssr: false });
 const SeasonDrawer = dynamic(
   () => import("./SeasonDrawer").then((m) => m.SeasonDrawer),
   { ssr: false }
@@ -131,6 +134,8 @@ export function SpartaApp({
   });
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<SeasonBanner | null>(null);
+  const [copyLeader, setCopyLeader] = useState<string | null>(null);
+  const [copyRefresh, setCopyRefresh] = useState(0);
 
   // Create Market pre-fill state (for Hot Take -> Market conversion)
   const [createQuestion, setCreateQuestion] = useState("Cole Palmer to score or assist vs Liverpool?");
@@ -269,6 +274,7 @@ export function SpartaApp({
           amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
           maxSlippageBps: Math.round(slippagePct * 100),
           mode: "simulation",
+          traderHandle: user?.handle || DEMO_HANDLE,
         }),
       });
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
@@ -307,6 +313,7 @@ export function SpartaApp({
           maxSlippageBps: Math.round(slippagePct * 100),
           walletAddress: user?.walletAddress,
           mode: user?.walletAddress ? "solana-devnet" : "simulation",
+          traderHandle: user?.handle || DEMO_HANDLE,
         }),
       });
       const data = await res.json();
@@ -699,6 +706,17 @@ export function SpartaApp({
                                 )}
                                 {followedHandles[post.authorHandle] ? "Following" : "Follow"}
                               </button>
+                              {post.authorHandle !== (user?.handle || DEMO_HANDLE) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setCopyLeader(post.authorHandle)}
+                                  aria-label={`Copy @${post.authorHandle}'s picks`}
+                                  className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--surface-2)] px-2.5 text-[10px] font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
+                                >
+                                  <Copy className="h-2.5 w-2.5" />
+                                  Copy picks
+                                </button>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -1189,6 +1207,7 @@ export function SpartaApp({
                   Available: ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
               </div>
+              <CopyingPanel followerHandle={user?.handle || DEMO_HANDLE} refreshKey={copyRefresh} />
               {feed && feed.positions.length > 0 ? (
                 <div className="space-y-3">
                   {feed.positions.map((p) => (
@@ -1598,6 +1617,18 @@ export function SpartaApp({
         onCommitVault={handleCommitVault}
       />
 
+      {copyLeader && (
+        <CopySheet
+          leaderHandle={copyLeader}
+          followerHandle={user?.handle || DEMO_HANDLE}
+          onClose={() => setCopyLeader(null)}
+          onSaved={(summary) => {
+            showToast(`Copying @${copyLeader}`, summary, "accent");
+            setCopyLeader(null);
+            setCopyRefresh((n) => n + 1);
+          }}
+        />
+      )}
       <SeasonDrawer
         season={selectedSeason}
         markets={feed?.markets ?? []}

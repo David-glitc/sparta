@@ -27,6 +27,8 @@ export {
   List,
   MapPin,
   MessageCircle,
+  Pause,
+  Play,
   Moon,
   Plus,
   Radio,
