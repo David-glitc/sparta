@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
@@ -184,6 +185,7 @@ export function MarketDetailPageClient({
           amountUsd: stakeUsd,
           maxSlippageBps: 100,
           mode: "simulation",
+          traderHandle: currentHandle(),
         }),
       });
       const data = await res.json();

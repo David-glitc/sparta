@@ -2,6 +2,7 @@
 
 import { applyTheme } from "@/lib/theme";
 import React, { useEffect, useState } from "react";
+import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CheckCircle as BadgeCheck, CheckCircle as CheckCircle2, DollarSign as Coins, EyeOff, Heart, MessageCircle, Moon, Repeat as Repeat2, Send, Share2, Shield as ShieldCheck, Sun, UserPlus, Zap } from "@/components/icons";
 import { Market, Match, SocialPost } from "@/lib/types";
@@ -149,6 +150,7 @@ export function PostDetailClient({
           amountUsd: 25,
           maxSlippageBps: 100,
           mode: "simulation",
+          traderHandle: currentHandle(),
         }),
       });
       const data = await res.json();

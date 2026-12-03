@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Calendar, DollarSign as Coins, TrendingUp } from "@/components/icons";
 import { SpartaLogo } from "@/components/SpartaLogo";
+import { ProfileCopyButton } from "@/components/ProfileCopyButton";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
 import { ClubPlayerCards } from "@/components/ClubPlayerCards";
 import { EquityCurveChart } from "@/components/EquityCurveChart";
@@ -176,6 +177,7 @@ export default async function PublicUserProfilePage({
                 >
                   Follow
                 </Link>
+                <ProfileCopyButton leaderHandle={handle} />
               </div>
             </div>
 

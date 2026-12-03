@@ -4,7 +4,8 @@ import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { DEMO_HANDLE } from "@/lib/session";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -44,6 +45,8 @@ const NotificationsDrawer = dynamic(
   () => import("./NotificationsDrawer").then((m) => m.NotificationsDrawer),
   { ssr: false }
 );
+const CopySheet = dynamic(() => import("./CopySheet").then((m) => m.CopySheet), { ssr: false });
+const CopyingPanel = dynamic(() => import("./CopyingPanel").then((m) => m.CopyingPanel), { ssr: false });
 const MatchCentreDrawer = dynamic(
   () => import("./MatchCentreDrawer").then((m) => m.MatchCentreDrawer),
   { ssr: false }
@@ -150,6 +153,8 @@ export function SpartaApp({
   const [claimableRebateUsd, setClaimableRebateUsd] = useState(14.85);
   const [portfolioStatusTab, setPortfolioStatusTab] = useState<"open" | "closed">("open");
   const [selectedSeason, setSelectedSeason] = useState<SeasonBanner | null>(null);
+  const [copyLeader, setCopyLeader] = useState<string | null>(null);
+  const [copyRefresh, setCopyRefresh] = useState(0);
 
   // Create Market pre-fill state (for Hot Take -> Market conversion)
   const [createQuestion, setCreateQuestion] = useState("Cole Palmer to score or assist vs Liverpool?");
@@ -304,6 +309,7 @@ export function SpartaApp({
           amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
           maxSlippageBps: Math.round(slippagePct * 100),
           mode: "simulation",
+          traderHandle: user?.handle || DEMO_HANDLE,
         }),
       });
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
@@ -342,6 +348,7 @@ export function SpartaApp({
           maxSlippageBps: Math.round(slippagePct * 100),
           walletAddress: user?.walletAddress,
           mode: user?.walletAddress ? "solana-devnet" : "simulation",
+          traderHandle: user?.handle || DEMO_HANDLE,
         }),
       });
       const data = await res.json();
@@ -891,7 +898,17 @@ export function SpartaApp({
                             @{post.authorHandle} · {timeAgo(post.createdAt)}
                           </span>
                         </div>
-                        {post.authorHandle !== (user?.handle || "alex_sports") && (
+                        {post.authorHandle !== (user?.handle || DEMO_HANDLE) && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCopyLeader(post.authorHandle)}
+                            aria-label={`Copy @${post.authorHandle}'s picks`}
+                            title="Copy picks"
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -917,6 +934,7 @@ export function SpartaApp({
                               "Follow"
                             )}
                           </button>
+                          </div>
                         )}
                       </div>
 
@@ -1447,6 +1465,8 @@ export function SpartaApp({
                 </Link>
               </div>
 
+              <CopyingPanel followerHandle={user?.handle || DEMO_HANDLE} refreshKey={copyRefresh} />
+
               {/* 1. Interactive fomo.family-style Equity & PnL Curve */}
               <EquityCurveChart
                 currentValueUsd={Number(
@@ -1963,6 +1983,19 @@ export function SpartaApp({
             </div>
           </div>
         </aside>
+
+      {copyLeader && (
+        <CopySheet
+          leaderHandle={copyLeader}
+          followerHandle={user?.handle || DEMO_HANDLE}
+          onClose={() => setCopyLeader(null)}
+          onSaved={(summary) => {
+            showToast(`Copying @${copyLeader}`, summary, "accent");
+            setCopyLeader(null);
+            setCopyRefresh((n) => n + 1);
+          }}
+        />
+      )}
 
       {/* Instant Fill / Tip Toast */}
       {toast && (

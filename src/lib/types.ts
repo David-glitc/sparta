@@ -152,6 +152,7 @@ export interface OrderRequest {
   walletAddress?: string;
   txSignature?: string;
   mode: "solana-devnet" | "simulation";
+  traderHandle?: string;
 }
 
 export interface OrderReceipt {
