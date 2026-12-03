@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CreditCard, X } from "@/components/icons";
+import { Wallet, X } from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
 import { GoogleIcon, XLogoIcon } from "./BrandIcons";
 
@@ -157,7 +157,7 @@ export function AuthModal({
           disabled={connectingWallet}
           className="gloss-cta squircle-sm mt-2.5 flex w-full items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold"
         >
-          <CreditCard className="h-4 w-4" />
+          <Wallet className="h-4 w-4" />
           {connectingWallet
             ? "Connecting wallet..."
             : user?.walletAddress

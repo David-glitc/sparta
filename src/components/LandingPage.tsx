@@ -2,8 +2,24 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Flame, Moon, Shield, Star, Sun, TrendingUp, X, Zap } from "@/components/icons";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  TrendingUp,
+  X,
+  Zap,
+} from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
+import { ScrollReveal, CountUpNumber } from "./ScrollReveal";
 import {
   KalshiIcon,
   PolymarketIcon,
@@ -128,10 +144,18 @@ const YEAR_ROUND_MONTHS = [
 
 export function LandingPage() {
   const [dark, setDark] = useState(false);
-  const [scrollY, setScrollY] = useState(0);
+  const [heroMatchIdx, setHeroMatchIdx] = useState(0);
+  const [heroSide, setHeroSide] = useState<"yes" | "no">("yes");
+  const [heroStake, setHeroStake] = useState(50);
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const carouselRef = useRef<HTMLDivElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
+
+  const heroCard = SPORTS_SHOWCASE[heroMatchIdx] ?? SPORTS_SHOWCASE[0];
+  const heroPrice = heroSide === "yes" ? heroCard.yesCents / 100 : (100 - heroCard.yesCents) / 100;
+  const heroPayout = heroStake / Math.max(0.05, heroPrice);
+  const heroProfit = Math.max(0, heroPayout - heroStake);
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,9 +177,24 @@ export function LandingPage() {
 
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
-    const onScroll = () => setScrollY(window.scrollY || 0);
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const y = window.scrollY || 0;
+        if (heroImgRef.current) {
+          const sc = 1.03 + Math.min(y * 0.00018, 0.08);
+          const ty = Math.min(y * 0.06, 28);
+          heroImgRef.current.style.transform = `translate3d(0,${ty.toFixed(1)}px,0) scale(${sc.toFixed(4)})`;
+        }
+      });
+    };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, []);
 
   const toggleTheme = () => {
@@ -231,27 +270,22 @@ export function LandingPage() {
         <div className="pointer-events-none absolute -top-32 right-1/4 h-[460px] w-[460px] rounded-full bg-[var(--accent)]/12 blur-[120px] dark:bg-blue-600/20 animate-spotlight" />
 
         <div className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-20">
-          {/* Left Hero Copy — Razor-Sharp Contrast in Both Light & Dark Mode */}
+          {/* Left Hero Copy — Pure Editorial Restraint (Zero Slop Chips) */}
           <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--accent)] shadow-xs ring-1 ring-[var(--border)]">
-              <span className="live-dot h-2 w-2 rounded-full bg-[var(--yes)]" />
-              Live Sports Social Prediction Feed · Solana
-            </div>
-
-            <h1 className="mt-6 text-4xl leading-[1.03] font-extrabold tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[68px]">
+            <h1 className="text-4xl leading-[1.03] font-extrabold tracking-[-0.035em] text-[var(--ink)] sm:text-6xl lg:text-[70px]">
               Trade the game.
               <br />
               <span className="text-[var(--accent)]">Back your takes.</span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-[var(--ink-2)] sm:text-lg">
               The live sports feed where scores, takes, and instant markets are the exact same
-              object. Trade in 1 click with USDC or SOL, follow statistical edge ratings, and earn{" "}
+              object. Trade in 1 click with USDC or SOL and earn{" "}
               <strong className="font-extrabold text-[var(--ink)]">0.1%</strong> on every market you
               spark.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href="/app"
                 prefetch
@@ -268,98 +302,176 @@ export function LandingPage() {
               </a>
             </div>
 
-            {/* Partner Venues & Settlement Tokens Strip */}
-            <div className="mt-9 flex flex-wrap items-center gap-2.5">
-              <div className="gloss-card inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-[var(--ink)]">
-                <WorldIcon size={17} />
-                <span>World.xyz</span>
-                <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] text-[var(--yes)]">
-                  LIVE
-                </span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
-                <PolymarketIcon size={17} />
-                <span>Polymarket</span>
-                <span className="text-[10px] text-[var(--muted)]">Soon</span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--ink-2)]">
-                <KalshiIcon size={17} />
-                <span>Kalshi</span>
-                <span className="text-[10px] text-[var(--muted)]">Soon</span>
-              </div>
-              <div className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-[var(--ink)]">
-                <UsdcIcon size={15} />
-                <SolIcon size={15} />
-                <span>USDC &amp; SOL</span>
-              </div>
+            <div className="mt-7 flex items-center gap-3 text-xs font-semibold text-[var(--muted)]">
+              <span className="inline-flex items-center gap-2">
+                Powered by <WorldIcon size={15} />
+              </span>
+              <span>·</span>
+              <span className="inline-flex items-center gap-1.5">
+                <UsdcIcon size={14} /> <SolIcon size={14} /> Solana
+              </span>
             </div>
           </div>
 
-          {/* Right Framed Editorial Stadium Showcase + Interactive Match Card */}
+          {/* Right Playable Stadium Match-Day Simulator (Creative, Interactive, Non-Generic) */}
           <div className="lg:col-span-6">
             <div className="gloss-card squircle-lg overflow-hidden p-3 sm:p-4">
-              <div className="relative h-56 overflow-hidden rounded-[20px] sm:h-64">
-                <img
-                  src="/sports/football.jpg"
-                  alt="UEFA Champions League Night Match"
-                  className="h-full w-full object-cover transition-transform duration-700"
-                  style={{ transform: `scale(${1.04 + Math.min(scrollY * 0.0002, 0.08)})` }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/90 via-[#060912]/25 to-transparent" />
-                <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-rose-300 backdrop-blur-md tabular-nums">
-                  <span className="live-dot h-2 w-2 rounded-full bg-rose-400" />
-                  LIVE · UEFA Champions League · 67&apos;
+              {/* Interactive Sport Switcher Tabs */}
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+                  {SPORTS_SHOWCASE.slice(0, 3).map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setHeroMatchIdx(idx)}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition ${
+                        heroMatchIdx === idx
+                          ? "bg-[var(--ink)] text-[var(--bg)] shadow-xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {s.sport}
+                    </button>
+                  ))}
                 </div>
-                <div className="absolute inset-x-4 bottom-4 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-2">
-                    <ClubBadge code="ARS" name="Arsenal" sport="football" size={24} className="[&_span]:text-white" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--live)] tabular-nums">
+                  <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
+                  LIVE DEMO
+                </span>
+              </div>
+
+              {/* Framed Stadium Visual with Live Scoreboard + Mini Odds Curve */}
+              <div className="relative h-52 overflow-hidden rounded-[20px] border border-[var(--border)] sm:h-60">
+                <img
+                  ref={heroImgRef}
+                  src={heroCard.image}
+                  alt={heroCard.league}
+                  className="h-full w-full object-cover transition-all duration-500 will-change-transform"
+                  style={{ transform: "translate3d(0,0,0) scale(1.03)" }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/95 via-[#060912]/35 to-transparent" />
+
+                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md tabular-nums">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  {heroCard.league} · {heroCard.matchup}
+                </div>
+
+                {/* Live Dual-Line Sparkline Overlay inside Stadium Frame */}
+                <svg
+                  viewBox="0 0 260 54"
+                  className="pointer-events-none absolute right-3 bottom-14 h-12 w-36 opacity-90 sm:w-44"
+                >
+                  <path
+                    d={
+                      heroMatchIdx === 0
+                        ? "M 4 38 C 44 34, 72 26, 112 29 C 154 32, 194 14, 256 12"
+                        : heroMatchIdx === 1
+                          ? "M 4 32 C 48 39, 92 22, 140 24 C 184 26, 218 18, 256 16"
+                          : "M 4 28 C 52 20, 96 36, 148 30 C 194 24, 224 22, 256 20"
+                    }
+                    fill="none"
+                    stroke="#10D87E"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={
+                      heroMatchIdx === 0
+                        ? "M 4 16 C 44 20, 72 28, 112 25 C 154 22, 194 40, 256 42"
+                        : heroMatchIdx === 1
+                          ? "M 4 22 C 48 15, 92 32, 140 30 C 184 28, 218 36, 256 38"
+                          : "M 4 26 C 52 34, 96 18, 148 24 C 194 30, 224 32, 256 34"
+                    }
+                    fill="none"
+                    stroke="#FF5A52"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeOpacity="0.85"
+                  />
+                  <circle cx="256" cy={heroMatchIdx === 0 ? 12 : heroMatchIdx === 1 ? 16 : 20} r="3.5" fill="#10D87E" />
+                </svg>
+
+                <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2 text-white">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-white/70">{heroCard.athletes}</div>
+                    <div className="truncate text-sm font-extrabold sm:text-base">{heroCard.question}</div>
                   </div>
-                  <span className="text-2xl font-extrabold tabular-nums">2 – 1</span>
-                  <div className="flex items-center gap-2">
-                    <ClubBadge code="FCB" name="Bayern Munich" sport="football" size={24} className="[&_span]:text-white" />
-                  </div>
+                  <span className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-extrabold backdrop-blur-md tabular-nums">
+                    {heroCard.volume}
+                  </span>
                 </div>
               </div>
 
-              <div className="p-3 pt-4 sm:p-4">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[var(--accent)]">@touchline · Verified</span>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] tabular-nums">
-                    Edge Signal: 71% YES (+8%)
-                  </span>
+              {/* Interactive Playable Ticket Simulator */}
+              <div className="p-2.5 pt-3.5 sm:p-3.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setHeroSide("yes")}
+                    className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
+                      heroSide === "yes"
+                        ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
+                        : "border-[var(--yes)]/30 bg-[var(--yes-soft)] text-[var(--yes)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5" /> YES
+                    </span>
+                    <span className="text-base">{heroCard.yesCents}¢</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroSide("no")}
+                    className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
+                      heroSide === "no"
+                        ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
+                        : "border-[var(--no)]/30 bg-[var(--no-soft)] text-[var(--no)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5" /> NO
+                    </span>
+                    <span className="text-base">{100 - heroCard.yesCents}¢</span>
+                  </button>
                 </div>
-                <p className="mt-1.5 text-sm font-medium text-[var(--ink)]">
-                  &ldquo;Saka broke Bayern&apos;s press wide open. Still clean value under 65¢.&rdquo;
-                </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <Link
-                    href="/app"
-                    prefetch
-                    className="gloss-pill-yes squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
-                  >
-                    <span className="flex flex-col leading-tight">
-                      <span className="inline-flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5" /> YES · $25
-                      </span>
-                      <span className="text-[10px] font-semibold opacity-75">Pays $39</span>
-                    </span>
-                    <span className="text-base">63¢</span>
-                  </Link>
-                  <Link
-                    href="/app"
-                    prefetch
-                    className="gloss-pill-no squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
-                  >
-                    <span className="flex flex-col leading-tight">
-                      <span className="inline-flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5" /> NO · $25
-                      </span>
-                      <span className="text-[10px] font-semibold opacity-75">Pays $67</span>
-                    </span>
-                    <span className="text-base">37¢</span>
-                  </Link>
+                {/* Live Stake + Instant Payout Calculator */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+                  <div className="flex items-center gap-1">
+                    {[25, 50, 100].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setHeroStake(amt)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                          heroStake === amt
+                            ? "bg-[var(--ink)] text-[var(--bg)]"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-[10px] font-bold uppercase text-[var(--muted)]">
+                      Instant Payout
+                    </div>
+                    <div className="text-sm font-extrabold text-[var(--yes)]">
+                      ${heroPayout.toFixed(2)}{" "}
+                      <span className="text-[11px] opacity-80">(+${heroProfit.toFixed(2)})</span>
+                    </div>
+                  </div>
                 </div>
+
+                <Link
+                  href="/app"
+                  prefetch
+                  className="gloss-cta mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold sm:text-sm"
+                >
+                  Back {heroSide.toUpperCase()} for ${heroStake} in Live Feed
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
           </div>
@@ -379,38 +491,40 @@ export function LandingPage() {
       </div>
 
       {/* SECTION 2: FULL-SCREEN EDITORIAL SPORTS & ATHLETE CAROUSEL */}
-      <section id="sports" className="relative py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-                <Star className="h-3.5 w-3.5" /> Top 5 Global Sports
-              </span>
-              <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
-                Every arena. Every night.
-              </h2>
-              <p className="mt-2 max-w-xl text-sm text-[var(--muted)] sm:text-base">
-                Football, NBA Basketball, Formula 1 Racing, ATP Tennis, and UFC — live scores,
-                athlete storylines, and 1-click markets unified in one feed.
-              </p>
+      <section id="sports" className="relative flex min-h-[88vh] items-center py-20 sm:py-28">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
+                  <Sparkles className="h-3.5 w-3.5" /> Top 5 Global Sports
+                </span>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+                  Every arena. Every night.
+                </h2>
+                <p className="mt-2 max-w-xl text-sm text-[var(--muted)] sm:text-base">
+                  Football, NBA Basketball, Formula 1 Racing, ATP Tennis, and UFC — live scores,
+                  athlete storylines, and 1-click markets unified in one feed.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => scrollCarousel(-1)}
+                  className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                  aria-label="Scroll sports left"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={() => scrollCarousel(1)}
+                  className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
+                  aria-label="Scroll sports right"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => scrollCarousel(-1)}
-                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
-                aria-label="Scroll sports left"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              <button
-                onClick={() => scrollCarousel(1)}
-                className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
-                aria-label="Scroll sports right"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
+          </ScrollReveal>
 
           <div
             ref={carouselRef}
@@ -473,19 +587,22 @@ export function LandingPage() {
       </section>
 
       {/* SECTION 3: RAINMAKER-INSPIRED ZERO-FRICTION BENTO */}
-      <section id="how" className="py-20 sm:py-28">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
-              Built for Match-Day Velocity
-            </span>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
-              Zero spreadsheets. Pure instinct.
-            </h2>
-          </div>
+      <section id="how" className="flex min-h-[78vh] items-center py-20 sm:py-28">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--accent)]">
+                Built for Match-Day Velocity
+              </span>
+              <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
+                Zero spreadsheets. Pure instinct.
+              </h2>
+            </div>
+          </ScrollReveal>
 
           <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={60}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--yes-soft)] text-[var(--yes)]">
                 <Zap className="h-6 w-6" />
               </div>
@@ -496,9 +613,11 @@ export function LandingPage() {
                 Tap YES or NO straight inside the social feed. Instant execution powered by
                 World.xyz with Polymarket and Kalshi routing next.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
 
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={150}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
                 <TrendingUp className="h-6 w-6" />
               </div>
@@ -509,9 +628,11 @@ export function LandingPage() {
                 Don&apos;t know every lineup? Every market ships with a live historical model rating
                 and crowd-edge signal so anyone can trade pure speculation cleanly.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
 
-            <div className="gloss-card squircle-lg p-7">
+            <ScrollReveal delayMs={240}>
+              <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--gold-soft)] text-[var(--gold)]">
                 <Flame className="h-6 w-6" />
               </div>
@@ -522,7 +643,8 @@ export function LandingPage() {
                 Turn any group-chat prediction into a live tradeable market in 3 quick steps and
                 collect 0.1% creator rewards on every dollar traded.
               </p>
-            </div>
+              </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -569,7 +691,7 @@ export function LandingPage() {
                 Market Viability · 2026
               </span>
               <div className="mt-4 text-5xl font-extrabold tracking-tight text-[var(--ink)] tabular-nums sm:text-6xl">
-                $147B
+                <CountUpNumber target={147} prefix="$" suffix="B" />
                 <span className="text-xl font-bold text-[var(--muted)]">/mo</span>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
@@ -588,7 +710,7 @@ export function LandingPage() {
                 <div className="h-full w-[70%] rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" />
               </div>
               <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-[var(--muted)]">
-                <Shield className="h-4 w-4 text-[var(--yes)]" />
+                <ShieldCheck className="h-4 w-4 text-[var(--yes)]" />
                 Verified official league oracles · Winnings stay private by default
               </div>
             </div>
@@ -639,12 +761,88 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* SECTION 5A: HALF-VEILED SPARTA MICRO-ECONOMICS & $SPRT FLYWHEEL TEASER (Landing Only) */}
+      <section className="py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="squircle-lg relative overflow-hidden bg-[#060912] p-7 text-white shadow-2xl ring-1 ring-white/10 sm:p-12">
+              {/* Subtle obsidian cobalt aura */}
+              <div className="pointer-events-none absolute -top-28 right-1/4 h-80 w-80 rounded-full bg-blue-600/20 blur-[110px] animate-spotlight" />
+
+              <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-blue-400">
+                    <span>SPARTA Micro-Economics</span>
+                    <span className="text-white/30">·</span>
+                    <span className="text-slate-400">Coming Soon</span>
+                  </div>
+
+                  <h2 className="mt-4 text-3xl leading-[1.08] font-extrabold tracking-tight text-white sm:text-5xl">
+                    Built to align the crowd,
+                    <br />
+                    <span className="text-slate-400">the creators, and the treasury.</span>
+                  </h2>
+
+                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                    Every match-day trade powers a unified protocol flywheel — routing sustainable
+                    fee sharing, community treasury depth, and on-chain governance back to the fans
+                    and market creators who bring the volume.
+                  </p>
+
+                  <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      ["Fee Sharing", "Volume-backed"],
+                      ["Treasury", "Protocol-owned"],
+                      ["Governance", "Market curation"],
+                      ["Flywheel", "0.1% creator loop"],
+                    ].map(([title, sub]) => (
+                      <div
+                        key={title}
+                        className="rounded-2xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07]"
+                      >
+                        <div className="text-xs font-extrabold text-white">{title}</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-400">{sub}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Half-Veiled Frosted-Glass Ticker Teaser ($SPRT partially obscured!) */}
+                <div className="lg:col-span-5">
+                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/[0.06] to-white/[0.02] p-8 ring-1 ring-white/10">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                      Native Protocol Asset · Redacted Preview
+                    </div>
+
+                    <div className="relative mt-5 flex items-center justify-center py-6 select-none">
+                      <span className="text-6xl font-extrabold tracking-tight text-white sm:text-7xl">
+                        $SPRT
+                      </span>
+                      {/* Diagonal half-covering frosted veil obscuring the right half of the ticker */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-[56%] bg-gradient-to-r from-[#070B16]/55 via-[#070B16]/90 to-[#060912] backdrop-blur-md"
+                      />
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] font-bold text-slate-400">
+                      <span>Solana Native · Coming Soon</span>
+                      <span className="text-blue-400">Full Economics TBA</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
       {/* SECTION 5B: MATCH-DAY EDGE NEWSLETTER SUBSCRIPTION */}
       <section className="pb-20 sm:pb-24">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="gloss-card squircle-lg p-7 text-center sm:p-10">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-bold text-[var(--accent)]">
-              <Star className="h-3.5 w-3.5" /> Match-Day Edge Brief
+              <Sparkles className="h-3.5 w-3.5" /> Match-Day Edge Brief
             </span>
             <h2 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
               Get 3 sharp sports signals every weekend.
@@ -813,6 +1011,9 @@ export function LandingPage() {
                   >
                     sparta.kierkegaard.space
                   </a>
+                </li>
+                <li className="text-slate-500">
+                  $SP<span className="blur-[3px] select-none">RT</span> Economics · Coming Soon
                 </li>
               </ul>
             </div>

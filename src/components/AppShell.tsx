@@ -4,11 +4,31 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, ChevronsLeft, ChevronsRight, Compass, CreditCard, EyeOff, Flame, Moon, Plus, Radio, Settings, Share2, Sliders, Sun } from "@/components/icons";
+import {
+  Award,
+  Bell,
+  Compass,
+  EyeOff,
+  Flame,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Radio,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+  Trophy,
+  User,
+  Wallet,
+  X,
+} from "lucide-react";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
+import { PwaInstallPill } from "./PwaInstallPill";
+import { playClickSound } from "@/lib/sound";
 import type { AuthUser } from "./AuthModal";
 import type { OnboardingProfile } from "./OnboardingModal";
 import { AlertItem } from "@/lib/types";
@@ -25,10 +45,11 @@ const NotificationsDrawer = dynamic(
 
 const NAV_ITEMS = [
   { id: "feed", label: "Feed", href: "/app", icon: Compass },
-  { id: "matches", label: "Live Matches", href: "/app?tab=matches", icon: Radio },
-  { id: "create", label: "Create Market", href: "/app?tab=create", icon: Flame },
-  { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: CreditCard },
-  { id: "rewards", label: "Creator Rewards", href: "/app?tab=rewards", icon: Award },
+  { id: "matches", label: "Matches", href: "/app?tab=matches", icon: Radio },
+  { id: "leaderboard", label: "Leaderboard", href: "/app?tab=leaderboard", icon: Trophy },
+  { id: "create", label: "Create", href: "/app?tab=create", icon: Flame },
+  { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
+  { id: "rewards", label: "Rewards", href: "/app?tab=rewards", icon: Award },
   { id: "settings", label: "Settings", href: "/app?tab=settings", icon: Settings },
 ] as const;
 
@@ -40,6 +61,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOrbOpen, setMobileOrbOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -114,42 +136,42 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <AsciiMatrixTexture />
       <StardustBackdrop />
 
-      {/* Mobile Persistent Top Header */}
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-[var(--bg)]/85 px-4 shadow-[0_1px_0_var(--border)] backdrop-blur-xl lg:hidden">
-        <Link href="/app">
-          <SpartaLogo size={32} />
+      {/* Mobile Floating Dynamic Islands (No Full-Width Top Bar — True Full-Screen PWA!) */}
+      <div className="pointer-events-none fixed inset-x-3 top-3 z-40 flex items-center justify-between lg:hidden">
+        <Link
+          href="/app"
+          className="gloss-card pointer-events-auto inline-flex items-center rounded-full bg-[var(--surface)]/88 px-3 py-1.5 shadow-lg backdrop-blur-xl"
+        >
+          <SpartaLogo size={24} />
         </Link>
-        <div className="flex items-center gap-2">
+
+        <div className="gloss-card pointer-events-auto flex items-center gap-1 rounded-full bg-[var(--surface)]/88 p-1 shadow-lg backdrop-blur-xl">
+          <PwaInstallPill compact />
           <button
             onClick={() => setNotificationsOpen(true)}
-            className="gloss-card relative flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-2)]"
+            className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             aria-label="Notifications"
           >
             <Bell className="h-4 w-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--live)] text-[9px] font-extrabold text-white">
-                {unreadCount}
-              </span>
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)]" />
             )}
           </button>
           <button
             onClick={toggleTheme}
-            className="gloss-card flex h-8 w-8 items-center justify-center rounded-xl text-[var(--ink-2)]"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             aria-label="Toggle theme"
           >
             {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <button
-            onClick={() => setAuthOpen(true)}
-            className="gloss-cta rounded-full px-3.5 py-1.5 text-xs font-bold"
-          >
-            {user ? `@${user.handle}` : onboardingProfile ? `@${onboardingProfile.handle}` : "Sign in"}
-          </button>
+          <Link href="/app/profile" prefetch className="shrink-0 pl-0.5">
+            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={28} />
+          </Link>
         </div>
-      </header>
+      </div>
 
-      {/* Persistent Desktop Shell: Sticky Collapsible Left Sidebar + Swappable Center/Right Content */}
-      <div className="mx-auto flex max-w-[1340px] items-start gap-6 px-3 py-4 sm:px-6 lg:py-5">
+      {/* Full-Screen Desktop Grid: Sticky Collapsible Left Sidebar + Swappable Center/Right Content */}
+      <div className="mx-auto flex max-w-[1440px] items-start gap-6 px-3 pt-16 pb-4 sm:px-6 lg:py-5">
         {/* PERSISTENT LEFT SIDEBAR — Never unmounts on Post/Market navigation! */}
         <aside
           className={`sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between overflow-y-auto no-scrollbar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
@@ -174,9 +196,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
                 {collapsed ? (
-                  <ChevronsRight className="h-4 w-4" />
+                  <PanelLeftOpen className="h-4 w-4" />
                 ) : (
-                  <ChevronsLeft className="h-4 w-4" />
+                  <PanelLeftClose className="h-4 w-4" />
                 )}
               </button>
             </div>
@@ -306,14 +328,15 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 {!collapsed && <span>{dark ? "Light" : "Dark"}</span>}
               </button>
               <Link
-                href={`/u/${encodeURIComponent(user?.handle || onboardingProfile?.handle || "touchline")}`}
-                title="Profile & Referral Link"
+                href="/app/profile"
+                prefetch
+                title="My Profile & PnL Cards"
                 className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)] ${
                   collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
                 }`}
               >
-                <Share2 className="h-4 w-4 text-[var(--accent)]" />
-                {!collapsed && <span>Profile</span>}
+                <User className="h-4 w-4 text-[var(--accent)]" />
+                {!collapsed && <span>My Profile</span>}
               </Link>
             </div>
 
@@ -329,7 +352,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             >
               <div className="flex min-w-0 items-center gap-2.5">
                 <PackAvatar
-                  packId={onboardingProfile?.avatarId || "spartan-blue"}
+                  packId={onboardingProfile?.avatarId || "av-1"}
                   size={collapsed ? 32 : 34}
                 />
                 {!collapsed && (
@@ -352,7 +375,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 )}
               </div>
               {!collapsed && (
-                <Sliders className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
+                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
               )}
             </button>
           </div>
@@ -362,32 +385,80 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <div className="relative z-10 min-w-0 flex-1">{children}</div>
       </div>
 
-      {/* Persistent Mobile Bottom Bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around bg-[var(--surface)]/95 py-2 shadow-[0_-1px_0_var(--border)] backdrop-blur-xl lg:hidden">
-        {[
-          { id: "feed", href: "/app", icon: Compass, label: "Feed" },
-          { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Live" },
-          { id: "create", href: "/app?tab=create", icon: Flame, label: "Create" },
-          { id: "portfolio", href: "/app?tab=portfolio", icon: CreditCard, label: "Portfolio" },
-          { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = pathname === "/app" && activeTab === item.id;
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              prefetch
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[10px] font-bold ${
-                active ? "text-[var(--accent)]" : "text-[var(--muted)]"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      {/* Non-Generic Floating Right-Side 3-Orb Mobile Navigation */}
+      <div className="fixed right-3.5 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
+        {mobileOrbOpen && (
+          <div className="gloss-card squircle-lg animate-fill-pop mb-1 w-48 space-y-1 p-2 shadow-2xl">
+            {[
+              { id: "feed", href: "/app", icon: Compass, label: "Feed" },
+              { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Matches" },
+              { id: "leaderboard", href: "/app?tab=leaderboard", icon: Trophy, label: "Leaderboard" },
+              { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
+              { id: "profile", href: "/app/profile", icon: User, label: "My Profile" },
+              { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active =
+                (item.id === "profile" && pathname === "/app/profile") ||
+                (pathname === "/app" && activeTab === item.id);
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  prefetch
+                  onClick={() => {
+                    playClickSound();
+                    setMobileOrbOpen(false);
+                  }}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    active
+                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                      : "text-[var(--ink-2)] hover:bg-[var(--surface-2)]"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Orb 1: Feed / Quick Home (Unified Monochrome Glass) */}
+        <Link
+          href="/app"
+          prefetch
+          onClick={() => playClickSound()}
+          aria-label="Live Feed"
+          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-lg backdrop-blur-xl"
+        >
+          <Compass className="h-4 w-4" />
+        </Link>
+
+        {/* Orb 2: Create Market Cobalt Accent Orb */}
+        <Link
+          href="/app?tab=create"
+          prefetch
+          onClick={() => playClickSound()}
+          aria-label="Create Market"
+          className="gloss-cta flex h-11 w-11 items-center justify-center rounded-full text-white shadow-xl"
+        >
+          <Plus className="h-5 w-5" />
+        </Link>
+
+        {/* Orb 3: Expandable Nav Menu Orb (Unified Monochrome Glass) */}
+        <button
+          type="button"
+          onClick={() => {
+            playClickSound();
+            setMobileOrbOpen(!mobileOrbOpen);
+          }}
+          aria-label="Toggle Navigation Menu"
+          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-xl backdrop-blur-xl"
+        >
+          {mobileOrbOpen ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
+        </button>
+      </div>
 
       {/* Global Shell Modals */}
       <AuthModal

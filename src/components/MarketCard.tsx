@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Flame, TrendingDown, TrendingUp, Zap } from "@/components/icons";
+import { Flame, TrendingDown, TrendingUp, Zap } from "lucide-react";
 import { Market, Match } from "@/lib/types";
 import { WorldIcon } from "./BrandIcons";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Check, Star, X } from "@/components/icons";
+import { ArrowRight, Check, Sparkles, X } from "lucide-react";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 
 export interface OnboardingProfile {
@@ -39,7 +39,7 @@ export function OnboardingModal({
 }) {
   const [step, setStep] = useState<1 | 2>(1);
   const [handle, setHandle] = useState("alex_sports");
-  const [avatarId, setAvatarId] = useState("spartan-blue");
+  const [avatarId, setAvatarId] = useState("av-1");
   const [favoriteSports, setFavoriteSports] = useState<string[]>(["Football", "NBA"]);
   const [experience, setExperience] = useState("weekend");
   const [platforms, setPlatforms] = useState<string[]>(["Polymarket"]);
@@ -87,7 +87,7 @@ export function OnboardingModal({
         </button>
 
         <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent)]">
-          <Star className="h-3.5 w-3.5" />
+          <Sparkles className="h-3.5 w-3.5" />
           Quick Setup · Step {step} of 2
         </div>
 
@@ -102,7 +102,7 @@ export function OnboardingModal({
               </p>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-6">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {DEFAULT_AVATAR_PACKS.map((av) => {
                 const selected = avatarId === av.id;
                 return (
@@ -110,16 +110,13 @@ export function OnboardingModal({
                     key={av.id}
                     type="button"
                     onClick={() => setAvatarId(av.id)}
-                    className={`squircle-sm flex flex-col items-center gap-1.5 p-2.5 transition ${
+                    className={`rounded-full p-1 transition ${
                       selected
-                        ? "bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]"
-                        : "bg-[var(--surface-2)] hover:bg-[var(--surface-3)]"
+                        ? "scale-105 ring-2 ring-[var(--accent)]"
+                        : "opacity-75 hover:opacity-100"
                     }`}
                   >
-                    <PackAvatar packId={av.id} size={42} />
-                    <span className="truncate text-[10px] font-bold text-[var(--ink-2)]">
-                      {av.label.split(" ")[0]}
-                    </span>
+                    <PackAvatar packId={av.id} size={52} />
                   </button>
                 );
               })}
