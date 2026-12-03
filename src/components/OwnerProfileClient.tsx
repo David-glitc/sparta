@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Calendar, Camera, Check, Clock, DollarSign as Coins, Copy, Gift, Edit2 as Pencil, Share2, TrendingUp, Volume2, VolumeX } from "@/components/icons";
+import { ArrowLeft, ArrowUpRight, Calendar, Camera, Check, DollarSign as Coins, Copy, Gift, Share2, Volume2, VolumeX } from "@/components/icons";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 import { ClubPlayerCards } from "./ClubPlayerCards";
 import { EquityCurveChart } from "./EquityCurveChart";
@@ -118,6 +118,7 @@ export function OwnerProfileClient() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [joinedAt, setJoinedAt] = useState<string | null>(null);
 
   // Interactive Portfolio & Rebate State
   const [cashUsd, setCashUsd] = useState(1009.41);
@@ -141,6 +142,7 @@ export function OwnerProfileClient() {
           setHandle(p.handle);
           localHandle = p.handle;
         }
+        if (typeof p.completedAt === "string") setJoinedAt(p.completedAt);
         if (p.avatarId) {
           const found = DEFAULT_AVATAR_PACKS.find((a) => a.id === p.avatarId);
           if (found) setAvatarUrl(found.src);
@@ -299,146 +301,94 @@ export function OwnerProfileClient() {
         </div>
       </div>
 
-      {/* SOLID PROFILE BANNER & IDENTITY HEADER (fomo.family-inspired) */}
+      {/* Profile header: flat banner, identity, one row of actions. Only facts we actually have. */}
       <section className="overflow-hidden rounded-2xl border border-[#E4E7EC] bg-white shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
-        {/* Solid Architectural Banner */}
-        <div className="relative h-28 w-full bg-[#151A28] sm:h-32 dark:bg-[#141824]">
-          <div
-            className="absolute inset-0 opacity-90"
-            style={{
-              backgroundImage:
-                "linear-gradient(120deg, #131826 0%, #1B2338 55%, #161C2C 100%)",
-            }}
-          />
-          <div className="absolute right-3 bottom-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setEditOpen((v) => !v);
-              }}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-[#0C101A]/90 text-white transition hover:bg-[#1E263B]"
-              title="Edit profile"
-            >
-              <Pencil className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
+        <div className="h-20 w-full bg-[#151A28] sm:h-28" aria-hidden="true" />
 
-        {/* Overlapping Avatar + Identity + Right Action Bar */}
-        <div className="px-5 pb-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-end gap-4">
-              <div className="relative -mt-10 shrink-0">
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-20 w-20 rounded-full border-4 border-white bg-[#11141E] object-cover dark:border-[#11141E]"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="absolute right-0 bottom-0 flex h-7 w-7 items-center justify-center rounded-full bg-[#4F7DF3] text-white shadow-md transition hover:bg-[#3B6AE6]"
-                  title="Upload custom profile picture"
-                >
-                  <Camera className="h-3.5 w-3.5" />
-                </button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-              </div>
-
-              <div className="min-w-0 pb-0.5">
-                <h1 className="truncate text-xl font-extrabold tracking-tight text-[#0C1220] dark:text-white">
-                  {displayName}
-                </h1>
-                <div className="text-xs font-semibold text-[#6C778C] dark:text-[#7E879E]">
-                  @{handle}
-                </div>
-              </div>
+        <div className="px-4 pb-5 sm:px-5">
+          <div className="flex items-end justify-between gap-3">
+            <div className="relative -mt-8 shrink-0 sm:-mt-10">
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="h-16 w-16 rounded-full border-4 border-white bg-[#11141E] object-cover sm:h-20 sm:w-20 dark:border-[#11141E]"
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="absolute -right-0.5 -bottom-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#0C1220] text-white transition hover:bg-[#1E263B] dark:border-[#11141E] dark:bg-[#232A3E]"
+                aria-label="Change profile picture"
+                title="Change profile picture"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
             </div>
 
-            {/* Right Stats + Solid Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-4 pr-2 text-center tabular-nums">
-                <div>
-                  <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">24</div>
-                  <div className="text-[11px] font-semibold text-[#6C778C] dark:text-[#7E879E]">Following</div>
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">182</div>
-                  <div className="text-[11px] font-semibold text-[#6C778C] dark:text-[#7E879E]">Followers</div>
-                </div>
-              </div>
-
+            <div className="flex items-center gap-2 pt-3">
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}`);
                   playClickSound();
-                  setClaimedToast("Public profile link copied");
+                  setClaimedToast("Profile link copied");
                   setTimeout(() => setClaimedToast(null), 2000);
                 }}
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white dark:hover:bg-[#22293F]"
-                title="Share public profile"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E4E7EC] text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:text-white dark:hover:bg-[#171C2B]"
+                aria-label="Copy profile link"
+                title="Copy profile link"
               >
                 <Share2 className="h-4 w-4" />
               </button>
-
               <button
                 type="button"
                 onClick={() => {
                   playClickSound();
                   setEditOpen((v) => !v);
                 }}
-                className="h-9 rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-4 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white dark:hover:bg-[#22293F]"
+                aria-expanded={editOpen}
+                className="h-9 rounded-full border border-[#E4E7EC] px-4 text-[14px] font-bold text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:text-white dark:hover:bg-[#171C2B]"
               >
-                {editOpen ? "Close editor" : "Edit profile"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playClickSound();
-                  setRightTab("rebates");
-                }}
-                className="flex h-9 items-center gap-1.5 rounded-xl bg-[#4F7DF3] px-3.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
-                title="View rebates & rewards"
-              >
-                <Gift className="h-3.5 w-3.5" />
-                <span>Rebates</span>
+                {editOpen ? "Done" : "Edit profile"}
               </button>
             </div>
           </div>
 
-          {/* Inline Metadata Strip + Bio */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-semibold text-[#6C778C] dark:text-[#7E879E]">
-            <span className="inline-flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5" /> Avg hold 1h 42m
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <TrendingUp className="h-3.5 w-3.5 text-[#10D87E]" /> 18 trades · 72% win rate
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" /> Joined Sep 2026
-            </span>
-            <Link
-              href={`/u/${encodeURIComponent(handle)}`}
-              className="inline-flex items-center gap-1 font-bold text-[#4F7DF3] hover:underline"
-            >
-              Public page <ArrowUpRight className="h-3.5 w-3.5" />
-            </Link>
+          <div className="mt-3 min-w-0">
+            <h1 className="truncate text-[20px] leading-6 font-extrabold tracking-tight text-[#0C1220] dark:text-white">
+              {displayName}
+            </h1>
+            <div className="text-[14px] text-[#6C778C] dark:text-[#7E879E]">@{handle}</div>
           </div>
 
           {bio && (
-            <p className="mt-2.5 max-w-2xl text-xs font-medium leading-relaxed text-[#3D485C] dark:text-[#A9B3C9]">
-              {bio}
-            </p>
+            <p className="mt-2.5 max-w-2xl text-[15px] leading-snug text-[#0C1220] dark:text-[#E2E8F0]">{bio}</p>
           )}
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-[#6C778C] dark:text-[#7E879E]">
+            {joinedAt && !Number.isNaN(new Date(joinedAt).getTime()) && (
+              <span className="inline-flex items-center gap-1.5">
+                <Calendar className="h-4 w-4" />
+                Joined {new Date(joinedAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              </span>
+            )}
+            <Link
+              href={`/u/${encodeURIComponent(handle)}`}
+              className="inline-flex items-center gap-1 font-semibold text-[#4F7DF3] hover:underline"
+            >
+              View public profile <ArrowUpRight className="h-4 w-4" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound();
+                setRightTab("rebates");
+              }}
+              className="inline-flex items-center gap-1 font-semibold text-[#4F7DF3] hover:underline"
+            >
+              <Gift className="h-4 w-4" /> Rebates
+            </button>
+          </div>
 
           {/* Collectible Club & Player Cards (Clickable -> Search Feed) */}
           <div className="mt-4 border-t border-[#E4E7EC] pt-4 dark:border-[#1E2332]">
