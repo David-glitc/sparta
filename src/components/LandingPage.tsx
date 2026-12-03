@@ -144,10 +144,18 @@ const YEAR_ROUND_MONTHS = [
 
 export function LandingPage() {
   const [dark, setDark] = useState(false);
+  const [heroMatchIdx, setHeroMatchIdx] = useState(0);
+  const [heroSide, setHeroSide] = useState<"yes" | "no">("yes");
+  const [heroStake, setHeroStake] = useState(50);
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
   const carouselRef = useRef<HTMLDivElement>(null);
   const heroImgRef = useRef<HTMLImageElement>(null);
+
+  const heroCard = SPORTS_SHOWCASE[heroMatchIdx] ?? SPORTS_SHOWCASE[0];
+  const heroPrice = heroSide === "yes" ? heroCard.yesCents / 100 : (100 - heroCard.yesCents) / 100;
+  const heroPayout = heroStake / Math.max(0.05, heroPrice);
+  const heroProfit = Math.max(0, heroPayout - heroStake);
 
   const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,72 +313,165 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Right Framed Editorial Stadium Showcase + Interactive Match Card */}
+          {/* Right Playable Stadium Match-Day Simulator (Creative, Interactive, Non-Generic) */}
           <div className="lg:col-span-6">
             <div className="gloss-card squircle-lg overflow-hidden p-3 sm:p-4">
-              <div className="relative h-56 overflow-hidden rounded-[20px] sm:h-64">
+              {/* Interactive Sport Switcher Tabs */}
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1">
+                  {SPORTS_SHOWCASE.slice(0, 3).map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setHeroMatchIdx(idx)}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition ${
+                        heroMatchIdx === idx
+                          ? "bg-[var(--ink)] text-[var(--bg)] shadow-xs"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {s.sport}
+                    </button>
+                  ))}
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--live)] tabular-nums">
+                  <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
+                  LIVE DEMO
+                </span>
+              </div>
+
+              {/* Framed Stadium Visual with Live Scoreboard + Mini Odds Curve */}
+              <div className="relative h-52 overflow-hidden rounded-[20px] border border-[var(--border)] sm:h-60">
                 <img
                   ref={heroImgRef}
-                  src="/sports/football.jpg"
-                  alt="UEFA Champions League Night Match"
-                  className="h-full w-full object-cover will-change-transform"
+                  src={heroCard.image}
+                  alt={heroCard.league}
+                  className="h-full w-full object-cover transition-all duration-500 will-change-transform"
                   style={{ transform: "translate3d(0,0,0) scale(1.03)" }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/90 via-[#060912]/25 to-transparent" />
-                <div className="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-rose-300 backdrop-blur-md tabular-nums">
-                  <span className="live-dot h-2 w-2 rounded-full bg-rose-400" />
-                  LIVE · UEFA Champions League · 67&apos;
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060912]/95 via-[#060912]/35 to-transparent" />
+
+                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md tabular-nums">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                  {heroCard.league} · {heroCard.matchup}
                 </div>
-                <div className="absolute inset-x-4 bottom-4 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-2">
-                    <ClubBadge code="ARS" name="Arsenal" sport="football" size={24} className="[&_span]:text-white" />
+
+                {/* Live Dual-Line Sparkline Overlay inside Stadium Frame */}
+                <svg
+                  viewBox="0 0 260 54"
+                  className="pointer-events-none absolute right-3 bottom-14 h-12 w-36 opacity-90 sm:w-44"
+                >
+                  <path
+                    d={
+                      heroMatchIdx === 0
+                        ? "M 4 38 C 44 34, 72 26, 112 29 C 154 32, 194 14, 256 12"
+                        : heroMatchIdx === 1
+                          ? "M 4 32 C 48 39, 92 22, 140 24 C 184 26, 218 18, 256 16"
+                          : "M 4 28 C 52 20, 96 36, 148 30 C 194 24, 224 22, 256 20"
+                    }
+                    fill="none"
+                    stroke="#10D87E"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={
+                      heroMatchIdx === 0
+                        ? "M 4 16 C 44 20, 72 28, 112 25 C 154 22, 194 40, 256 42"
+                        : heroMatchIdx === 1
+                          ? "M 4 22 C 48 15, 92 32, 140 30 C 184 28, 218 36, 256 38"
+                          : "M 4 26 C 52 34, 96 18, 148 24 C 194 30, 224 32, 256 34"
+                    }
+                    fill="none"
+                    stroke="#FF5A52"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeOpacity="0.85"
+                  />
+                  <circle cx="256" cy={heroMatchIdx === 0 ? 12 : heroMatchIdx === 1 ? 16 : 20} r="3.5" fill="#10D87E" />
+                </svg>
+
+                <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2 text-white">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-white/70">{heroCard.athletes}</div>
+                    <div className="truncate text-sm font-extrabold sm:text-base">{heroCard.question}</div>
                   </div>
-                  <span className="text-2xl font-extrabold tabular-nums">2 – 1</span>
-                  <div className="flex items-center gap-2">
-                    <ClubBadge code="FCB" name="Bayern Munich" sport="football" size={24} className="[&_span]:text-white" />
-                  </div>
+                  <span className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-xs font-extrabold backdrop-blur-md tabular-nums">
+                    {heroCard.volume}
+                  </span>
                 </div>
               </div>
 
-              <div className="p-3 pt-4 sm:p-4">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[var(--accent)]">@touchline · Verified</span>
-                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] tabular-nums">
-                    Edge Signal: 71% YES (+8%)
-                  </span>
+              {/* Interactive Playable Ticket Simulator */}
+              <div className="p-2.5 pt-3.5 sm:p-3.5">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setHeroSide("yes")}
+                    className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
+                      heroSide === "yes"
+                        ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
+                        : "border-[var(--yes)]/30 bg-[var(--yes-soft)] text-[var(--yes)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5" /> YES
+                    </span>
+                    <span className="text-base">{heroCard.yesCents}¢</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroSide("no")}
+                    className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
+                      heroSide === "no"
+                        ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
+                        : "border-[var(--no)]/30 bg-[var(--no-soft)] text-[var(--no)]"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Zap className="h-3.5 w-3.5" /> NO
+                    </span>
+                    <span className="text-base">{100 - heroCard.yesCents}¢</span>
+                  </button>
                 </div>
-                <p className="mt-1.5 text-sm font-medium text-[var(--ink)]">
-                  &ldquo;Saka broke Bayern&apos;s press wide open. Still clean value under 65¢.&rdquo;
-                </p>
 
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  <Link
-                    href="/app"
-                    prefetch
-                    className="gloss-pill-yes squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
-                  >
-                    <span className="flex flex-col leading-tight">
-                      <span className="inline-flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5" /> YES · $25
-                      </span>
-                      <span className="text-[10px] font-semibold opacity-75">Pays $39</span>
-                    </span>
-                    <span className="text-base">63¢</span>
-                  </Link>
-                  <Link
-                    href="/app"
-                    prefetch
-                    className="gloss-pill-no squircle-sm flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
-                  >
-                    <span className="flex flex-col leading-tight">
-                      <span className="inline-flex items-center gap-1">
-                        <Zap className="h-3.5 w-3.5" /> NO · $25
-                      </span>
-                      <span className="text-[10px] font-semibold opacity-75">Pays $67</span>
-                    </span>
-                    <span className="text-base">37¢</span>
-                  </Link>
+                {/* Live Stake + Instant Payout Calculator */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
+                  <div className="flex items-center gap-1">
+                    {[25, 50, 100].map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setHeroStake(amt)}
+                        className={`rounded-lg px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
+                          heroStake === amt
+                            ? "bg-[var(--ink)] text-[var(--bg)]"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-right tabular-nums">
+                    <div className="text-[10px] font-bold uppercase text-[var(--muted)]">
+                      Instant Payout
+                    </div>
+                    <div className="text-sm font-extrabold text-[var(--yes)]">
+                      ${heroPayout.toFixed(2)}{" "}
+                      <span className="text-[11px] opacity-80">(+${heroProfit.toFixed(2)})</span>
+                    </div>
+                  </div>
                 </div>
+
+                <Link
+                  href="/app"
+                  prefetch
+                  className="gloss-cta mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold sm:text-sm"
+                >
+                  Back {heroSide.toUpperCase()} for ${heroStake} in Live Feed
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
           </div>
