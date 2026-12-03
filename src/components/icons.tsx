@@ -48,6 +48,7 @@ export {
   Send,
   Settings,
   Share2,
+  Sidebar,
   Shield,
   Sliders,
   Star,

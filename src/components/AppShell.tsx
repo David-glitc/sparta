@@ -5,7 +5,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, Compass, Eye, EyeOff, Flame, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Settings, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
+import { Award, Bell, Compass, Eye, EyeOff, Flame, Moon, Plus, Radio, Settings, Sidebar, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
@@ -169,15 +169,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </Link>
               <button
                 onClick={toggleCollapsed}
-                className="gloss-surface flex h-9 w-9 items-center justify-center rounded-xl text-[var(--ink-2)] transition hover:text-[var(--ink)]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!collapsed}
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
-                {collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
+                <Sidebar strokeWidth={1.75} className="h-[18px] w-[18px]" />
               </button>
             </div>
 
