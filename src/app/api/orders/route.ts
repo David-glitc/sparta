@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeOrder } from "@/lib/store";
+import { executeOrder, getSpartaState } from "@/lib/store";
+import { copyService } from "@/server/copy";
 import { persistOrderToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
-import { OrderRequest } from "@/lib/types";
+import { OrderReceipt, OrderRequest } from "@/lib/types";
 
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(req, "orders", 30, 60_000);
@@ -74,9 +75,38 @@ export async function POST(req: NextRequest) {
       createdAt: receipt.createdAt,
     });
 
-    return NextResponse.json({ ...receipt, onChainVerified }, { status: 201 });
+    const copiesFilled = body.traderHandle ? await mirrorToCopiers(String(body.traderHandle), receipt) : 0;
+
+    return NextResponse.json({ ...receipt, onChainVerified, copiesFilled }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Order failed";
     return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+// Copying is a side effect of the leader's order: if it fails, the leader's fill still stands.
+async function mirrorToCopiers(traderHandle: string, receipt: OrderReceipt): Promise<number> {
+  const market = getSpartaState().markets.find((m) => m.id === receipt.marketId);
+  if (!market) return 0;
+  try {
+    return await copyService().onLeaderFill({
+      order: {
+        orderId: receipt.orderId,
+        traderHandle,
+        marketId: receipt.marketId,
+        marketQuestion: market.question,
+        side: receipt.side,
+        outcome: receipt.outcome,
+        amountUsd: receipt.notionalUsd,
+        price: receipt.averagePrice,
+        createdAt: receipt.createdAt,
+      },
+      marketPrice: receipt.outcome === "yes" ? market.yesPrice : market.noPrice,
+      takerFeeBps: market.takerFeeBps,
+    });
+  } catch (err) {
+    console.error("copy mirror failed", err);
+
+    return 0;
   }
 }
