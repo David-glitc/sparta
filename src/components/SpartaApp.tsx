@@ -27,7 +27,7 @@ import { ClubBadge, SportIllustration } from "./ClubBadge";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
-import type { OnboardingProfile } from "./OnboardingModal";
+import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -37,10 +37,6 @@ import { EquityCurveChart } from "./EquityCurveChart";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
-const OnboardingModal = dynamic(
-  () => import("./OnboardingModal").then((m) => m.OnboardingModal),
-  { ssr: false }
-);
 const NotificationsDrawer = dynamic(
   () => import("./NotificationsDrawer").then((m) => m.NotificationsDrawer),
   { ssr: false }
@@ -103,8 +99,6 @@ export function SpartaApp({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
   const [hideBalance, setHideBalance] = useState(false);
   const [userBalanceUsd, setUserBalanceUsd] = useState<number>(1240.5);
 
@@ -163,12 +157,6 @@ export function SpartaApp({
       if (qParam) setSearchQuery(qParam);
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
-      const savedOnb = localStorage.getItem("sparta_onboarding_v1");
-      if (savedOnb) {
-        setOnboardingProfile(JSON.parse(savedOnb));
-      } else if (!localStorage.getItem("sparta_onboarding_dismissed")) {
-        setTimeout(() => setOnboardingOpen(true), 900);
-      }
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) setUser(JSON.parse(savedUser));
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
@@ -500,6 +488,38 @@ export function SpartaApp({
       prev ? { ...prev, alerts: prev.alerts.map((a) => ({ ...a, read: true })) } : prev
     );
   };
+
+  // AppShell owns the onboarding modal and announces completion; the feed signs the user in.
+  useEffect(() => {
+    const onOnboarded = (e: Event) => {
+      const profile = (e as CustomEvent<OnboardingProfile>).detail;
+      const signedInUser = onboardedUser(profile);
+      const cleanHandle = signedInUser.handle;
+      setUser(signedInUser);
+      setUserBalanceUsd((b) => Math.max(b, 1250));
+      setLocalAlerts((prev) => [
+        {
+          id: `welcome_${Date.now()}`,
+          type: "fill",
+          title: `Welcome @${cleanHandle}!`,
+          body: "$1,250 practice USDC + 15% daily fee rebates active.",
+          priority: "normal",
+          createdAt: new Date().toISOString(),
+          read: false,
+        },
+        ...prev,
+      ]);
+      playFillSound();
+      showToast(
+        `Welcome @${cleanHandle}`,
+        `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
+        "yes"
+      );
+    };
+    window.addEventListener(ONBOARDED_EVENT, onOnboarded);
+    return () => window.removeEventListener(ONBOARDED_EVENT, onOnboarded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="flex items-start gap-6">
@@ -2115,65 +2135,6 @@ export function SpartaApp({
         }}
       />
 
-      <OnboardingModal
-        open={onboardingOpen}
-        onClose={() => {
-          setOnboardingOpen(false);
-          try {
-            localStorage.setItem("sparta_onboarding_dismissed", "1");
-          } catch {
-            // ignore
-          }
-        }}
-        onComplete={(profile) => {
-          setOnboardingProfile(profile);
-          setOnboardingOpen(false);
-          const cleanHandle = profile.handle || "sparta_trader";
-          const signedInUser: AuthUser = {
-            displayName: cleanHandle,
-            handle: cleanHandle,
-            authMethod: "google",
-            walletAddress: "7xSP...9kR2",
-            avatarInitials: cleanHandle.slice(0, 2).toUpperCase(),
-          };
-          setUser(signedInUser);
-          setUserBalanceUsd((b) => Math.max(b, 1250));
-          setLocalAlerts((prev) => [
-            {
-              id: `welcome_${Date.now()}`,
-              type: "fill",
-              title: `Welcome @${cleanHandle}!`,
-              body: "$1,250 practice USDC + 15% daily fee rebates active.",
-              priority: "normal",
-              createdAt: new Date().toISOString(),
-              read: false,
-            },
-            ...prev,
-          ]);
-          try {
-            localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
-            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedInUser));
-          } catch {
-            // ignore
-          }
-          fetch("/api/profile", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              handle: cleanHandle,
-              displayName: cleanHandle,
-              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
-              favoriteSports: profile.favoriteSports,
-            }),
-          }).catch(() => {});
-          playFillSound();
-          showToast(
-            `Welcome @${cleanHandle}`,
-            `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
-            "yes"
-          );
-        }}
-      />
     </div>
   );
 }

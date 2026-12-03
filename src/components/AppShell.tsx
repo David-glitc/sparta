@@ -12,7 +12,7 @@ import { PackAvatar } from "./AvatarPacks";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { playClickSound } from "@/lib/sound";
 import type { AuthUser } from "./AuthModal";
-import type { OnboardingProfile } from "./OnboardingModal";
+import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./OnboardingModal";
 import { AlertItem } from "@/lib/types";
 
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -485,11 +485,25 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         onComplete={(profile) => {
           setOnboardingProfile(profile);
           setOnboardingOpen(false);
+          const signedIn = onboardedUser(profile);
+          setUser(signedIn);
           try {
             localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
+            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedIn));
           } catch {
             // ignore
           }
+          fetch("/api/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              handle: signedIn.handle,
+              displayName: signedIn.handle,
+              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
+              favoriteSports: profile.favoriteSports,
+            }),
+          }).catch(() => {});
+          window.dispatchEvent(new CustomEvent(ONBOARDED_EVENT, { detail: profile }));
         }}
       />
     </div>
