@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Wallet, X } from "lucide-react";
+import { CreditCard as Wallet, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { GoogleIcon, XLogoIcon } from "./BrandIcons";
 

@@ -4,25 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import {
-  Award,
-  Bell,
-  Compass,
-  EyeOff,
-  Flame,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Radio,
-  Settings,
-  SlidersHorizontal,
-  Sun,
-  Trophy,
-  User,
-  Wallet,
-  X,
-} from "lucide-react";
+import { Award, Bell, Compass, EyeOff, Flame, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Settings, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";

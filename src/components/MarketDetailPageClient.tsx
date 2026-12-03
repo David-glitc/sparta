@@ -3,17 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
-import {
-  Activity,
-  ArrowLeft,
-  BarChart3,
-  CheckCircle2,
-  Clock,
-  Info,
-  ShieldCheck,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";

@@ -2,22 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Calendar,
-  Camera,
-  Check,
-  Clock,
-  Coins,
-  Copy,
-  Gift,
-  Pencil,
-  Share2,
-  TrendingUp,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Calendar, Camera, Check, Clock, DollarSign as Coins, Copy, Gift, Edit2 as Pencil, Share2, TrendingUp, Volume2, VolumeX } from "@/components/icons";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 import { ClubPlayerCards } from "./ClubPlayerCards";
 import { EquityCurveChart } from "./EquityCurveChart";

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Download, X } from "lucide-react";
+import { Download, X } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
 
 interface BeforeInstallPromptEvent extends Event {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Check, Sparkles, X } from "lucide-react";
+import { ArrowRight, Check, Star as Sparkles, X } from "@/components/icons";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 
 export interface OnboardingProfile {

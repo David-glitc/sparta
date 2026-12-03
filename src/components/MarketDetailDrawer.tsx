@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ShieldCheck, TrendingUp, X, Zap } from "lucide-react";
+import { Shield as ShieldCheck, TrendingUp, X, Zap } from "@/components/icons";
 import { Market } from "@/lib/types";
 import { getVenueAdapter } from "@/lib/venues";
 import { computeOutcomeSignal } from "@/lib/outcome-model";

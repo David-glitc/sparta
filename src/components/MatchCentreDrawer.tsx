@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Activity, Clock, MapPin, Radio, X } from "lucide-react";
+import { Activity, Clock, MapPin, Radio, X } from "@/components/icons";
 import { Market, Match } from "@/lib/types";
 import { MarketCard } from "./MarketCard";
 import { ClubBadge } from "./ClubBadge";

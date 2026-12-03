@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Calendar, Coins, TrendingUp } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Calendar, DollarSign as Coins, TrendingUp } from "@/components/icons";
 import { SpartaLogo } from "@/components/SpartaLogo";
 import { ProfileCopyButton } from "@/components/ProfileCopyButton";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
