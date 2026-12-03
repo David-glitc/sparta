@@ -227,7 +227,7 @@ export function MarketDetailPageClient({
   };
 
   return (
-    <div className="mx-auto max-w-[1240px] space-y-4 pb-24 lg:pb-12">
+    <div className="mx-auto max-w-[1240px] space-y-4 pb-32 lg:pb-12">
       {/* Compact Breadcrumb Bar */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -235,14 +235,14 @@ export function MarketDetailPageClient({
             href="/app"
             prefetch
             onClick={() => playClickSound()}
-            className="gloss-surface inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] hover:text-[var(--accent)]"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-2)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Feed
           </Link>
-          <span className="truncate text-xs font-bold text-[var(--muted)]">{market.league}</span>
+          <span className="truncate text-[13px] text-[var(--muted)]">{market.league}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-[var(--yes-ink)]">
+        <div className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-[var(--yes-ink)]">
           <WorldIcon size={16} />
           <span className="hidden sm:inline">Live Liquidity</span>
         </div>
@@ -257,21 +257,21 @@ export function MarketDetailPageClient({
             <div className="flex items-center justify-between gap-2 text-xs">
               <div className="flex min-w-0 items-center gap-2">
                 {match?.status === "live" && (
-                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--no-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--live)] tabular-nums">
+                  <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--live)] tabular-nums">
                     <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
-                    LIVE {match.clock}
+                    Live {match.clock}
                   </span>
                 )}
-                <span className="truncate text-[11px] font-bold text-[var(--muted)]">
+                <span className="hidden truncate text-[12px] text-[var(--muted)] sm:inline">
                   {market.league}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-3 whitespace-nowrap text-[11px] font-bold text-[var(--muted)] tabular-nums">
+              <div className="flex shrink-0 items-center gap-3 whitespace-nowrap text-[12px] text-[var(--muted)] tabular-nums">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3 text-[var(--accent)]" />
                   {formatCountdown(market.closeAt, nowMs)}
                 </span>
-                <span>${(market.volume24h / 1000).toFixed(1)}k Vol</span>
+                <span>${(market.volume24h / 1000).toFixed(1)}k vol</span>
               </div>
             </div>
 
@@ -283,7 +283,7 @@ export function MarketDetailPageClient({
                   sport={match.sport}
                   size={20}
                 />
-                <span className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-sm font-extrabold text-[var(--ink)] tabular-nums">
+                <span className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[15px] font-semibold text-[var(--ink)] tabular-nums">
                   {formatMatchScoreBadge(match)}
                 </span>
                 <ClubBadge
@@ -295,20 +295,20 @@ export function MarketDetailPageClient({
               </div>
             )}
 
-            <h1 className="mt-3 text-xl leading-snug font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
+            <h1 className="mt-3 text-[20px] leading-snug font-semibold tracking-[-0.015em] text-[var(--ink)] sm:text-[24px]">
               {market.question}
             </h1>
 
             {/* Crowd Probability Bar */}
             <div className="mt-3.5 flex items-center gap-3 tabular-nums">
-              <span className="text-xs font-extrabold text-[var(--yes-ink)]">YES {yesPct}%</span>
-              <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-[var(--no-soft)]">
+              <span className="text-[13px] font-semibold text-[var(--yes-ink)]">Yes {yesPct}%</span>
+              <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--no-soft)]">
                 <div
                   className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
                   style={{ width: `${yesPct}%` }}
                 />
               </div>
-              <span className="text-xs font-extrabold text-[var(--no-ink)]">NO {noPct}%</span>
+              <span className="text-[13px] font-semibold text-[var(--no-ink)]">No {noPct}%</span>
             </div>
           </section>
 
@@ -340,19 +340,15 @@ export function MarketDetailPageClient({
           <section className="gloss-card squircle-lg p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--yes)]/25 bg-[var(--yes-soft)] px-3 py-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--yes-ink)]">
                   <span className="h-2 w-2 rounded-full bg-[var(--yes)]" />
-                  <span className="text-xs font-extrabold text-[var(--yes-ink)]">
-                    YES {Math.round(activeYes.v * 100)}¢
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--no)]/25 bg-[var(--no-soft)] px-3 py-1.5">
+                  Yes {Math.round(activeYes.v * 100)}¢
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--no-ink)]">
                   <span className="h-2 w-2 rounded-full bg-[var(--no)]" />
-                  <span className="text-xs font-extrabold text-[var(--no-ink)]">
-                    NO {Math.round(activeNo.v * 100)}¢
-                  </span>
-                </div>
-                <span className="text-[11px] font-bold text-[var(--muted)]">
+                  No {Math.round(activeNo.v * 100)}¢
+                </span>
+                <span className="hidden text-[12px] text-[var(--muted)] sm:inline">
                   {hoverIdx !== null ? "Scrubbing history" : "Live odds"}
                 </span>
               </div>
@@ -503,7 +499,7 @@ export function MarketDetailPageClient({
 
           {/* 4. TABBED MARKET INTELLIGENCE PANEL (Zero Vertical Scroll Bloat!) */}
           <section className="gloss-card squircle-lg p-4 sm:p-5">
-            <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--border)] pb-3">
+            <div role="tablist" className="no-scrollbar -mx-4 -mt-1 flex overflow-x-auto border-b border-[var(--border)] px-2 sm:-mx-5 sm:px-3">
               {(
                 [
                   ...(match ? [{ id: "match" as const, label: "Live Match" }] : []),
@@ -519,13 +515,16 @@ export function MarketDetailPageClient({
                     playClickSound();
                     setIntelTab(t.id);
                   }}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold transition ${
-                    intelTab === t.id
-                      ? "bg-[var(--ink)] text-[var(--bg)]"
-                      : "bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--ink)]"
+                  role="tab"
+                  aria-selected={intelTab === t.id}
+                  className={`relative h-11 shrink-0 whitespace-nowrap px-3 text-[13px] transition hover:text-[var(--ink)] ${
+                    intelTab === t.id ? "font-semibold text-[var(--ink)]" : "font-medium text-[var(--muted)]"
                   }`}
                 >
                   {t.label}
+                  {intelTab === t.id && (
+                    <span className="absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-[var(--accent-2)]" />
+                  )}
                 </button>
               ))}
             </div>
@@ -534,47 +533,54 @@ export function MarketDetailPageClient({
             {intelTab === "match" && match && (
               <div className="mt-4 space-y-4">
                 {match.stats && (
-                  <div className="grid grid-cols-3 gap-2.5 text-center text-xs tabular-nums">
-                    <div className="gloss-surface squircle-sm p-3">
-                      <div className="text-[10px] font-bold uppercase text-[var(--muted)]">Possession</div>
-                      <div className="mt-1 font-extrabold text-[var(--ink)]">
-                        {match.stats.homePossession ?? 54}% · {match.stats.awayPossession ?? 46}%
-                      </div>
-                    </div>
-                    <div className="gloss-surface squircle-sm p-3">
-                      <div className="text-[10px] font-bold uppercase text-[var(--muted)]">Expected Goals</div>
-                      <div className="mt-1 font-extrabold text-[var(--ink)]">
-                        {(match.stats.homeXg ?? 2.14).toFixed(2)} · {(match.stats.awayXg ?? 1.18).toFixed(2)}
-                      </div>
-                    </div>
-                    <div className="gloss-surface squircle-sm p-3">
-                      <div className="text-[10px] font-bold uppercase text-[var(--muted)]">On Target</div>
-                      <div className="mt-1 font-extrabold text-[var(--ink)]">
-                        {match.stats.homeShotsOnTarget ?? 7} · {match.stats.awayShotsOnTarget ?? 3}
-                      </div>
-                    </div>
+                  <div className="space-y-3 tabular-nums">
+                    {(
+                      [
+                        { label: "Possession", home: match.stats.homePossession ?? 54, away: match.stats.awayPossession ?? 46, fmt: (v: number) => `${v}%` },
+                        { label: "Expected goals", home: match.stats.homeXg ?? 2.14, away: match.stats.awayXg ?? 1.18, fmt: (v: number) => v.toFixed(2) },
+                        { label: "Shots on target", home: match.stats.homeShotsOnTarget ?? 7, away: match.stats.awayShotsOnTarget ?? 3, fmt: (v: number) => String(v) },
+                      ]
+                    ).map((st) => {
+                      const total = st.home + st.away || 1;
+                      return (
+                        <div key={st.label}>
+                          <div className="flex items-baseline justify-between text-[14px]">
+                            <span className="font-semibold text-[var(--ink)]">{st.fmt(st.home)}</span>
+                            <span className="text-[12px] text-[var(--muted)]">{st.label}</span>
+                            <span className="font-semibold text-[var(--ink)]">{st.fmt(st.away)}</span>
+                          </div>
+                          <div className="mt-1.5 flex h-1 gap-1">
+                            <div className="flex flex-1 justify-end overflow-hidden rounded-full bg-[var(--surface-3)]">
+                              <div className="h-full rounded-full bg-[var(--ink)]" style={{ width: `${(st.home / total) * 100}%` }} />
+                            </div>
+                            <div className="flex-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
+                              <div className="h-full rounded-full bg-[var(--muted)]" style={{ width: `${(st.away / total) * 100}%` }} />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 
                 {match.events.length > 0 && (
-                  <div className="space-y-1.5">
+                  <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
                     {match.events.slice(0, 5).map((ev) => (
-                      <div
-                        key={ev.id}
-                        className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs"
-                      >
-                        <span className="font-bold text-[var(--ink)]">
-                          <span className="mr-2 text-[var(--accent)] tabular-nums">{ev.minute}</span>
-                          {ev.headline}
-                        </span>
-                        {ev.impactBps && (
-                          <span className="font-extrabold text-[var(--yes-ink)] tabular-nums">
-                            +{(ev.impactBps / 100).toFixed(1)}¢
+                      <li key={ev.id} className="flex items-start gap-3 py-2.5 text-[13px]">
+                        <span className="w-8 shrink-0 font-semibold text-[var(--muted)] tabular-nums">{ev.minute}</span>
+                        <span className="min-w-0 flex-1 text-[var(--ink)]">{ev.headline}</span>
+                        {ev.impactBps ? (
+                          <span
+                            className={`shrink-0 font-semibold tabular-nums ${ev.impactBps > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"}`}
+                            title="Move in the Yes price"
+                          >
+                            {ev.impactBps > 0 ? "▲" : "▼"}
+                            {Math.abs(ev.impactBps / 100).toFixed(1)}¢
                           </span>
-                        )}
-                      </div>
+                        ) : null}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
             )}
@@ -582,17 +588,17 @@ export function MarketDetailPageClient({
             {/* Tab: Order Book */}
             {intelTab === "book" && (
               <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
+                <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Live Liquidity Depth
+                    Liquidity depth
                   </span>
                   <span className="tabular-nums">Spread {(orderBook.spreadBps / 100).toFixed(1)}¢</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     {orderBook.bids.slice(0, 4).map((b, i) => (
-                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold tabular-nums">
+                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                         <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
                         <span className="relative text-[var(--yes-ink)]">YES {Math.round(b.price * 100)}¢</span>
                         <span className="relative text-[var(--ink)]">${b.size.toLocaleString()}</span>
@@ -601,7 +607,7 @@ export function MarketDetailPageClient({
                   </div>
                   <div className="space-y-1.5">
                     {orderBook.asks.slice(0, 4).map((a, i) => (
-                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold tabular-nums">
+                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                         <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
                         <span className="relative text-[var(--no-ink)]">NO {Math.round(a.price * 100)}¢</span>
                         <span className="relative text-[var(--ink)]">${a.size.toLocaleString()}</span>
@@ -615,22 +621,22 @@ export function MarketDetailPageClient({
             {/* Tab: Live Flow */}
             {intelTab === "flow" && (
               <div className="mt-4 space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
+                <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <Activity className="h-3.5 w-3.5 text-[var(--yes-ink)]" />
-                    Recent Fills
+                    Recent trades
                   </span>
-                  <span className="text-[var(--yes-ink)]">Real-Time</span>
+                  <span className="text-[var(--yes-ink)]">Live</span>
                 </div>
                 {tape.slice(0, 6).map((ev) => (
-                  <div key={ev.id} className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs tabular-nums">
-                    <span className={ev.outcome === "yes" ? "font-extrabold text-[var(--yes-ink)]" : "font-extrabold text-[var(--no-ink)]"}>
-                      {ev.type} {ev.outcome.toUpperCase()} {ev.priceCents}¢
+                  <div key={ev.id} className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-2 text-[13px] tabular-nums last:border-0">
+                    <span className={`capitalize ${ev.outcome === "yes" ? "font-semibold text-[var(--yes-ink)]" : "font-semibold text-[var(--no-ink)]"}`}>
+                      {ev.type} {ev.outcome === "yes" ? "Yes" : "No"} {ev.priceCents}¢
                     </span>
-                    <span className="font-bold text-[var(--ink)]">
+                    <span className="font-medium text-[var(--ink)]">
                       {ev.token === "SOL" ? `${(ev.sizeUsd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${ev.sizeUsd}`}
                     </span>
-                    <span className="text-[10px] font-bold text-[var(--muted)]">{ev.ago}</span>
+                    <span className="text-[12px] text-[var(--muted)]">{ev.ago}</span>
                   </div>
                 ))}
               </div>
@@ -639,22 +645,22 @@ export function MarketDetailPageClient({
             {/* Tab: Outcome Edge & Resolution Rules */}
             {intelTab === "rules" && (
               <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between text-xs font-extrabold text-[var(--accent)]">
+                <div className="flex items-center justify-between gap-2 text-[13px] font-semibold text-[var(--accent)]">
                   <span className="inline-flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5" />
-                    Model Outcome Edge
+                    What the model says
                   </span>
                   <span className="tabular-nums">
-                    {Math.round(signal.modelYesProb * 100)}% YES (+{signal.edgePct}%)
+                    {Math.round(signal.modelYesProb * 100)}% Yes ({signal.edgePct >= 0 ? "+" : ""}{signal.edgePct}%)
                   </span>
                 </div>
-                <p className="text-xs leading-relaxed text-[var(--ink-2)]">{signal.summary}</p>
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs text-[var(--ink-2)]">
+                <p className="text-[14px] leading-relaxed text-[var(--ink-2)]">{signal.summary}</p>
+                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[13px] leading-relaxed text-[var(--ink-2)]">
                   <div className="flex items-start gap-2">
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                     <span>{market.resolutionRule}</span>
                   </div>
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-[var(--yes-ink)]">
+                  <div className="mt-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--yes-ink)]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Settlement: {market.resolutionSource}
                   </div>
@@ -744,7 +750,7 @@ function TradeTicketCard({
     <section className="gloss-card squircle-lg space-y-4 p-4 sm:p-5">
       {/* Row 1: Buy/Sell + Market/Limit */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-xs font-extrabold">
+        <div className="flex rounded-xl bg-[var(--surface-2)] p-0.5 text-[13px] font-semibold">
           {(["buy", "sell"] as const).map((s) => (
             <button
               key={s}
@@ -753,8 +759,8 @@ function TradeTicketCard({
                 playClickSound();
                 setTradeSide(s);
               }}
-              className={`rounded-lg px-3.5 py-1.5 uppercase tracking-wide transition ${
-                tradeSide === s ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
+              className={`rounded-lg px-3.5 py-1.5 capitalize transition ${
+                tradeSide === s ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-[var(--muted)]"
               }`}
             >
               {s}
@@ -762,7 +768,7 @@ function TradeTicketCard({
           ))}
         </div>
 
-        <div className="flex rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-[11px] font-extrabold">
+        <div className="flex rounded-xl bg-[var(--surface-2)] p-0.5 text-[12px] font-medium">
           {(["market", "limit"] as const).map((tp) => (
             <button
               key={tp}
@@ -773,7 +779,7 @@ function TradeTicketCard({
                 setLimitCents(outcome === "yes" ? yesPct : noPct);
               }}
               className={`rounded-lg px-2.5 py-1.5 capitalize transition ${
-                orderType === tp ? "bg-[var(--accent)] text-white" : "text-[var(--muted)]"
+                orderType === tp ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-[var(--muted)]"
               }`}
             >
               {tp}
@@ -791,14 +797,14 @@ function TradeTicketCard({
             setOutcome("yes");
             setLimitCents(yesPct);
           }}
-          className={`squircle-sm flex items-center justify-between border px-3.5 py-3 text-sm font-extrabold tabular-nums transition ${
+          className={`flex min-h-12 items-center justify-between rounded-xl border px-3.5 text-[15px] font-semibold tabular-nums transition ${
             outcome === "yes"
-              ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
+              ? "border-[var(--yes)] bg-[var(--yes)] text-white"
               : "border-[var(--yes)]/25 bg-[var(--yes-soft)] text-[var(--yes-ink)]"
           }`}
         >
-          <span>YES</span>
-          <span className="text-base">{yesPct}¢</span>
+          <span>Yes</span>
+          <span className="text-[17px]">{yesPct}¢</span>
         </button>
         <button
           type="button"
@@ -807,20 +813,20 @@ function TradeTicketCard({
             setOutcome("no");
             setLimitCents(noPct);
           }}
-          className={`squircle-sm flex items-center justify-between border px-3.5 py-3 text-sm font-extrabold tabular-nums transition ${
+          className={`flex min-h-12 items-center justify-between rounded-xl border px-3.5 text-[15px] font-semibold tabular-nums transition ${
             outcome === "no"
-              ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
+              ? "border-[var(--no)] bg-[var(--no)] text-white"
               : "border-[var(--no)]/25 bg-[var(--no-soft)] text-[var(--no-ink)]"
           }`}
         >
-          <span>NO</span>
-          <span className="text-base">{noPct}¢</span>
+          <span>No</span>
+          <span className="text-[17px]">{noPct}¢</span>
         </button>
       </div>
 
       {/* Row 3: Token + Stake Presets */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between text-[11px] font-bold text-[var(--muted)]">
+        <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
           <span>Amount</span>
           <div className="flex items-center gap-1">
             {(["USDC", "SOL"] as const).map((tok) => (
@@ -831,7 +837,7 @@ function TradeTicketCard({
                   playClickSound();
                   setPayToken(tok);
                 }}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-extrabold transition ${
+                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition ${
                   payToken === tok
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
                     : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
@@ -853,7 +859,7 @@ function TradeTicketCard({
                 playClickSound();
                 setStakeUsd(amt);
               }}
-              className={`rounded-xl border py-2 text-xs font-extrabold tabular-nums transition ${
+              className={`h-10 rounded-xl border text-[14px] font-semibold tabular-nums transition ${
                 stakeUsd === amt
                   ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
                   : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -865,21 +871,21 @@ function TradeTicketCard({
         </div>
 
         {orderType === "limit" && (
-          <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs font-bold tabular-nums">
-            <span className="text-[var(--muted)]">Limit Price</span>
+          <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[13px] tabular-nums">
+            <span className="text-[var(--muted)]">Limit price</span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setLimitCents((c) => Math.max(1, c - 1))}
-                className="h-6 w-6 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
+                className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
               >
                 −
               </button>
-              <span className="w-9 text-center font-extrabold text-[var(--accent)]">{limitCents}¢</span>
+              <span className="w-10 text-center font-semibold text-[var(--ink)]">{limitCents}¢</span>
               <button
                 type="button"
                 onClick={() => setLimitCents((c) => Math.min(99, c + 1))}
-                className="h-6 w-6 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
+                className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
               >
                 +
               </button>
@@ -889,24 +895,24 @@ function TradeTicketCard({
       </div>
 
       {/* Row 4: Clean Summary */}
-      <div className="space-y-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-xs tabular-nums">
-        <div className="flex justify-between">
-          <span className="text-[var(--muted)]">Est. Shares</span>
-          <span className="font-extrabold text-[var(--ink)]">{estShares.toFixed(1)}</span>
+      <div className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3 text-[13px] tabular-nums">
+        <div className="flex justify-between gap-2">
+          <span className="text-[var(--muted)]">Shares</span>
+          <span className="font-semibold text-[var(--ink)]">{estShares.toFixed(1)}</span>
         </div>
-        <div className="flex justify-between">
+        <div className="flex justify-between gap-2">
           <span className="text-[var(--muted)]">
-            {tradeSide === "buy" ? "Max Payout" : "Est. Proceeds"}
+            {tradeSide === "buy" ? "Pays if right" : "You get about"}
           </span>
-          <span className="font-extrabold text-[var(--yes-ink)]">
+          <span className="whitespace-nowrap font-semibold text-[var(--yes-ink)]">
             ${estShares.toFixed(2)}{" "}
             {tradeSide === "buy" && (
-              <span className="text-[11px] opacity-80">(+${estProfit.toFixed(2)})</span>
+              <span className="text-[12px] font-medium opacity-80">(+${estProfit.toFixed(2)})</span>
             )}
           </span>
         </div>
-        <div className="flex items-center justify-between pt-1 text-[11px] text-[var(--muted)]">
-          <span>Routing</span>
+        <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
+          <span>Routed via</span>
           <span className="inline-flex items-center gap-2">
             <WorldIcon size={14} />
             <PolymarketIcon size={14} className="opacity-50" />
@@ -920,12 +926,12 @@ function TradeTicketCard({
         type="button"
         disabled={submitting}
         onClick={handlePlaceOrder}
-        className="gloss-cta flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold disabled:opacity-50"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-2)] text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
       >
         <Zap className="h-4 w-4" />
         {submitting
           ? "Filling..."
-          : `${tradeSide === "buy" ? "Buy" : "Sell"} ${outcome.toUpperCase()} · ${
+          : `${tradeSide === "buy" ? "Buy" : "Sell"} ${outcome === "yes" ? "Yes" : "No"} · ${
               payToken === "SOL" ? `${(stakeUsd / SOL_PRICE_USD).toFixed(3)} SOL` : `$${stakeUsd}`
             }`}
       </button>
