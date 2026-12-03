@@ -1,10 +1,11 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, Compass, EyeOff, Flame, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Settings, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
+import { Award, Bell, Compass, Eye, EyeOff, Flame, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Settings, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
@@ -93,12 +94,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const toggleCollapsed = () => {
@@ -239,127 +235,136 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Bottom Utility Cluster — Notifications, USD Balance, Theme, Profile */}
-          <div
-            className={`w-full pt-4 ${
-              collapsed ? "flex flex-col items-center gap-2" : "space-y-2"
-            }`}
-          >
-            {/* Notifications Button */}
+          {/* Bottom: notifications as a nav row, then one account card */}
+          <div className={`w-full pt-4 ${collapsed ? "flex flex-col items-center gap-2" : "space-y-3"}`}>
             <button
+              type="button"
               onClick={() => setNotificationsOpen(true)}
-              title="Live Notifications"
-              className={`gloss-surface relative flex items-center text-xs font-bold text-[var(--ink)] transition hover:text-[var(--accent)] ${
-                collapsed
-                  ? "h-11 w-11 justify-center rounded-2xl"
-                  : "w-full justify-between rounded-2xl px-3.5 py-2.5"
+              aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+              title={collapsed ? "Notifications" : undefined}
+              className={`relative flex items-center text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] ${
+                collapsed ? "h-11 w-11 justify-center rounded-2xl" : "w-full gap-3 rounded-2xl px-3.5 py-2.5 text-[14px] font-semibold"
               }`}
             >
-              <span className="inline-flex items-center gap-2.5">
-                <Bell className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                {!collapsed && <span>Notifications</span>}
-              </span>
-              {unreadCount > 0 && (
-                <span
-                  className={`rounded-full bg-[var(--live)] text-[10px] font-extrabold text-white tabular-nums ${
-                    collapsed ? "absolute top-1.5 right-1.5 h-2.5 w-2.5 p-0 text-[0px]" : "px-1.5 py-0.5"
-                  }`}
-                >
-                  {unreadCount}
-                </span>
-              )}
+              <Bell strokeWidth={1.75} className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
+              {!collapsed && <span className="flex-1 text-left">Notifications</span>}
+              {unreadCount > 0 &&
+                (collapsed ? (
+                  <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-[var(--bg)] bg-[var(--accent)]" />
+                ) : (
+                  <span className="min-w-5 rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none text-white tabular-nums">
+                    {unreadCount}
+                  </span>
+                ))}
             </button>
 
-            {/* Subtle Available USD Pill (Expanded) */}
-            {!collapsed && (
-              <div className="gloss-surface flex items-center justify-between rounded-2xl px-3.5 py-2.5">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                    Available USD
-                  </div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
-                    <span className="text-sm font-extrabold text-[var(--ink)]">
-                      {hideBalance ? "••••••" : "$1,240.50"}
-                    </span>
-                    {!hideBalance && (
-                      <span className="text-[10px] font-bold text-[var(--yes-ink)]">+$142.80</span>
-                    )}
-                  </div>
-                </div>
+            {collapsed ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setHideBalance(!hideBalance)}
-                  className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
-                  title="Toggle balance privacy"
+                  onClick={toggleTheme}
+                  aria-label={dark ? "Use light theme" : "Use dark theme"}
+                  title={dark ? "Light theme" : "Dark theme"}
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 >
-                  <EyeOff className="h-3.5 w-3.5" />
+                  {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
                 </button>
-              </div>
-            )}
+                <Link href="/app/profile" prefetch title="Your profile" className="rounded-full p-0.5 ring-1 ring-[var(--border)]">
+                  <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={34} />
+                </Link>
+              </>
+            ) : (
+              <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-1.5">
+                <div className="flex items-center gap-1">
+                  {user || onboardingProfile ? (
+                    <Link
+                      href="/app/profile"
+                      prefetch
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl p-1.5 transition hover:bg-[var(--surface-2)]"
+                    >
+                      <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={36} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">
+                          {user?.displayName || onboardingProfile?.handle}
+                        </span>
+                        <span className="block truncate text-[12px] text-[var(--muted)]">
+                          @{user?.handle || onboardingProfile?.handle}
+                        </span>
+                      </span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingOpen(true)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl p-1.5 text-left transition hover:bg-[var(--surface-2)]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                        <User className="h-[18px] w-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">Set up your profile</span>
+                        <span className="block truncate text-[12px] text-[var(--muted)]">Takes 10 seconds</span>
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAuthOpen(true)}
+                    aria-label="Account and sign-in"
+                    title="Account"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                  >
+                    <Settings className="h-[17px] w-[17px]" />
+                  </button>
+                </div>
 
-            {/* Theme + Share Row */}
-            <div className={`flex w-full ${collapsed ? "flex-col items-center gap-2" : "gap-2"}`}>
-              <button
-                onClick={toggleTheme}
-                title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] ${
-                  collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
-                }`}
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                {!collapsed && <span>{dark ? "Light" : "Dark"}</span>}
-              </button>
-              <Link
-                href="/app/profile"
-                prefetch
-                title="My Profile & PnL Cards"
-                className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)] ${
-                  collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
-                }`}
-              >
-                <User className="h-4 w-4 text-[var(--accent)]" />
-                {!collapsed && <span>My Profile</span>}
-              </Link>
-            </div>
+                <div className="mx-1.5 my-1 h-px bg-[var(--border)]" />
 
-            {/* Account / Avatar Button */}
-            <button
-              onClick={() => (onboardingProfile ? setAuthOpen(true) : setOnboardingOpen(true))}
-              title={user ? `${user.displayName} (@${user.handle})` : "Setup avatar & account"}
-              className={`gloss-card flex items-center text-left transition ${
-                collapsed
-                  ? "h-11 w-11 justify-center rounded-2xl p-0"
-                  : "w-full justify-between rounded-2xl p-2.5"
-              }`}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <PackAvatar
-                  packId={onboardingProfile?.avatarId || "av-1"}
-                  size={collapsed ? 32 : 34}
-                />
-                {!collapsed && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-[var(--ink)]">
-                      {user
-                        ? user.displayName
-                        : onboardingProfile
-                          ? `@${onboardingProfile.handle}`
-                          : "Pick Avatar"}
-                    </div>
-                    <div className="truncate text-[10px] text-[var(--muted)]">
-                      {user
-                        ? `@${user.handle}`
-                        : onboardingProfile
-                          ? onboardingProfile.favoriteSports.slice(0, 2).join(" · ")
-                          : "10s Setup · Avatar Pack"}
+                    <div className="text-[12px] text-[var(--muted)]">Balance</div>
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <span className="text-[15px] font-semibold text-[var(--ink)]">
+                        {hideBalance ? "••••••" : "$1,240.50"}
+                      </span>
+                      {!hideBalance && <span className="text-[12px] font-medium text-[var(--yes-ink)]">+$142.80</span>}
                     </div>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setHideBalance(!hideBalance)}
+                    aria-label={hideBalance ? "Show balance" : "Hide balance"}
+                    aria-pressed={hideBalance}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                  >
+                    {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                <div role="radiogroup" aria-label="Theme" className="mt-1 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--surface-2)] p-1">
+                  {([false, true] as const).map((isDark) => {
+                    const active = dark === isDark;
+                    return (
+                      <button
+                        key={String(isDark)}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => !active && toggleTheme()}
+                        className={`flex h-8 items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium transition ${
+                          active
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                        {isDark ? "Dark" : "Light"}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              {!collapsed && (
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
-              )}
-            </button>
+            )}
           </div>
         </aside>
 
