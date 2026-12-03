@@ -136,6 +136,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setDrawerOpen(false);
+    setChromeHidden(false);
   }, [pathname, searchParams]);
 
   useEffect(() => {
@@ -415,7 +416,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <div className="relative z-10 min-w-0 flex-1">{children}</div>
       </div>
 
-      {/* Floating Create button, where X puts compose */}
+      {/* Floating Create button, where X puts compose: on the feed only, so it never covers a trade ticket */}
+      {pathname === "/app" && activeTab === "feed" && (
       <Link
         href="/app?tab=create"
         prefetch
@@ -427,6 +429,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       >
         <Plus className="h-6 w-6" strokeWidth={2.25} />
       </Link>
+      )}
 
       {/* Phone tab bar: icons only, like X */}
       <nav
