@@ -622,6 +622,83 @@ export function SpartaApp({
                 ))}
               </div>
 
+              {/* Spectacular Live Match-Day Spotlight Banner (Top of Feed) */}
+              {feed?.markets?.[0] && (() => {
+                const heroMk = feed.markets[0];
+                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : feed.matches[0];
+                const heroYes = Math.round(heroMk.yesPrice * 100);
+                const heroNo = Math.round(heroMk.noPrice * 100);
+                return (
+                  <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
+                    <img
+                      src="/sports/football.jpg"
+                      alt="Live Match Spotlight"
+                      className="absolute inset-0 h-full w-full object-cover opacity-45"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#050810]/95 via-[#070C18]/80 to-[#050810]/70" />
+                    <div className="relative z-10 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
+                          <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                          LIVE SPOTLIGHT · {heroMt?.clock || "67'"}
+                        </span>
+                        <Link
+                          href={`/app/market/${encodeURIComponent(heroMk.id)}`}
+                          className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
+                        >
+                          Full Market <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <ClubBadge
+                          code={heroMt?.home.abbr || "ARS"}
+                          name={heroMt?.home.shortName || "Arsenal"}
+                          sport={heroMt?.sport || "football"}
+                          size={18}
+                          className="[&_span]:text-white"
+                        />
+                        <span className="rounded-xl bg-white/10 px-3 py-1 text-lg font-extrabold tabular-nums backdrop-blur-md">
+                          {heroMt?.home.score !== null && heroMt?.home.score !== undefined
+                            ? `${heroMt.home.score} – ${heroMt.away.score}`
+                            : "2 – 1"}
+                        </span>
+                        <ClubBadge
+                          code={heroMt?.away.abbr || "FCB"}
+                          name={heroMt?.away.shortName || "Bayern Munich"}
+                          sport={heroMt?.sport || "football"}
+                          size={18}
+                          className="[&_span]:text-white"
+                        />
+                      </div>
+
+                      <div className="mt-2.5 text-sm font-extrabold tracking-[-0.015em] text-white sm:text-base">
+                        {heroMk.question}
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => executeOneClickOrder(heroMk, "yes")}
+                          className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 backdrop-blur-md transition hover:bg-emerald-500 hover:text-white tabular-nums sm:text-sm"
+                        >
+                          <span>⚡ YES · {formatStakeChip(defaultStakeUsd)}</span>
+                          <span>{heroYes}¢</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => executeOneClickOrder(heroMk, "no")}
+                          className="squircle-sm flex items-center justify-between bg-rose-500/20 px-3.5 py-2.5 text-xs font-extrabold text-rose-300 ring-1 ring-rose-400/30 backdrop-blur-md transition hover:bg-rose-500 hover:text-white tabular-nums sm:text-sm"
+                        >
+                          <span>⚡ NO · {formatStakeChip(defaultStakeUsd)}</span>
+                          <span>{heroNo}¢</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Visual Live Seasons Banner Strip (Top 5 Sports — Click to Browse Past & Upcoming!) */}
               <div className="flex gap-2.5 overflow-x-auto pb-1">
                 {LIVE_SEASONS.map((s) => (
@@ -880,24 +957,51 @@ export function SpartaApp({
                                   </div>
                                 </div>
 
-                                {/* Visual Crowd Probability Split Bar + 24h Momentum */}
-                                <div className="mt-3 space-y-1">
-                                  <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                                    <span className="text-[var(--yes)]">
-                                      YES {yesPct}%{" "}
-                                      <span className="opacity-75">
-                                        ({mk.priceChange24h >= 0 ? "+" : ""}
-                                        {Math.round(mk.priceChange24h * 100)}¢)
+                                {/* Visual Crowd Probability Split Bar + Mini Live Sparkline */}
+                                <div className="mt-3 flex items-center gap-3">
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                                      <span className="text-[var(--yes)]">
+                                        YES {yesPct}%{" "}
+                                        <span className="opacity-75">
+                                          ({mk.priceChange24h >= 0 ? "+" : ""}
+                                          {Math.round(mk.priceChange24h * 100)}¢)
+                                        </span>
                                       </span>
-                                    </span>
-                                    <span className="text-[var(--no)]">NO {noPct}%</span>
+                                      <span className="text-[var(--no)]">NO {noPct}%</span>
+                                    </div>
+                                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
+                                      <div
+                                        className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
+                                        style={{ width: `${yesPct}%` }}
+                                      />
+                                    </div>
                                   </div>
-                                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
-                                    <div
-                                      className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
-                                      style={{ width: `${yesPct}%` }}
-                                    />
-                                  </div>
+                                  {mk.sparkline.length > 2 && (() => {
+                                    const pts = mk.sparkline;
+                                    const minS = Math.min(...pts);
+                                    const maxS = Math.max(...pts);
+                                    const rng = Math.max(0.05, maxS - minS);
+                                    const d = pts
+                                      .map((v, i) => {
+                                        const px = (i / (pts.length - 1)) * 64;
+                                        const py = 20 - ((v - minS) / rng) * 16;
+                                        return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
+                                      })
+                                      .join(" ");
+                                    return (
+                                      <svg width="64" height="24" viewBox="0 0 64 24" className="shrink-0 overflow-visible">
+                                        <path
+                                          d={d}
+                                          fill="none"
+                                          stroke={mk.priceChange24h >= 0 ? "var(--yes)" : "var(--no)"}
+                                          strokeWidth="2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                        />
+                                      </svg>
+                                    );
+                                  })()}
                                 </div>
 
                                 {/* 1-Click Order Buttons with Subtle USD Payout Value */}
@@ -1091,92 +1195,169 @@ export function SpartaApp({
             <LeaderboardView />
           ) : tab === "matches" ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                    Live Football &amp; Global Match Board
-                  </h1>
-                  <p className="text-xs text-[var(--muted)]">
-                    1X2 football odds &amp; instant match markets powered by World.xyz. Tap any price to fill in 1 click.
-                  </p>
+              {/* Live Matches Sport Filter Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h1 className="text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
+                  Live &amp; Match-Day Board
+                </h1>
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "football", label: "Football" },
+                      { id: "basketball", label: "NBA" },
+                      { id: "motorsport", label: "F1" },
+                      { id: "tennis", label: "Tennis" },
+                      { id: "esports", label: "UFC" },
+                    ] as const
+                  ).map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSportFilter(sp.id);
+                      }}
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
+                        sportFilter === sp.id
+                          ? "bg-[var(--accent)] text-white"
+                          : "bg-[var(--surface)] text-[var(--ink-2)]"
+                      }`}
+                    >
+                      {sp.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="space-y-3">
-                {(feed?.matches ?? []).map((m) => {
-                  const linkedMarket = (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ?? feed?.markets?.[0];
-                  const isFootball = m.sport === "football";
-                  const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
-                  const drawPct = isFootball ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28))) : 0;
-                  const awayPct = Math.max(5, 100 - homePct - drawPct);
 
-                  return (
-                    <div key={m.id} className="gloss-card squircle-lg p-4 transition hover:-translate-y-[1px]">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-[var(--muted)]">{m.league}</span>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={
-                              m.status === "live"
-                                ? "inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[var(--live)] tabular-nums"
-                                : "text-[var(--muted)]"
-                            }
-                          >
-                            {m.status === "live" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />}
-                            {m.status === "live" ? m.clock : m.clock.slice(0, 14)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMatch(m)}
-                            className="rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                          >
-                            Match Centre
-                          </button>
-                        </div>
-                      </div>
+              {/* Grouped Live Now / Upcoming (72h) / Recent Results (72h) */}
+              {(
+                [
+                  { key: "live", label: "Live Now" },
+                  { key: "upcoming", label: "Upcoming · Next 72h" },
+                  { key: "final", label: "Recent Summaries · Past 72h" },
+                ] as const
+              ).map((group) => {
+                const items = (feed?.matches ?? []).filter(
+                  (m) =>
+                    m.status === group.key &&
+                    (sportFilter === "all" || m.sport === sportFilter)
+                );
+                if (items.length === 0) return null;
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={24} />
-                        <span className="rounded-xl bg-[var(--surface-2)] px-3 py-1 text-base font-extrabold text-[var(--ink)] tabular-nums">
-                          {m.home.score !== null ? `${m.home.score} – ${m.away.score}` : "vs"}
-                        </span>
-                        <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={24} />
-                      </div>
-
-                      {/* 3-Way Football 1X2 or 2-Way Winner Instant Odds Strip */}
-                      {linkedMarket && (
-                        <div className={`mt-3.5 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
-                          <button
-                            type="button"
-                            onClick={() => executeOneClickOrder(linkedMarket, "yes")}
-                            className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
-                          >
-                            <span className="truncate">{m.home.abbr}</span>
-                            <span>{homePct}¢</span>
-                          </button>
-                          {isFootball && (
-                            <button
-                              type="button"
-                              onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                              className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
-                            >
-                              <span>Draw</span>
-                              <span>{drawPct}¢</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                            className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
-                          >
-                            <span className="truncate">{m.away.abbr}</span>
-                            <span>{awayPct}¢</span>
-                          </button>
-                        </div>
+                return (
+                  <div key={group.key} className="space-y-2.5">
+                    <div className="flex items-center gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                      {group.key === "live" && (
+                        <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
                       )}
+                      <span>
+                        {group.label} ({items.length})
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="space-y-2.5">
+                      {items.map((m) => {
+                        const linkedMarket =
+                          (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ??
+                          feed?.markets?.[0];
+                        const isFootball = m.sport === "football";
+                        const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
+                        const drawPct = isFootball
+                          ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28)))
+                          : 0;
+                        const awayPct = Math.max(5, 100 - homePct - drawPct);
+
+                        return (
+                          <div
+                            key={m.id}
+                            className="gloss-card squircle-lg p-4 transition hover:-translate-y-[1px]"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                              <span className="truncate text-[var(--muted)]">{m.league}</span>
+                              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                                <span
+                                  className={
+                                    m.status === "live"
+                                      ? "inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[var(--live)] tabular-nums"
+                                      : "text-[var(--muted)]"
+                                  }
+                                >
+                                  {m.status === "live" ? m.clock : m.clock.slice(0, 18)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMatch(m)}
+                                  className="rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                                >
+                                  Stats
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <ClubBadge
+                                code={m.home.abbr}
+                                name={m.home.shortName || m.home.name}
+                                sport={m.sport}
+                                size={18}
+                              />
+                              <span className="shrink-0 whitespace-nowrap rounded-xl bg-[var(--surface-2)] px-3 py-1 text-sm font-extrabold text-[var(--ink)] tabular-nums sm:text-base">
+                                {m.home.score !== null ? `${m.home.score} – ${m.away.score}` : "vs"}
+                              </span>
+                              <ClubBadge
+                                code={m.away.abbr}
+                                name={m.away.shortName || m.away.name}
+                                sport={m.sport}
+                                size={18}
+                              />
+                            </div>
+
+                            {/* Recent Summary Headline if Final */}
+                            {m.status === "final" && m.events[0] && (
+                              <p className="mt-2.5 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink-2)]">
+                                {m.events[0].headline}
+                              </p>
+                            )}
+
+                            {/* 1X2 Football or 2-Way Winner Instant Odds Strip */}
+                            {linkedMarket && m.status !== "final" && (
+                              <div className={`mt-3 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
+                                <button
+                                  type="button"
+                                  onClick={() => executeOneClickOrder(linkedMarket, "yes")}
+                                  className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                >
+                                  <span className="truncate">{m.home.abbr}</span>
+                                  <span>{homePct}¢</span>
+                                </button>
+                                {isFootball && (
+                                  <button
+                                    type="button"
+                                    onClick={() => executeOneClickOrder(linkedMarket, "no")}
+                                    className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
+                                  >
+                                    <span>Draw</span>
+                                    <span>{drawPct}¢</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => executeOneClickOrder(linkedMarket, "no")}
+                                  className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                >
+                                  <span className="truncate">{m.away.abbr}</span>
+                                  <span>{awayPct}¢</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : tab === "create" ? (
             <CreateMarketFlow

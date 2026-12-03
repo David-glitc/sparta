@@ -660,6 +660,82 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* SECTION 5A: HALF-VEILED SPARTA MICRO-ECONOMICS & $SPRT FLYWHEEL TEASER (Landing Only) */}
+      <section className="py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <ScrollReveal>
+            <div className="squircle-lg relative overflow-hidden bg-[#060912] p-7 text-white shadow-2xl ring-1 ring-white/10 sm:p-12">
+              {/* Subtle obsidian cobalt aura */}
+              <div className="pointer-events-none absolute -top-28 right-1/4 h-80 w-80 rounded-full bg-blue-600/20 blur-[110px] animate-spotlight" />
+
+              <div className="relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <div className="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-blue-400">
+                    <span>SPARTA Micro-Economics</span>
+                    <span className="text-white/30">·</span>
+                    <span className="text-slate-400">Coming Soon</span>
+                  </div>
+
+                  <h2 className="mt-4 text-3xl leading-[1.08] font-extrabold tracking-tight text-white sm:text-5xl">
+                    Built to align the crowd,
+                    <br />
+                    <span className="text-slate-400">the creators, and the treasury.</span>
+                  </h2>
+
+                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                    Every match-day trade powers a unified protocol flywheel — routing sustainable
+                    fee sharing, community treasury depth, and on-chain governance back to the fans
+                    and market creators who bring the volume.
+                  </p>
+
+                  <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      ["Fee Sharing", "Volume-backed"],
+                      ["Treasury", "Protocol-owned"],
+                      ["Governance", "Market curation"],
+                      ["Flywheel", "0.1% creator loop"],
+                    ].map(([title, sub]) => (
+                      <div
+                        key={title}
+                        className="rounded-2xl bg-white/[0.04] p-3.5 ring-1 ring-white/[0.07]"
+                      >
+                        <div className="text-xs font-extrabold text-white">{title}</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-400">{sub}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Half-Veiled Frosted-Glass Ticker Teaser ($SPRT partially obscured!) */}
+                <div className="lg:col-span-5">
+                  <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/[0.06] to-white/[0.02] p-8 ring-1 ring-white/10">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                      Native Protocol Asset · Redacted Preview
+                    </div>
+
+                    <div className="relative mt-5 flex items-center justify-center py-6 select-none">
+                      <span className="text-6xl font-extrabold tracking-tight text-white sm:text-7xl">
+                        $SPRT
+                      </span>
+                      {/* Diagonal half-covering frosted veil obscuring the right half of the ticker */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-0 right-0 w-[56%] bg-gradient-to-r from-[#070B16]/55 via-[#070B16]/90 to-[#060912] backdrop-blur-md"
+                      />
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4 text-[11px] font-bold text-slate-400">
+                      <span>Solana Native · Coming Soon</span>
+                      <span className="text-blue-400">Full Economics TBA</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollReveal>
+        </div>
+      </section>
+
       {/* SECTION 5B: MATCH-DAY EDGE NEWSLETTER SUBSCRIPTION */}
       <section className="pb-20 sm:pb-24">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
@@ -834,6 +910,9 @@ export function LandingPage() {
                   >
                     sparta.kierkegaard.space
                   </a>
+                </li>
+                <li className="text-slate-500">
+                  $SP<span className="blur-[3px] select-none">RT</span> Economics · Coming Soon
                 </li>
               </ul>
             </div>
