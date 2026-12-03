@@ -88,6 +88,14 @@ const SEASON_STATUS: Record<SeasonBanner["status"], string> = {
   "FINALE WEEK": "Finale week",
 };
 
+function timeAgo(iso: string): string {
+  const secs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (secs < 60) return "now";
+  if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+  if (secs < 86_400) return `${Math.floor(secs / 3600)}h`;
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
 export function SpartaApp({
@@ -860,62 +868,68 @@ export function SpartaApp({
                             : "av-5";
 
                   return (
-                    <article key={post.id} className="p-3.5 transition hover:bg-[var(--surface-2)]/30 sm:p-5">
-                      {/* Compact Author Header with HD 3D Avatar */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <Link href={`/u/${encodeURIComponent(post.authorHandle)}`}>
-                            <PackAvatar packId={postAvatarId} size={38} />
+                    <article key={post.id} className="flex gap-3 px-4 py-3.5 transition hover:bg-[var(--surface-2)]/40 sm:px-5 sm:py-4">
+                      <Link href={`/u/${encodeURIComponent(post.authorHandle)}`} className="shrink-0" aria-label={`@${post.authorHandle}`}>
+                        <PackAvatar packId={postAvatarId} size={40} />
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
+                          <Link
+                            href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                            className="truncate font-semibold text-[var(--ink)] hover:underline"
+                          >
+                            {post.authorName}
                           </Link>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--ink)] sm:text-sm">
-                              <Link
-                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="truncate hover:text-[var(--accent)]"
-                              >
-                                {post.authorName}
-                              </Link>
-                              <Link
-                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="truncate font-medium text-[var(--muted)]"
-                              >
-                                @{post.authorHandle}
-                              </Link>
-                            </div>
-                            <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playClickSound();
-                                  setFollowedHandles((prev) => ({
-                                    ...prev,
-                                    [post.authorHandle]: !prev[post.authorHandle],
-                                  }));
-                                }}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
-                                  followedHandles[post.authorHandle]
-                                    ? "bg-[var(--surface-2)] text-[var(--ink-2)]"
-                                    : "bg-[var(--accent-soft)] text-[var(--accent)]"
-                                }`}
-                              >
-                                {followedHandles[post.authorHandle] ? "Following" : "+ Follow"}
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-
-                        {post.positionBadge && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes-ink)] tabular-nums sm:text-[11px]">
-                            {post.positionBadge.outcome.toUpperCase()} @{" "}
-                            {Math.round(post.positionBadge.entryPrice * 100)}¢
+                          {post.authorTier !== "Open" && (
+                            <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-label="Verified" />
+                          )}
+                          <span className="truncate text-[var(--muted)]">
+                            @{post.authorHandle} · {timeAgo(post.createdAt)}
                           </span>
+                        </div>
+                        {post.authorHandle !== (user?.handle || "alex_sports") && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playClickSound();
+                              setFollowedHandles((prev) => ({
+                                ...prev,
+                                [post.authorHandle]: !prev[post.authorHandle],
+                              }));
+                            }}
+                            aria-pressed={Boolean(followedHandles[post.authorHandle])}
+                            className={`group/follow h-8 shrink-0 rounded-full px-4 text-[14px] font-semibold transition ${
+                              followedHandles[post.authorHandle]
+                                ? "border border-[var(--border)] text-[var(--ink)] hover:border-[var(--no)] hover:text-[var(--no-ink)]"
+                                : "bg-[var(--ink)] text-[var(--bg)] hover:opacity-85"
+                            }`}
+                          >
+                            {followedHandles[post.authorHandle] ? (
+                              <>
+                                <span className="group-hover/follow:hidden">Following</span>
+                                <span className="hidden group-hover/follow:inline">Unfollow</span>
+                              </>
+                            ) : (
+                              "Follow"
+                            )}
+                          </button>
                         )}
                       </div>
 
-                      {/* Post Body — Tighter Mobile Typography */}
+                      {post.positionBadge && (
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${post.positionBadge.outcome === "yes" ? "bg-[var(--yes)]" : "bg-[var(--no)]"}`}
+                          />
+                          Holding {post.positionBadge.outcome === "yes" ? "Yes" : "No"} from{" "}
+                          {Math.round(post.positionBadge.entryPrice * 100)}¢
+                        </div>
+                      )}
+
                       <Link
                         href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-2.5 block text-[14px] leading-snug text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[15px]"
+                        className="mt-1 block whitespace-pre-line text-[15px] leading-[1.45] text-[var(--ink)]"
                       >
                         {post.body}
                       </Link>
@@ -1114,24 +1128,38 @@ export function SpartaApp({
                         </div>
                       )}
 
-                      {/* Chatty Social Accent — Live Inline Reply Preview */}
-                      <Link
-                        href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)]/70 px-3 py-2 text-xs transition hover:bg-[var(--surface-2)]"
-                      >
-                        <span className="truncate text-[var(--ink-2)]">
-                          <span className="font-bold text-[var(--ink)]">@xg_oracle:</span>{" "}
-                          &ldquo;Still clean value under 65¢ — backing this live.&rdquo;
-                        </span>
-                        <span className="shrink-0 font-bold text-[var(--accent)]">
-                          {post.replies} replies →
-                        </span>
-                      </Link>
 
-                      {/* Compact X-Style Engagement & Tip Action Bar (D1-Persisted Reactions!) */}
-                      <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--muted)]">
+                      <div className="-ml-2 mt-2 flex max-w-[440px] items-center justify-between text-[13px] text-[var(--muted)] tabular-nums">
+                        <Link
+                          href={`/app/post/${encodeURIComponent(post.id)}`}
+                          aria-label={`${post.replies} replies`}
+                          className="group/act inline-flex items-center gap-1 transition hover:text-[var(--accent)]"
+                        >
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
+                            <MessageCircle className="h-[18px] w-[18px]" />
+                          </span>
+                          {post.replies}
+                        </Link>
+
                         <button
                           type="button"
+                          aria-pressed={Boolean(repostedIds[post.id])}
+                          onClick={() => {
+                            const next = !repostedIds[post.id];
+                            setRepostedIds((prev) => ({ ...prev, [post.id]: next }));
+                            if (next) showToast("Reposted", `Shared @${post.authorHandle}'s take`, "accent");
+                          }}
+                          className={`group/act inline-flex items-center gap-1 transition hover:text-[var(--yes-ink)] ${repostedIds[post.id] ? "text-[var(--yes-ink)]" : ""}`}
+                        >
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--yes-soft)]">
+                            <Repeat2 className="h-[18px] w-[18px]" />
+                          </span>
+                          {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-pressed={liked}
                           onClick={() => {
                             playClickSound();
                             const nextLiked = !liked;
@@ -1139,98 +1167,55 @@ export function SpartaApp({
                             fetch("/api/posts", {
                               method: "PATCH",
                               headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                postId: post.id,
-                                action: nextLiked ? "like" : "unlike",
-                              }),
+                              body: JSON.stringify({ postId: post.id, action: nextLiked ? "like" : "unlike" }),
                             }).catch(() => {});
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            liked ? "text-[var(--no-ink)]" : ""
-                          }`}
+                          className={`group/act inline-flex items-center gap-1 transition hover:text-[var(--no-ink)] ${liked ? "text-[var(--no-ink)]" : ""}`}
                         >
-                          <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
-                          <span className="tabular-nums">{post.likes + (liked ? 1 : 0)}</span>
-                        </button>
-
-                        <Link
-                          href={`/app/post/${encodeURIComponent(post.id)}`}
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                          <span className="tabular-nums">{post.replies}</span>
-                        </Link>
-
-                        {/* Repost / Retweet */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = !repostedIds[post.id];
-                            setRepostedIds((prev) => ({ ...prev, [post.id]: next }));
-                            if (next) showToast("Reposted", `Shared @${post.authorHandle}'s take`, "accent");
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            repostedIds[post.id] ? "text-[var(--yes-ink)]" : ""
-                          }`}
-                        >
-                          <Repeat2 className="h-4 w-4" />
-                          <span className="tabular-nums">
-                            {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--no-soft)]">
+                            <Heart className={`h-[18px] w-[18px] ${liked ? "fill-current" : ""}`} />
                           </span>
+                          {post.likes + (liked ? 1 : 0)}
                         </button>
 
-                        {/* Tip Button + Live USD Tipped & Post Earnings Pill + Popover */}
                         {(() => {
-                          const baseTipUsd = Math.max(12, Math.round(post.likes * 0.65));
-                          const totalTippedUsd = baseTipUsd + (postTipBoostUsd[post.id] ?? 0);
-                          const marketCreatorUsd = post.taggedMarketIds.reduce((s, mid) => {
-                            const mk = marketMap.get(mid);
-                            return s + (mk ? mk.volume24h * 0.001 : 0);
-                          }, 0);
-                          const postEarnUsd = Number(
-                            (totalTippedUsd * 0.99 + marketCreatorUsd).toFixed(2)
-                          );
+                          const totalTippedUsd = Math.max(12, Math.round(post.likes * 0.65)) + (postTipBoostUsd[post.id] ?? 0);
                           return (
-                            <div className="relative flex items-center gap-1.5">
-                              <span
-                                className="hidden items-center gap-1 rounded-lg bg-[#E6F7EF] px-2 py-1 text-[11px] font-extrabold text-[#008A4F] tabular-nums sm:inline-flex dark:bg-[#0E2A22] dark:text-[#10D87E]"
-                                title="Net post earnings (99% tips + 0.1% creator market volume)"
-                              >
-                                +${postEarnUsd.toFixed(0)}
-                              </span>
+                            <div className="relative">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
-                                }
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] tabular-nums transition hover:brightness-95 dark:bg-[#2A200D] dark:text-[#F5B23B]"
-                                title="Tip author · 1% cumulative daily tip fee · Earn USDC rebates"
+                                aria-expanded={tipOpenPostId === post.id}
+                                aria-label={`Tip @${post.authorHandle}, $${totalTippedUsd} tipped so far`}
+                                onClick={() => setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)}
+                                className="group/act inline-flex items-center gap-1 transition hover:text-[var(--gold)]"
                               >
-                                <Coins className="h-3.5 w-3.5" />
-                                <span>${totalTippedUsd.toFixed(0)}</span>
+                                <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--gold-soft)]">
+                                  <Coins className="h-[18px] w-[18px]" />
+                                </span>
+                                ${totalTippedUsd}
                               </button>
 
                               {tipOpenPostId === post.id && (
-                                <div className="absolute right-0 bottom-10 z-20 w-60 rounded-2xl border border-[#E4E7EC] bg-white p-3 shadow-xl dark:border-[#232A3E] dark:bg-[#11141E]">
-                                  <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0C1220] dark:text-white">
+                                <div className="absolute bottom-10 right-0 z-20 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xl">
+                                  <div className="flex items-center justify-between text-[14px] font-semibold text-[var(--ink)]">
                                     <span>Tip @{post.authorHandle}</span>
-                                    <span className="text-[#6C778C] dark:text-[#7E879E]">{payToken}</span>
+                                    <span className="text-[12px] font-medium text-[var(--muted)]">{payToken}</span>
                                   </div>
-                                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                                  <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                                     {[1, 5, 10, 25].map((amt) => (
                                       <button
                                         key={amt}
                                         type="button"
                                         onClick={() => sendTip(post.authorHandle, amt, post.id)}
-                                        className="rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] py-1.5 text-xs font-extrabold text-[#0C1220] tabular-nums transition hover:border-[#F5B23B] hover:bg-[#FFF4DE] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#2A200D] dark:hover:text-[#F5B23B]"
+                                        className="h-9 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[14px] font-semibold text-[var(--ink)] transition hover:border-[var(--gold)]"
                                       >
                                         ${amt}
                                       </button>
                                     ))}
                                   </div>
-                                  <div className="mt-2 text-[10px] font-semibold leading-snug text-[#6C778C] dark:text-[#7E879E]">
-                                    99% to creator · 1% cumulative daily tip fee · 15% fee rebate back in USDC
-                                  </div>
+                                  <p className="mt-2.5 text-[12px] leading-snug text-[var(--muted)]">
+                                    99% goes to @{post.authorHandle}. You get 15% of the fee back.
+                                  </p>
                                 </div>
                               )}
                             </div>
@@ -1239,14 +1224,18 @@ export function SpartaApp({
 
                         <button
                           type="button"
+                          aria-label="Copy link to post"
                           onClick={() => {
-                            navigator.clipboard?.writeText(window.location.href);
-                            showToast("Link copied", "Ready to share on X", "accent");
+                            navigator.clipboard?.writeText(`${window.location.origin}/app/post/${encodeURIComponent(post.id)}`);
+                            showToast("Link copied", "Ready to share", "accent");
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                          className="group/act inline-flex items-center transition hover:text-[var(--accent)]"
                         >
-                          <Share2 className="h-4 w-4" />
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
+                            <Share2 className="h-[18px] w-[18px]" />
+                          </span>
                         </button>
+                      </div>
                       </div>
                     </article>
                   );
