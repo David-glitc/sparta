@@ -2,24 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  BadgeCheck,
-  CheckCircle2,
-  Coins,
-  EyeOff,
-  Heart,
-  MessageCircle,
-  Moon,
-  Repeat2,
-  Send,
-  Share2,
-  ShieldCheck,
-  Sun,
-  UserPlus,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, ArrowUpRight, CheckCircle as BadgeCheck, CheckCircle as CheckCircle2, DollarSign as Coins, EyeOff, Heart, MessageCircle, Moon, Repeat as Repeat2, Send, Share2, Shield as ShieldCheck, Sun, UserPlus, Zap } from "@/components/icons";
 import { Market, Match, SocialPost } from "@/lib/types";
 import { SpartaLogo } from "./SpartaLogo";
 import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";

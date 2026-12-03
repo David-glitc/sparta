@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Bell, CheckCheck, Flame, SlidersHorizontal, TrendingUp, X, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, CheckCircle as CheckCheck, Flame, Sliders as SlidersHorizontal, TrendingUp, X, Zap } from "@/components/icons";
 import { AlertItem } from "@/lib/types";
 import { playClickSound } from "@/lib/sound";
 

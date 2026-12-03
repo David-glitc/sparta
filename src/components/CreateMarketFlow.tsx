@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Clock, Flame, ShieldCheck, Sparkles, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock, Flame, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
 
 interface CreateMarketFlowProps {

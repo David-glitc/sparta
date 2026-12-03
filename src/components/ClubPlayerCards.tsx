@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight, Star as Sparkles } from "@/components/icons";
 
 const CLUB_META: Record<
   string,

@@ -3,40 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import {
-  ArrowUpRight,
-  Award,
-  BadgeCheck,
-  BarChart3,
-  Bell,
-  CheckCircle2,
-  Coins,
-  Compass,
-  EyeOff,
-  Flame,
-  Heart,
-  MessageCircle,
-  Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plus,
-  Radio,
-  RefreshCw,
-  Repeat2,
-  Search,
-  Send,
-  Settings,
-  Share2,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  Trophy,
-  UserPlus,
-  Wallet,
-  Zap,
-} from "lucide-react";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Star as Sparkles, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,

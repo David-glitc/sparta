@@ -2,22 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Award,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Flame,
-  Moon,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  TrendingUp,
-  X,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Flame, Moon, Shield as ShieldCheck, Star as Sparkles, Sun, TrendingUp, X, Zap } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { ScrollReveal, CountUpNumber } from "./ScrollReveal";
 import {

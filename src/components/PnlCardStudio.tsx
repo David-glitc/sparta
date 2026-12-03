@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Download, Eye, EyeOff, Share2 } from "lucide-react";
+import { Check, Copy, Download, Eye, EyeOff, Share2 } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { playClickSound, playFillSound } from "@/lib/sound";
 

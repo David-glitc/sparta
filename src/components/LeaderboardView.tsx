@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Trophy, UserPlus } from "lucide-react";
+import { ArrowUpRight, Award as Trophy, UserPlus } from "@/components/icons";
 import { PackAvatar } from "./AvatarPacks";
 import { playClickSound } from "@/lib/sound";
 

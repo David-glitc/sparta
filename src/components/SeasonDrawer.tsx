@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, ShieldCheck, X, Zap } from "lucide-react";
+import { CheckCircle as CheckCircle2, Shield as ShieldCheck, X, Zap } from "@/components/icons";
 import { SeasonBanner } from "@/lib/sports-assets";
 import { Market } from "@/lib/types";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
