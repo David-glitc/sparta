@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Onest } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
-const onest = Onest({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-onest",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -79,7 +78,7 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="en" className={onest.variable} suppressHydrationWarning>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
         <link rel="alternate" type="text/markdown" href="/llms.txt" title="SPARTA Agent Engine Context (AEO)" />
         <script
