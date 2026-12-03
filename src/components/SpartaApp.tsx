@@ -816,7 +816,7 @@ export function SpartaApp({
               </div>
 
               {/* X-Style Post Composer */}
-              <form onSubmit={handlePublishPost} className="gloss-card squircle-lg p-4">
+              <form onSubmit={handlePublishPost} className="group/composer gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
                     {user ? user.avatarInitials : "AR"}
@@ -830,7 +830,8 @@ export function SpartaApp({
                       placeholder="Drop a match take... tag #Saka, #Arsenal or attach a live market."
                       className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                     />
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {/* Tag suggestions only while writing; the search box above already shows the same tags for browsing. */}
+                    <div className={`mt-1.5 flex-wrap items-center gap-1 ${postBody ? "flex" : "hidden group-focus-within/composer:flex"}`}>
                       {["#Saka", "#Arsenal", "#Tatum", "#Hamilton", "#Alcaraz"].map((chip) => (
                         <button
                           key={chip}
@@ -839,7 +840,7 @@ export function SpartaApp({
                             playClickSound();
                             setPostBody((b) => (b.includes(chip) ? b : `${b.trim()} ${chip} `.trimStart()));
                           }}
-                          className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--accent)]"
+                          className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--accent)]"
                         >
                           + {chip}
                         </button>
