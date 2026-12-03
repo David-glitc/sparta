@@ -82,6 +82,16 @@ export default function RootLayout({
     <html lang="en" className={onest.variable} suppressHydrationWarning>
       <head>
         <link rel="alternate" type="text/markdown" href="/llms.txt" title="SPARTA Agent Engine Context (AEO)" />
+        <link rel="manifest" href="/manifest" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
+        <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png" />
+        <meta name="theme-color" content="#2563EB" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#080A0F" media="(prefers-color-scheme: dark)" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="SPARTA" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('sparta_theme');if(t==='dark'){document.documentElement.classList.add('dark');}}catch(e){}})();`,
@@ -91,8 +101,14 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
+        {/* Service worker registration */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').then(function(r){console.log('SPARTA SW registered',r.scope)}).catch(function(e){console.log('SPARTA SW register failed',e)}})}}();`,
+          }}
+        />
       </head>
-      <body className="antialiased selection:bg-[var(--accent)]/20 selection:text-[var(--ink)]">
+      <body className="antialiased selection:bg-[var(--accent)]/20 selection:text-[var(--ink)]" data-viewport-fit="cover">
         {children}
       </body>
     </html>
