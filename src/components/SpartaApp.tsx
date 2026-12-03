@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Star as Sparkles, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Star as Sparkles, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -25,6 +25,7 @@ import {
 import type { AuthUser } from "./AuthModal";
 import { ClubBadge } from "./ClubBadge";
 import { SportIcon } from "./SportIcons";
+import { OutcomeButton } from "./OutcomeButton";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
@@ -32,7 +33,7 @@ import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./Onboar
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
-import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
+import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
 
@@ -121,7 +122,6 @@ export function SpartaApp({
   // Data (hydrated instantly from SSR initialFeed — zero blank skeleton flash!)
   const [feed, setFeed] = useState<FeedPayload | null>(initialFeed);
   const [loading, setLoading] = useState(!initialFeed);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedMarketDetail, setSelectedMarketDetail] = useState<Market | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -232,9 +232,17 @@ export function SpartaApp({
   }, []);
 
   useEffect(() => {
+    // Prices and scores refresh on their own; only while the tab is visible, and at once on return.
     loadFeed();
-    const id = setInterval(loadFeed, 25_000);
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") loadFeed();
+    }, 10_000);
+    const onVisible = () => document.visibilityState === "visible" && loadFeed();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [loadFeed]);
 
   const matchMap = useMemo(
@@ -577,21 +585,6 @@ export function SpartaApp({
                 {/* Inline 1-Click Token, Stake & Live Refresh Flywheel */}
                 <div className="flex items-center gap-1.5">
                   <button
-                    type="button"
-                    onClick={async () => {
-                      playRefreshSound();
-                      setRefreshing(true);
-                      await loadFeed();
-                      setTimeout(() => setRefreshing(false), 450);
-                      showToast("Odds Refreshed", "Synced latest live prices & scores", "accent");
-                    }}
-                    className="gloss-surface inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)]"
-                    title="Refresh live odds"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin text-[var(--accent)]" : ""}`} />
-                    <span className="hidden sm:inline">Live</span>
-                  </button>
-                  <button
                     onClick={() => {
                       playClickSound();
                       setPayToken(payToken === "USDC" ? "SOL" : "USDC");
@@ -704,23 +697,9 @@ export function SpartaApp({
                         {heroMk.question}
                       </div>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => executeOneClickOrder(heroMk, "yes")}
-                          className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 backdrop-blur-md transition hover:bg-emerald-500 hover:text-white tabular-nums sm:text-sm"
-                        >
-                          <span>⚡ YES · {formatStakeChip(defaultStakeUsd)}</span>
-                          <span>{heroYes}¢</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => executeOneClickOrder(heroMk, "no")}
-                          className="squircle-sm flex items-center justify-between bg-rose-500/20 px-3.5 py-2.5 text-xs font-extrabold text-rose-300 ring-1 ring-rose-400/30 backdrop-blur-md transition hover:bg-rose-500 hover:text-white tabular-nums sm:text-sm"
-                        >
-                          <span>⚡ NO · {formatStakeChip(defaultStakeUsd)}</span>
-                          <span>{heroNo}¢</span>
-                        </button>
+                      <div className="dark mt-4 grid grid-cols-2 gap-2.5">
+                        <OutcomeButton side="yes" priceCents={heroYes} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "yes")} />
+                        <OutcomeButton side="no" priceCents={heroNo} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "no")} />
                       </div>
                     </div>
                   </div>
@@ -930,7 +909,7 @@ export function SpartaApp({
                         </div>
 
                         {post.positionBadge && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes)] tabular-nums sm:text-[11px]">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes-ink)] tabular-nums sm:text-[11px]">
                             {post.positionBadge.outcome.toUpperCase()} @{" "}
                             {Math.round(post.positionBadge.entryPrice * 100)}¢
                           </span>
@@ -1016,7 +995,7 @@ export function SpartaApp({
                                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--muted)]">
                                     {mk.venue === "world" ? (
                                       <>
-                                        <WorldIcon size={12} className="text-[var(--yes)]" />
+                                        <WorldIcon size={12} className="text-[var(--yes-ink)]" />
                                         World
                                       </>
                                     ) : (
@@ -1059,14 +1038,14 @@ export function SpartaApp({
                                 <div className="mt-3 flex items-center gap-3">
                                   <div className="min-w-0 flex-1 space-y-1">
                                     <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                                      <span className="text-[var(--yes)]">
+                                      <span className="text-[var(--yes-ink)]">
                                         YES {yesPct}%{" "}
                                         <span className="opacity-75">
                                           ({mk.priceChange24h >= 0 ? "+" : ""}
                                           {Math.round(mk.priceChange24h * 100)}¢)
                                         </span>
                                       </span>
-                                      <span className="text-[var(--no)]">NO {noPct}%</span>
+                                      <span className="text-[var(--no-ink)]">NO {noPct}%</span>
                                     </div>
                                     <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
                                       <div
@@ -1105,57 +1084,20 @@ export function SpartaApp({
                                 {/* 1-Click Order Buttons with Subtle USD Payout Value */}
                                 {isPool ? (
                                   <div className="mt-3 grid grid-cols-3 gap-2">
+                                    <OutcomeButton side="yes" size="sm" onClick={() => handleCommitVault(mk, "yes", defaultStakeUsd)} />
+                                    <OutcomeButton side="no" size="sm" onClick={() => handleCommitVault(mk, "no", defaultStakeUsd)} />
                                     <button
-                                      onClick={() => handleCommitVault(mk, "yes", defaultStakeUsd)}
-                                      className="gloss-pill-yes squircle-sm py-2 text-xs font-bold tabular-nums"
-                                    >
-                                      Back YES {formatStakeChip(defaultStakeUsd)}
-                                    </button>
-                                    <button
-                                      onClick={() => handleCommitVault(mk, "no", defaultStakeUsd)}
-                                      className="gloss-pill-no squircle-sm py-2 text-xs font-bold tabular-nums"
-                                    >
-                                      Back NO {formatStakeChip(defaultStakeUsd)}
-                                    </button>
-                                    <button
+                                      type="button"
                                       onClick={() => handleCommitVault(mk, "yes", 0, true)}
-                                      className="gloss-cta squircle-sm py-2 text-xs font-bold"
+                                      className="min-h-11 rounded-2xl bg-[var(--accent-2)] px-3 text-[14px] font-semibold text-white transition hover:brightness-110"
                                     >
-                                      Open Live
+                                      Open market
                                     </button>
                                   </div>
                                 ) : (
                                   <div className="mt-3 grid grid-cols-2 gap-2.5">
-                                    <button
-                                      onClick={() => executeOneClickOrder(mk, "yes")}
-                                      className="gloss-pill-yes squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
-                                    >
-                                      <span className="flex flex-col items-start leading-tight">
-                                        <span className="inline-flex items-center gap-1">
-                                          <Zap className="h-3.5 w-3.5" />
-                                          YES · {formatStakeChip(defaultStakeUsd)}
-                                        </span>
-                                        <span className="text-[10px] font-semibold opacity-75">
-                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.yesPrice)).toFixed(0)}
-                                        </span>
-                                      </span>
-                                      <span className="text-base">{yesPct}¢</span>
-                                    </button>
-                                    <button
-                                      onClick={() => executeOneClickOrder(mk, "no")}
-                                      className="gloss-pill-no squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
-                                    >
-                                      <span className="flex flex-col items-start leading-tight">
-                                        <span className="inline-flex items-center gap-1">
-                                          <Zap className="h-3.5 w-3.5" />
-                                          NO · {formatStakeChip(defaultStakeUsd)}
-                                        </span>
-                                        <span className="text-[10px] font-semibold opacity-75">
-                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.noPrice)).toFixed(0)}
-                                        </span>
-                                      </span>
-                                      <span className="text-base">{noPct}¢</span>
-                                    </button>
+                                    <OutcomeButton side="yes" priceCents={yesPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "yes")} />
+                                    <OutcomeButton side="no" priceCents={noPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "no")} />
                                   </div>
                                 )}
 
@@ -1208,7 +1150,7 @@ export function SpartaApp({
                             }).catch(() => {});
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            liked ? "text-[var(--no)]" : ""
+                            liked ? "text-[var(--no-ink)]" : ""
                           }`}
                         >
                           <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
@@ -1232,7 +1174,7 @@ export function SpartaApp({
                             if (next) showToast("Reposted", `Shared @${post.authorHandle}'s take`, "accent");
                           }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            repostedIds[post.id] ? "text-[var(--yes)]" : ""
+                            repostedIds[post.id] ? "text-[var(--yes-ink)]" : ""
                           }`}
                         >
                           <Repeat2 className="h-4 w-4" />
@@ -1782,7 +1724,7 @@ export function SpartaApp({
                       <div className="text-xs text-[var(--muted)]">{acc.marketQuestion}</div>
                     </div>
                     <div className="text-right tabular-nums">
-                      <div className="text-base font-extrabold text-[var(--yes)]">
+                      <div className="text-base font-extrabold text-[var(--yes-ink)]">
                         ${acc.accruedUsd.toFixed(2)} USDC
                       </div>
                       <div className="text-[11px] font-semibold text-[var(--muted)]">
@@ -1954,7 +1896,7 @@ export function SpartaApp({
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                   1-Click Trade Bar
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--yes)]">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--yes-ink)]">
                   <Zap className="h-3 w-3" /> Instant
                 </span>
               </div>
@@ -2042,7 +1984,7 @@ export function SpartaApp({
                   <span className="inline-flex items-center gap-2">
                     <WorldIcon size={18} /> World.xyz
                   </span>
-                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes)]">
+                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
                     LIVE
                   </span>
                 </div>
@@ -2074,7 +2016,7 @@ export function SpartaApp({
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                 toast.tone === "yes"
-                  ? "bg-[var(--yes-soft)] text-[var(--yes)]"
+                  ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
                   : toast.tone === "gold"
                     ? "bg-[var(--gold-soft)] text-[var(--gold)]"
                     : "bg-[var(--accent-soft)] text-[var(--accent)]"
