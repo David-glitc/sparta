@@ -577,13 +577,13 @@ export function SpartaApp({
                       role="tab"
                       aria-selected={feedFilter === f.id}
                       onClick={() => setFeedFilter(f.id)}
-                      className={`relative flex h-12 flex-1 items-center justify-center px-4 text-[15px] transition hover:bg-[var(--surface-2)] sm:flex-none ${
+                      className={`relative flex h-12 flex-1 items-center justify-center px-3 text-[13px] sm:px-4 sm:text-[14px] transition hover:bg-[var(--surface-2)] sm:flex-none ${
                         feedFilter === f.id ? "font-semibold text-[var(--ink)]" : "font-medium text-[var(--muted)]"
                       }`}
                     >
                       {f.label}
                       {feedFilter === f.id && (
-                        <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-[var(--accent-2)]" />
+                        <span className="absolute bottom-0 left-1/2 h-[3px] w-12 -translate-x-1/2 rounded-full bg-[var(--accent-2)]" />
                       )}
                     </button>
                   ))}
