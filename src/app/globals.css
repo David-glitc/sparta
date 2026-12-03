@@ -362,3 +362,9 @@ button:active:not(:disabled),
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
+
+/* Set for two frames by applyTheme() so the theme swaps at once instead of animating. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}

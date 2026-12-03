@@ -1,5 +1,6 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Flame, Moon, Shield as ShieldCheck, Star as Sparkles, Sun, TrendingUp, X, Zap } from "@/components/icons";
@@ -185,12 +186,7 @@ export function LandingPage() {
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const scrollCarousel = (dir: -1 | 1) => {

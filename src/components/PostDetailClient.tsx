@@ -1,5 +1,6 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, CheckCircle as BadgeCheck, CheckCircle as CheckCircle2, DollarSign as Coins, EyeOff, Heart, MessageCircle, Moon, Repeat as Repeat2, Send, Share2, Shield as ShieldCheck, Sun, UserPlus, Zap } from "@/components/icons";
@@ -98,12 +99,7 @@ export function PostDetailClient({
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const handleReplySubmit = async (e: React.FormEvent) => {

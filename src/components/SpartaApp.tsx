@@ -1,5 +1,6 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -193,12 +194,7 @@ export function SpartaApp({
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const handleSignIn = (u: AuthUser) => {
