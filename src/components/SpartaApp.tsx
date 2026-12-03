@@ -1,10 +1,11 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { DEMO_HANDLE } from "@/lib/session";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Star as Sparkles, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -24,24 +25,22 @@ import {
   XLogoIcon,
 } from "./BrandIcons";
 import type { AuthUser } from "./AuthModal";
-import { ClubBadge, SportIllustration } from "./ClubBadge";
+import { ClubBadge } from "./ClubBadge";
+import { SportIcon } from "./SportIcons";
+import { OutcomeButton } from "./OutcomeButton";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
-import type { OnboardingProfile } from "./OnboardingModal";
+import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
-import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
+import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
-const OnboardingModal = dynamic(
-  () => import("./OnboardingModal").then((m) => m.OnboardingModal),
-  { ssr: false }
-);
 const NotificationsDrawer = dynamic(
   () => import("./NotificationsDrawer").then((m) => m.NotificationsDrawer),
   { ssr: false }
@@ -86,6 +85,20 @@ interface ToastNotice {
   tone: "yes" | "gold" | "accent";
 }
 
+const SEASON_STATUS: Record<SeasonBanner["status"], string> = {
+  "LIVE NOW": "Live now",
+  "ONGOING SEASON": "In season",
+  "FINALE WEEK": "Finale week",
+};
+
+function timeAgo(iso: string): string {
+  const secs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (secs < 60) return "now";
+  if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+  if (secs < 86_400) return `${Math.floor(secs / 3600)}h`;
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
 export function SpartaApp({
@@ -106,8 +119,6 @@ export function SpartaApp({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
-  const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
   const [hideBalance, setHideBalance] = useState(false);
   const [userBalanceUsd, setUserBalanceUsd] = useState<number>(1240.5);
 
@@ -123,7 +134,6 @@ export function SpartaApp({
   // Data (hydrated instantly from SSR initialFeed — zero blank skeleton flash!)
   const [feed, setFeed] = useState<FeedPayload | null>(initialFeed);
   const [loading, setLoading] = useState(!initialFeed);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedMarketDetail, setSelectedMarketDetail] = useState<Market | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -168,12 +178,6 @@ export function SpartaApp({
       if (qParam) setSearchQuery(qParam);
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
-      const savedOnb = localStorage.getItem("sparta_onboarding_v1");
-      if (savedOnb) {
-        setOnboardingProfile(JSON.parse(savedOnb));
-      } else if (!localStorage.getItem("sparta_onboarding_dismissed")) {
-        setTimeout(() => setOnboardingOpen(true), 900);
-      }
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) setUser(JSON.parse(savedUser));
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
@@ -203,12 +207,7 @@ export function SpartaApp({
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const handleSignIn = (u: AuthUser) => {
@@ -242,9 +241,17 @@ export function SpartaApp({
   }, []);
 
   useEffect(() => {
+    // Prices and scores refresh on their own; only while the tab is visible, and at once on return.
     loadFeed();
-    const id = setInterval(loadFeed, 25_000);
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") loadFeed();
+    }, 10_000);
+    const onVisible = () => document.visibilityState === "visible" && loadFeed();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [loadFeed]);
 
   const matchMap = useMemo(
@@ -508,10 +515,42 @@ export function SpartaApp({
     );
   };
 
+  // AppShell owns the onboarding modal and announces completion; the feed signs the user in.
+  useEffect(() => {
+    const onOnboarded = (e: Event) => {
+      const profile = (e as CustomEvent<OnboardingProfile>).detail;
+      const signedInUser = onboardedUser(profile);
+      const cleanHandle = signedInUser.handle;
+      setUser(signedInUser);
+      setUserBalanceUsd((b) => Math.max(b, 1250));
+      setLocalAlerts((prev) => [
+        {
+          id: `welcome_${Date.now()}`,
+          type: "fill",
+          title: `Welcome @${cleanHandle}!`,
+          body: "$1,250 practice USDC + 15% daily fee rebates active.",
+          priority: "normal",
+          createdAt: new Date().toISOString(),
+          read: false,
+        },
+        ...prev,
+      ]);
+      playFillSound();
+      showToast(
+        `Welcome @${cleanHandle}`,
+        `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
+        "yes"
+      );
+    };
+    window.addEventListener(ONBOARDED_EVENT, onOnboarded);
+    return () => window.removeEventListener(ONBOARDED_EVENT, onOnboarded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="flex items-start gap-6">
         {/* CENTER COLUMN — Default X-Like Social Feed & Active Views */}
-        <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-24 lg:pb-12">
+        <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-28 lg:pb-12">
           {loading && !feed ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
@@ -531,8 +570,8 @@ export function SpartaApp({
           ) : tab === "feed" ? (
             <>
               {/* X-Style Sticky Feed Tabs + Quick 1-Click Bar */}
-              <div className="gloss-card squircle-md sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 lg:top-4">
-                <div className="flex items-center gap-1">
+              <div className="sticky-under-chrome sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-3 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl sm:mx-0 sm:rounded-[20px] sm:border sm:pr-3 lg:top-4">
+                <div role="tablist" aria-label="Feed" className="flex flex-1 items-stretch sm:flex-none">
                   {(
                     [
                       { id: "for-you", label: "For You" },
@@ -542,35 +581,23 @@ export function SpartaApp({
                   ).map((f) => (
                     <button
                       key={f.id}
+                      role="tab"
+                      aria-selected={feedFilter === f.id}
                       onClick={() => setFeedFilter(f.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                        feedFilter === f.id
-                          ? "bg-[var(--ink)] text-[var(--bg)]"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      className={`relative flex h-12 flex-1 items-center justify-center px-3 text-[13px] sm:px-4 sm:text-[14px] transition hover:bg-[var(--surface-2)] sm:flex-none ${
+                        feedFilter === f.id ? "font-semibold text-[var(--ink)]" : "font-medium text-[var(--muted)]"
                       }`}
                     >
                       {f.label}
+                      {feedFilter === f.id && (
+                        <span className="absolute bottom-0 left-1/2 h-[3px] w-12 -translate-x-1/2 rounded-full bg-[var(--accent-2)]" />
+                      )}
                     </button>
                   ))}
                 </div>
 
                 {/* Inline 1-Click Token, Stake & Live Refresh Flywheel */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      playRefreshSound();
-                      setRefreshing(true);
-                      await loadFeed();
-                      setTimeout(() => setRefreshing(false), 450);
-                      showToast("Odds Refreshed", "Synced latest live prices & scores", "accent");
-                    }}
-                    className="gloss-surface inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)]"
-                    title="Refresh live odds"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin text-[var(--accent)]" : ""}`} />
-                    <span className="hidden sm:inline">Live</span>
-                  </button>
+                <div className="hidden items-center gap-1.5 sm:flex">
                   <button
                     onClick={() => {
                       playClickSound();
@@ -684,50 +711,42 @@ export function SpartaApp({
                         {heroMk.question}
                       </div>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => executeOneClickOrder(heroMk, "yes")}
-                          className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 backdrop-blur-md transition hover:bg-emerald-500 hover:text-white tabular-nums sm:text-sm"
-                        >
-                          <span>⚡ YES · {formatStakeChip(defaultStakeUsd)}</span>
-                          <span>{heroYes}¢</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => executeOneClickOrder(heroMk, "no")}
-                          className="squircle-sm flex items-center justify-between bg-rose-500/20 px-3.5 py-2.5 text-xs font-extrabold text-rose-300 ring-1 ring-rose-400/30 backdrop-blur-md transition hover:bg-rose-500 hover:text-white tabular-nums sm:text-sm"
-                        >
-                          <span>⚡ NO · {formatStakeChip(defaultStakeUsd)}</span>
-                          <span>{heroNo}¢</span>
-                        </button>
+                      <div className="dark mt-4 grid grid-cols-2 gap-2.5">
+                        <OutcomeButton side="yes" priceCents={heroYes} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "yes")} />
+                        <OutcomeButton side="no" priceCents={heroNo} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "no")} />
                       </div>
                     </div>
                   </div>
                 );
               })()}
 
-              {/* Visual Live Seasons Banner Strip (Top 5 Sports — Click to Browse Past & Upcoming!) */}
-              <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {/* Competitions: one tap opens fixtures, results and the oracle for that league */}
+              <div className="no-scrollbar -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1">
                 {LIVE_SEASONS.map((s) => (
                   <button
                     key={s.id}
                     type="button"
                     onClick={() => setSelectedSeason(s)}
-                    className="squircle-md relative min-w-[170px] shrink-0 overflow-hidden p-3.5 text-left text-white shadow-sm transition hover:-translate-y-0.5"
-                    style={{
-                      background: `linear-gradient(135deg, ${s.accentFrom} 0%, ${s.accentTo} 100%)`,
-                    }}
+                    className="group relative min-w-[208px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition hover:border-[var(--border-strong)] active:scale-[0.99]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">
-                        {s.sportLabel}
-                      </span>
-                      <SportIllustration sport={s.sport} size={24} className="text-white/40" />
+                    <SportIcon
+                      sport={s.sport}
+                      size={132}
+                      strokeWidth={1.2}
+                      className="pointer-events-none absolute -bottom-10 -right-8 text-[var(--ink)] opacity-[0.11] transition duration-500 group-hover:rotate-12 group-hover:opacity-[0.16] dark:opacity-[0.14]"
+                    />
+                    <div className="relative flex items-center gap-1.5 text-[12px] font-medium text-[var(--muted)]">
+                      <SportIcon sport={s.sport} size={14} />
+                      {s.sportLabel}
                     </div>
-                    <div className="mt-2 truncate text-xs font-extrabold">{s.title}</div>
-                    <div className="mt-0.5 text-[10px] text-white/75 tabular-nums">
-                      {s.status} · {s.volumeLabel}
+                    <div className="relative mt-2 line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--ink)]">
+                      {s.title}
+                    </div>
+                    <div className="relative mt-3 flex items-center gap-1.5 text-[12px] font-medium text-[var(--ink-2)] tabular-nums">
+                      {s.status === "LIVE NOW" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />}
+                      {SEASON_STATUS[s.status]}
+                      <span className="text-[var(--faint)]">·</span>
+                      <span className="text-[var(--muted)]">{s.volumeLabel.replace(/ live vol$/, "")} traded</span>
                     </div>
                   </button>
                 ))}
@@ -843,7 +862,7 @@ export function SpartaApp({
               </form>
 
               {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
-              <div className="gloss-card squircle-lg divide-y divide-[var(--border)] overflow-hidden">
+              <div className="-mx-3 divide-y divide-[var(--border)] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:mx-0 sm:rounded-[26px] sm:border sm:shadow-[var(--gloss-shadow)]">
                 {filteredPosts.map((post) => {
                   const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
@@ -859,98 +878,97 @@ export function SpartaApp({
                             : "av-5";
 
                   return (
-                    <article key={post.id} className="p-3.5 transition hover:bg-[var(--surface-2)]/30 sm:p-5">
-                      {/* Compact Author Header with HD 3D Avatar */}
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <Link href={`/u/${encodeURIComponent(post.authorHandle)}`}>
-                            <PackAvatar packId={postAvatarId} size={38} />
+                    <article key={post.id} className="flex gap-2.5 px-3.5 py-3 sm:gap-3 transition hover:bg-[var(--surface-2)]/40 sm:px-5 sm:py-4">
+                      <Link href={`/u/${encodeURIComponent(post.authorHandle)}`} className="shrink-0" aria-label={`@${post.authorHandle}`}>
+                        <PackAvatar packId={postAvatarId} size={40} className="max-sm:!h-8 max-sm:!w-8" />
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                      <div className="flex items-start gap-2">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
+                          <Link
+                            href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                            className="truncate font-semibold text-[var(--ink)] hover:underline"
+                          >
+                            {post.authorName}
                           </Link>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--ink)] sm:text-sm">
-                              <Link
-                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="truncate hover:text-[var(--accent)]"
-                              >
-                                {post.authorName}
-                              </Link>
-                              <Link
-                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="truncate font-medium text-[var(--muted)]"
-                              >
-                                @{post.authorHandle}
-                              </Link>
-                            </div>
-                            <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playClickSound();
-                                  setFollowedHandles((prev) => ({
-                                    ...prev,
-                                    [post.authorHandle]: !prev[post.authorHandle],
-                                  }));
-                                }}
-                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
-                                  followedHandles[post.authorHandle]
-                                    ? "bg-[var(--surface-2)] text-[var(--ink-2)]"
-                                    : "bg-[var(--accent-soft)] text-[var(--accent)]"
-                                }`}
-                              >
-                                {followedHandles[post.authorHandle] ? "Following" : "+ Follow"}
-                              </button>
-                              {post.authorHandle !== (user?.handle || DEMO_HANDLE) && (
-                                <button
-                                  type="button"
-                                  onClick={() => setCopyLeader(post.authorHandle)}
-                                  aria-label={`Copy @${post.authorHandle}'s picks`}
-                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
-                                >
-                                  <Copy className="h-2.5 w-2.5" />
-                                  Copy picks
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {post.positionBadge && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes)] tabular-nums sm:text-[11px]">
-                            {post.positionBadge.outcome.toUpperCase()} @{" "}
-                            {Math.round(post.positionBadge.entryPrice * 100)}¢
+                          {post.authorTier !== "Open" && (
+                            <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-label="Verified" />
+                          )}
+                          <span className="truncate text-[var(--muted)]">
+                            @{post.authorHandle} · {timeAgo(post.createdAt)}
                           </span>
+                        </div>
+                        {post.authorHandle !== (user?.handle || DEMO_HANDLE) && (
+                          <div className="flex shrink-0 items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCopyLeader(post.authorHandle)}
+                            aria-label={`Copy @${post.authorHandle}'s picks`}
+                            title="Copy picks"
+                            className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
+                          >
+                            <Copy className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playClickSound();
+                              setFollowedHandles((prev) => ({
+                                ...prev,
+                                [post.authorHandle]: !prev[post.authorHandle],
+                              }));
+                            }}
+                            aria-pressed={Boolean(followedHandles[post.authorHandle])}
+                            className={`group/follow h-8 shrink-0 rounded-full px-4 text-[14px] font-semibold transition ${
+                              followedHandles[post.authorHandle]
+                                ? "border border-[var(--border)] text-[var(--ink)] hover:border-[var(--no)] hover:text-[var(--no-ink)]"
+                                : "bg-[var(--ink)] text-[var(--bg)] hover:opacity-85"
+                            }`}
+                          >
+                            {followedHandles[post.authorHandle] ? (
+                              <>
+                                <span className="group-hover/follow:hidden">Following</span>
+                                <span className="hidden group-hover/follow:inline">Unfollow</span>
+                              </>
+                            ) : (
+                              "Follow"
+                            )}
+                          </button>
+                          </div>
                         )}
                       </div>
 
-                      {/* Post Body — Tighter Mobile Typography */}
+                      {post.positionBadge && (
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[var(--muted)] tabular-nums">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${post.positionBadge.outcome === "yes" ? "bg-[var(--yes)]" : "bg-[var(--no)]"}`}
+                          />
+                          Holding {post.positionBadge.outcome === "yes" ? "Yes" : "No"} from{" "}
+                          {Math.round(post.positionBadge.entryPrice * 100)}¢
+                        </div>
+                      )}
+
                       <Link
                         href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-2.5 block text-[14px] leading-snug text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[15px]"
+                        className="mt-1 block whitespace-pre-line text-[15px] leading-[1.45] text-[var(--ink)]"
                       >
                         {post.body}
                       </Link>
 
                       {/* Hot Take -> Turn into a Market Suggestion! */}
                       {isHotTakeWithoutMarket && (
-                        <div className="gloss-surface squircle-md mt-3.5 flex flex-wrap items-center justify-between gap-3 p-3.5">
-                          <div className="flex items-center gap-2">
-                            <Sparkles className="h-4 w-4 shrink-0 text-[var(--gold)]" />
-                            <div>
-                              <div className="text-xs font-bold text-[var(--ink)]">
-                                Hot take without a market yet
-                              </div>
-                              <div className="text-[11px] text-[var(--muted)]">
-                                Launch it so fans can bet — creator earns 0.1% of volume
-                              </div>
-                            </div>
+                        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] p-3">
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-semibold text-[var(--ink)]">No market on this yet</div>
+                            <div className="text-[12px] text-[var(--muted)]">Launch it and earn 0.1% of what fans trade</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => turnTakeIntoMarket(post)}
-                            className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold"
+                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 text-[13px] font-semibold text-[var(--bg)] transition hover:opacity-85"
                           >
-                            <Flame className="h-3.5 w-3.5" />
-                            Turn into Market
+                            <Plus className="h-4 w-4" />
+                            Launch
                           </button>
                         </div>
                       )}
@@ -970,95 +988,72 @@ export function SpartaApp({
                             return (
                               <div
                                 key={mid}
-                                className="gloss-surface squircle-md p-3.5 sm:p-4"
+                                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5"
                               >
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                  <div className="flex items-center gap-2">
-                                    {mt?.status === "live" ? (
-                                      <button
-                                        onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 font-bold text-[var(--live)] tabular-nums"
-                                      >
+                                {/* What game this is about */}
+                                <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    {mt?.status === "live" && (
+                                      <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--live)] tabular-nums">
                                         <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
-                                        LIVE {mt.clock}
-                                      </button>
-                                    ) : (
-                                      <span className="font-semibold text-[var(--muted)]">
-                                        {mk.league}
+                                        {mt.clock}
                                       </span>
                                     )}
-                                    {mt && (
+                                    {mt ? (
                                       <button
+                                        type="button"
                                         onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums hover:underline"
+                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
                                       >
-                                        <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
-                                        <span>{formatMatchScoreBadge(mt)}</span>
-                                        <ClubBadge code={mt.away.abbr} name={mt.away.shortName || mt.away.name} sport={mt.sport} size={20} />
+                                        <ClubBadge code={mt.home.abbr} name={mt.home.abbr} sport={mt.sport} size={16} />
+                                        <span className="font-semibold text-[var(--ink)]">{formatMatchScoreBadge(mt)}</span>
+                                        <ClubBadge code={mt.away.abbr} name={mt.away.abbr} sport={mt.sport} size={16} />
                                       </button>
+                                    ) : (
+                                      <span className="truncate font-medium">{mk.league}</span>
                                     )}
                                   </div>
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--muted)]">
-                                    {mk.venue === "world" ? (
-                                      <>
-                                        <WorldIcon size={12} className="text-[var(--yes)]" />
-                                        World
-                                      </>
-                                    ) : (
-                                      <>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <span className="inline-flex items-center gap-1">
+                                      {mk.venue === "world" ? (
+                                        <WorldIcon size={12} className="text-[var(--muted)]" />
+                                      ) : (
                                         <Flame className="h-3 w-3 text-[var(--gold)]" />
-                                        Creator Market
-                                      </>
-                                    )}
-                                  </span>
-                                </div>
-
-                                <div className="mt-2 flex items-start justify-between gap-2">
-                                  <Link
-                                    href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                    className="text-left text-[16px] leading-snug font-extrabold tracking-[-0.015em] text-[var(--ink)] transition hover:text-[var(--accent)]"
-                                  >
-                                    {mk.question}
-                                  </Link>
-                                  <div className="flex shrink-0 items-center gap-1.5">
+                                      )}
+                                      {mk.venue === "world" ? "World" : "Creator"}
+                                    </span>
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMarketDetail(mk)}
-                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
-                                      title="Quick chart preview"
+                                      className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                                      title="Chart"
+                                      aria-label="Open price chart"
                                     >
-                                      <BarChart3 className="h-3 w-3" />
-                                      Quick
+                                      <BarChart3 className="h-3.5 w-3.5" />
                                     </button>
-                                    <Link
-                                      href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
-                                    >
-                                      Market
-                                      <ArrowUpRight className="h-3 w-3" />
-                                    </Link>
                                   </div>
                                 </div>
 
-                                {/* Visual Crowd Probability Split Bar + Mini Live Sparkline */}
-                                <div className="mt-3 flex items-center gap-3">
-                                  <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                                      <span className="text-[var(--yes)]">
-                                        YES {yesPct}%{" "}
-                                        <span className="opacity-75">
-                                          ({mk.priceChange24h >= 0 ? "+" : ""}
-                                          {Math.round(mk.priceChange24h * 100)}¢)
-                                        </span>
+                                {/* The question */}
+                                <Link
+                                  href={`/app/market/${encodeURIComponent(mk.id)}`}
+                                  className="mt-1.5 block text-[15px] leading-snug font-semibold text-[var(--ink)] hover:underline"
+                                >
+                                  {mk.question}
+                                </Link>
+
+                                {/* Where the crowd stands */}
+                                <div className="mt-2 flex items-end justify-between gap-3">
+                                  <div className="flex items-baseline gap-1.5 tabular-nums">
+                                    <span className="text-[22px] leading-none font-semibold tracking-[-0.02em] text-[var(--ink)]">{yesPct}%</span>
+                                    <span className="text-[13px] text-[var(--muted)]">chance</span>
+                                    {Math.round(mk.priceChange24h * 100) !== 0 && (
+                                      <span
+                                        className={`text-[12px] font-medium ${mk.priceChange24h > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"}`}
+                                      >
+                                        {mk.priceChange24h > 0 ? "▲" : "▼"} {Math.abs(Math.round(mk.priceChange24h * 100))}
                                       </span>
-                                      <span className="text-[var(--no)]">NO {noPct}%</span>
-                                    </div>
-                                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
-                                      <div
-                                        className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
-                                        style={{ width: `${yesPct}%` }}
-                                      />
-                                    </div>
+                                    )}
                                   </div>
                                   {mk.sparkline.length > 2 && (() => {
                                     const pts = mk.sparkline;
@@ -1067,18 +1062,18 @@ export function SpartaApp({
                                     const rng = Math.max(0.05, maxS - minS);
                                     const d = pts
                                       .map((v, i) => {
-                                        const px = (i / (pts.length - 1)) * 64;
-                                        const py = 20 - ((v - minS) / rng) * 16;
+                                        const px = (i / (pts.length - 1)) * 88;
+                                        const py = 22 - ((v - minS) / rng) * 18;
                                         return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
                                       })
                                       .join(" ");
                                     return (
-                                      <svg width="64" height="24" viewBox="0 0 64 24" className="shrink-0 overflow-visible">
+                                      <svg width="88" height="24" viewBox="0 0 88 24" className="shrink-0 overflow-visible" aria-hidden>
                                         <path
                                           d={d}
                                           fill="none"
                                           stroke={mk.priceChange24h >= 0 ? "var(--yes)" : "var(--no)"}
-                                          strokeWidth="2"
+                                          strokeWidth="1.75"
                                           strokeLinecap="round"
                                           strokeLinejoin="round"
                                         />
@@ -1087,73 +1082,33 @@ export function SpartaApp({
                                   })()}
                                 </div>
 
-                                {/* 1-Click Order Buttons with Subtle USD Payout Value */}
+                                {/* Vote */}
                                 {isPool ? (
-                                  <div className="mt-3 grid grid-cols-3 gap-2">
+                                  <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
+                                    <OutcomeButton side="yes" size="sm" onClick={() => handleCommitVault(mk, "yes", defaultStakeUsd)} />
+                                    <OutcomeButton side="no" size="sm" onClick={() => handleCommitVault(mk, "no", defaultStakeUsd)} />
                                     <button
-                                      onClick={() => handleCommitVault(mk, "yes", defaultStakeUsd)}
-                                      className="gloss-pill-yes squircle-sm py-2 text-xs font-bold tabular-nums"
-                                    >
-                                      Back YES {formatStakeChip(defaultStakeUsd)}
-                                    </button>
-                                    <button
-                                      onClick={() => handleCommitVault(mk, "no", defaultStakeUsd)}
-                                      className="gloss-pill-no squircle-sm py-2 text-xs font-bold tabular-nums"
-                                    >
-                                      Back NO {formatStakeChip(defaultStakeUsd)}
-                                    </button>
-                                    <button
+                                      type="button"
                                       onClick={() => handleCommitVault(mk, "yes", 0, true)}
-                                      className="gloss-cta squircle-sm py-2 text-xs font-bold"
+                                      className="min-h-11 whitespace-nowrap rounded-xl bg-[var(--accent-2)] px-3.5 text-[13px] font-semibold text-white transition hover:brightness-110 sm:rounded-2xl sm:text-[14px]"
                                     >
-                                      Open Live
+                                      Open market
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="mt-3 grid grid-cols-2 gap-2.5">
-                                    <button
-                                      onClick={() => executeOneClickOrder(mk, "yes")}
-                                      className="gloss-pill-yes squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
-                                    >
-                                      <span className="flex flex-col items-start leading-tight">
-                                        <span className="inline-flex items-center gap-1">
-                                          <Zap className="h-3.5 w-3.5" />
-                                          YES · {formatStakeChip(defaultStakeUsd)}
-                                        </span>
-                                        <span className="text-[10px] font-semibold opacity-75">
-                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.yesPrice)).toFixed(0)}
-                                        </span>
-                                      </span>
-                                      <span className="text-base">{yesPct}¢</span>
-                                    </button>
-                                    <button
-                                      onClick={() => executeOneClickOrder(mk, "no")}
-                                      className="gloss-pill-no squircle-sm flex items-center justify-between px-3.5 py-3 text-sm font-extrabold tabular-nums"
-                                    >
-                                      <span className="flex flex-col items-start leading-tight">
-                                        <span className="inline-flex items-center gap-1">
-                                          <Zap className="h-3.5 w-3.5" />
-                                          NO · {formatStakeChip(defaultStakeUsd)}
-                                        </span>
-                                        <span className="text-[10px] font-semibold opacity-75">
-                                          Pays ${(defaultStakeUsd / Math.max(0.05, mk.noPrice)).toFixed(0)}
-                                        </span>
-                                      </span>
-                                      <span className="text-base">{noPct}¢</span>
-                                    </button>
+                                  <div className="mt-3 grid grid-cols-2 gap-2">
+                                    <OutcomeButton side="yes" priceCents={yesPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "yes")} />
+                                    <OutcomeButton side="no" priceCents={noPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "no")} />
                                   </div>
                                 )}
 
-                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                                  <span className="truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
-                                    Model {Math.round(sig.modelYesProb * 100)}% (+{sig.edgePct}%)
+                                {/* Quiet context */}
+                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[12px] text-[var(--muted)] tabular-nums">
+                                  <span className="truncate">
+                                    Model says <span className="font-medium text-[var(--ink-2)]">{Math.round(sig.modelYesProb * 100)}%</span>
+                                    {mk.creatorFeeBps > 0 && <span className="hidden sm:inline"> · @{mk.creatorHandle} earns 0.1%</span>}
                                   </span>
-                                  <span className="shrink-0">Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
-                                  {mk.creatorFeeBps > 0 && (
-                                    <span className="hidden shrink-0 font-semibold text-[var(--gold)] sm:inline">
-                                      @{mk.creatorHandle} · 0.1%
-                                    </span>
-                                  )}
+                                  <span className="shrink-0">${(mk.volume24h / 1000).toFixed(1)}k vol</span>
                                 </div>
                               </div>
                             );
@@ -1161,24 +1116,38 @@ export function SpartaApp({
                         </div>
                       )}
 
-                      {/* Chatty Social Accent — Live Inline Reply Preview */}
-                      <Link
-                        href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-3 flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)]/70 px-3 py-2 text-xs transition hover:bg-[var(--surface-2)]"
-                      >
-                        <span className="truncate text-[var(--ink-2)]">
-                          <span className="font-bold text-[var(--ink)]">@xg_oracle:</span>{" "}
-                          &ldquo;Still clean value under 65¢ — backing this live.&rdquo;
-                        </span>
-                        <span className="shrink-0 font-bold text-[var(--accent)]">
-                          {post.replies} replies →
-                        </span>
-                      </Link>
 
-                      {/* Compact X-Style Engagement & Tip Action Bar (D1-Persisted Reactions!) */}
-                      <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--muted)]">
+                      <div className="-ml-2 mt-2 flex max-w-[440px] items-center justify-between text-[13px] text-[var(--muted)] tabular-nums">
+                        <Link
+                          href={`/app/post/${encodeURIComponent(post.id)}`}
+                          aria-label={`${post.replies} replies`}
+                          className="group/act inline-flex items-center gap-1 transition hover:text-[var(--accent)]"
+                        >
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
+                            <MessageCircle className="h-[18px] w-[18px]" />
+                          </span>
+                          {post.replies}
+                        </Link>
+
                         <button
                           type="button"
+                          aria-pressed={Boolean(repostedIds[post.id])}
+                          onClick={() => {
+                            const next = !repostedIds[post.id];
+                            setRepostedIds((prev) => ({ ...prev, [post.id]: next }));
+                            if (next) showToast("Reposted", `Shared @${post.authorHandle}'s take`, "accent");
+                          }}
+                          className={`group/act inline-flex items-center gap-1 transition hover:text-[var(--yes-ink)] ${repostedIds[post.id] ? "text-[var(--yes-ink)]" : ""}`}
+                        >
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--yes-soft)]">
+                            <Repeat2 className="h-[18px] w-[18px]" />
+                          </span>
+                          {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-pressed={liked}
                           onClick={() => {
                             playClickSound();
                             const nextLiked = !liked;
@@ -1186,98 +1155,55 @@ export function SpartaApp({
                             fetch("/api/posts", {
                               method: "PATCH",
                               headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                postId: post.id,
-                                action: nextLiked ? "like" : "unlike",
-                              }),
+                              body: JSON.stringify({ postId: post.id, action: nextLiked ? "like" : "unlike" }),
                             }).catch(() => {});
                           }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            liked ? "text-[var(--no)]" : ""
-                          }`}
+                          className={`group/act inline-flex items-center gap-1 transition hover:text-[var(--no-ink)] ${liked ? "text-[var(--no-ink)]" : ""}`}
                         >
-                          <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
-                          <span className="tabular-nums">{post.likes + (liked ? 1 : 0)}</span>
-                        </button>
-
-                        <Link
-                          href={`/app/post/${encodeURIComponent(post.id)}`}
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                          <span className="tabular-nums">{post.replies}</span>
-                        </Link>
-
-                        {/* Repost / Retweet */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = !repostedIds[post.id];
-                            setRepostedIds((prev) => ({ ...prev, [post.id]: next }));
-                            if (next) showToast("Reposted", `Shared @${post.authorHandle}'s take`, "accent");
-                          }}
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
-                            repostedIds[post.id] ? "text-[var(--yes)]" : ""
-                          }`}
-                        >
-                          <Repeat2 className="h-4 w-4" />
-                          <span className="tabular-nums">
-                            {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--no-soft)]">
+                            <Heart className={`h-[18px] w-[18px] ${liked ? "fill-current" : ""}`} />
                           </span>
+                          {post.likes + (liked ? 1 : 0)}
                         </button>
 
-                        {/* Tip Button + Live USD Tipped & Post Earnings Pill + Popover */}
                         {(() => {
-                          const baseTipUsd = Math.max(12, Math.round(post.likes * 0.65));
-                          const totalTippedUsd = baseTipUsd + (postTipBoostUsd[post.id] ?? 0);
-                          const marketCreatorUsd = post.taggedMarketIds.reduce((s, mid) => {
-                            const mk = marketMap.get(mid);
-                            return s + (mk ? mk.volume24h * 0.001 : 0);
-                          }, 0);
-                          const postEarnUsd = Number(
-                            (totalTippedUsd * 0.99 + marketCreatorUsd).toFixed(2)
-                          );
+                          const totalTippedUsd = Math.max(12, Math.round(post.likes * 0.65)) + (postTipBoostUsd[post.id] ?? 0);
                           return (
-                            <div className="relative flex items-center gap-1.5">
-                              <span
-                                className="hidden items-center gap-1 rounded-lg bg-[#E6F7EF] px-2 py-1 text-[11px] font-extrabold text-[#008A4F] tabular-nums sm:inline-flex dark:bg-[#0E2A22] dark:text-[#10D87E]"
-                                title="Net post earnings (99% tips + 0.1% creator market volume)"
-                              >
-                                +${postEarnUsd.toFixed(0)}
-                              </span>
+                            <div className="relative">
                               <button
                                 type="button"
-                                onClick={() =>
-                                  setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
-                                }
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] tabular-nums transition hover:brightness-95 dark:bg-[#2A200D] dark:text-[#F5B23B]"
-                                title="Tip author · 1% cumulative daily tip fee · Earn USDC rebates"
+                                aria-expanded={tipOpenPostId === post.id}
+                                aria-label={`Tip @${post.authorHandle}, $${totalTippedUsd} tipped so far`}
+                                onClick={() => setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)}
+                                className="group/act inline-flex items-center gap-1 transition hover:text-[var(--gold)]"
                               >
-                                <Coins className="h-3.5 w-3.5" />
-                                <span>${totalTippedUsd.toFixed(0)}</span>
+                                <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--gold-soft)]">
+                                  <Coins className="h-[18px] w-[18px]" />
+                                </span>
+                                ${totalTippedUsd}
                               </button>
 
                               {tipOpenPostId === post.id && (
-                                <div className="absolute right-0 bottom-10 z-20 w-60 rounded-2xl border border-[#E4E7EC] bg-white p-3 shadow-xl dark:border-[#232A3E] dark:bg-[#11141E]">
-                                  <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0C1220] dark:text-white">
+                                <div className="absolute bottom-10 right-0 z-20 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xl">
+                                  <div className="flex items-center justify-between text-[14px] font-semibold text-[var(--ink)]">
                                     <span>Tip @{post.authorHandle}</span>
-                                    <span className="text-[#6C778C] dark:text-[#7E879E]">{payToken}</span>
+                                    <span className="text-[12px] font-medium text-[var(--muted)]">{payToken}</span>
                                   </div>
-                                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                                  <div className="mt-2.5 grid grid-cols-4 gap-1.5">
                                     {[1, 5, 10, 25].map((amt) => (
                                       <button
                                         key={amt}
                                         type="button"
                                         onClick={() => sendTip(post.authorHandle, amt, post.id)}
-                                        className="rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] py-1.5 text-xs font-extrabold text-[#0C1220] tabular-nums transition hover:border-[#F5B23B] hover:bg-[#FFF4DE] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#2A200D] dark:hover:text-[#F5B23B]"
+                                        className="h-9 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[14px] font-semibold text-[var(--ink)] transition hover:border-[var(--gold)]"
                                       >
                                         ${amt}
                                       </button>
                                     ))}
                                   </div>
-                                  <div className="mt-2 text-[10px] font-semibold leading-snug text-[#6C778C] dark:text-[#7E879E]">
-                                    99% to creator · 1% cumulative daily tip fee · 15% fee rebate back in USDC
-                                  </div>
+                                  <p className="mt-2.5 text-[12px] leading-snug text-[var(--muted)]">
+                                    99% goes to @{post.authorHandle}. You get 15% of the fee back.
+                                  </p>
                                 </div>
                               )}
                             </div>
@@ -1286,14 +1212,18 @@ export function SpartaApp({
 
                         <button
                           type="button"
+                          aria-label="Copy link to post"
                           onClick={() => {
-                            navigator.clipboard?.writeText(window.location.href);
-                            showToast("Link copied", "Ready to share on X", "accent");
+                            navigator.clipboard?.writeText(`${window.location.origin}/app/post/${encodeURIComponent(post.id)}`);
+                            showToast("Link copied", "Ready to share", "accent");
                           }}
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                          className="group/act inline-flex items-center transition hover:text-[var(--accent)]"
                         >
-                          <Share2 className="h-4 w-4" />
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
+                            <Share2 className="h-[18px] w-[18px]" />
+                          </span>
                         </button>
+                      </div>
                       </div>
                     </article>
                   );
@@ -1769,7 +1699,7 @@ export function SpartaApp({
                       <div className="text-xs text-[var(--muted)]">{acc.marketQuestion}</div>
                     </div>
                     <div className="text-right tabular-nums">
-                      <div className="text-base font-extrabold text-[var(--yes)]">
+                      <div className="text-base font-extrabold text-[var(--yes-ink)]">
                         ${acc.accruedUsd.toFixed(2)} USDC
                       </div>
                       <div className="text-[11px] font-semibold text-[var(--muted)]">
@@ -1941,7 +1871,7 @@ export function SpartaApp({
                 <span className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
                   1-Click Trade Bar
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--yes)]">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--yes-ink)]">
                   <Zap className="h-3 w-3" /> Instant
                 </span>
               </div>
@@ -2029,7 +1959,7 @@ export function SpartaApp({
                   <span className="inline-flex items-center gap-2">
                     <WorldIcon size={18} /> World.xyz
                   </span>
-                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes)]">
+                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
                     LIVE
                   </span>
                 </div>
@@ -2074,7 +2004,7 @@ export function SpartaApp({
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                 toast.tone === "yes"
-                  ? "bg-[var(--yes-soft)] text-[var(--yes)]"
+                  ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
                   : toast.tone === "gold"
                     ? "bg-[var(--gold-soft)] text-[var(--gold)]"
                     : "bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -2148,65 +2078,6 @@ export function SpartaApp({
         }}
       />
 
-      <OnboardingModal
-        open={onboardingOpen}
-        onClose={() => {
-          setOnboardingOpen(false);
-          try {
-            localStorage.setItem("sparta_onboarding_dismissed", "1");
-          } catch {
-            // ignore
-          }
-        }}
-        onComplete={(profile) => {
-          setOnboardingProfile(profile);
-          setOnboardingOpen(false);
-          const cleanHandle = profile.handle || "sparta_trader";
-          const signedInUser: AuthUser = {
-            displayName: cleanHandle,
-            handle: cleanHandle,
-            authMethod: "google",
-            walletAddress: "7xSP...9kR2",
-            avatarInitials: cleanHandle.slice(0, 2).toUpperCase(),
-          };
-          setUser(signedInUser);
-          setUserBalanceUsd((b) => Math.max(b, 1250));
-          setLocalAlerts((prev) => [
-            {
-              id: `welcome_${Date.now()}`,
-              type: "fill",
-              title: `Welcome @${cleanHandle}!`,
-              body: "$1,250 practice USDC + 15% daily fee rebates active.",
-              priority: "normal",
-              createdAt: new Date().toISOString(),
-              read: false,
-            },
-            ...prev,
-          ]);
-          try {
-            localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
-            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedInUser));
-          } catch {
-            // ignore
-          }
-          fetch("/api/profile", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              handle: cleanHandle,
-              displayName: cleanHandle,
-              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
-              favoriteSports: profile.favoriteSports,
-            }),
-          }).catch(() => {});
-          playFillSound();
-          showToast(
-            `Welcome @${cleanHandle}`,
-            `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
-            "yes"
-          );
-        }}
-      />
     </div>
   );
 }

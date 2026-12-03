@@ -1,10 +1,11 @@
 "use client";
 
+import { applyTheme } from "@/lib/theme";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Award, Bell, Compass, EyeOff, Flame, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Settings, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
+import { Award, BarChart2, Bell, Compass, Eye, EyeOff, Flame, Home, Moon, Plus, Radio, Settings, Sidebar, Sliders as SlidersHorizontal, Sun, Award as Trophy, User, CreditCard as Wallet, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
@@ -12,7 +13,7 @@ import { PackAvatar } from "./AvatarPacks";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { playClickSound } from "@/lib/sound";
 import type { AuthUser } from "./AuthModal";
-import type { OnboardingProfile } from "./OnboardingModal";
+import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./OnboardingModal";
 import { AlertItem } from "@/lib/types";
 
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -24,6 +25,22 @@ const NotificationsDrawer = dynamic(
   () => import("./NotificationsDrawer").then((m) => m.NotificationsDrawer),
   { ssr: false }
 );
+
+const MOBILE_TABS = [
+  { id: "feed", label: "Home", href: "/app", icon: Home },
+  { id: "matches", label: "Matches", href: "/app?tab=matches", icon: Radio },
+  { id: "leaderboard", label: "Ranks", href: "/app?tab=leaderboard", icon: Trophy },
+  { id: "notifications", label: "Notifications", href: "", icon: Bell },
+  { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
+] as const;
+
+const DRAWER_LINKS = [
+  { label: "Profile", href: "/app/profile", icon: User },
+  { label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
+  { label: "Rewards", href: "/app?tab=rewards", icon: Award },
+  { label: "Leaderboard", href: "/app?tab=leaderboard", icon: BarChart2 },
+  { label: "Settings", href: "/app?tab=settings", icon: Settings },
+] as const;
 
 const NAV_ITEMS = [
   { id: "feed", label: "Feed", href: "/app", icon: Compass },
@@ -43,13 +60,14 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
 
   const [dark, setDark] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [mobileOrbOpen, setMobileOrbOpen] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [hideBalance, setHideBalance] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
   const [alerts, setAlerts] = useState<AlertItem[]>([
     {
       id: "al_live_1",
@@ -90,15 +108,48 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // X-style: the phone header slides away while reading down and returns on any upward scroll.
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const dy = y - lastY;
+        if (y < 64) setChromeHidden(false);
+        else if (dy > 6) setChromeHidden(true);
+        else if (dy < -6) setChromeHidden(false);
+        lastY = y;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-chrome-hidden", chromeHidden);
+  }, [chromeHidden]);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+    setChromeHidden(false);
+  }, [pathname, searchParams]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
-    try {
-      localStorage.setItem("sparta_theme", next ? "dark" : "light");
-    } catch {
-      // ignore
-    }
+    applyTheme(next);
   };
 
   const toggleCollapsed = () => {
@@ -118,42 +169,34 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <AsciiMatrixTexture />
       <StardustBackdrop />
 
-      {/* Mobile Floating Dynamic Islands (No Full-Width Top Bar — True Full-Screen PWA!) */}
-      <div className="pointer-events-none fixed inset-x-3 top-3 z-40 flex items-center justify-between lg:hidden">
-        <Link
-          href="/app"
-          className="gloss-card pointer-events-auto inline-flex items-center rounded-full bg-[var(--surface)]/88 px-3 py-1.5 shadow-lg backdrop-blur-xl"
-        >
-          <SpartaLogo size={24} />
-        </Link>
-
-        <div className="gloss-card pointer-events-auto flex items-center gap-1 rounded-full bg-[var(--surface)]/88 p-1 shadow-lg backdrop-blur-xl">
-          <PwaInstallPill compact />
+      {/* Phone header, X-style: avatar opens the account drawer, logo centred, settings on the right */}
+      <header className="mobile-chrome-top fixed inset-x-0 top-0 z-40 border-b border-[var(--border)] bg-[var(--surface)]/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:hidden">
+        <div className="relative flex h-14 items-center justify-between px-4">
           <button
-            onClick={() => setNotificationsOpen(true)}
-            className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
-            aria-label="Notifications"
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Open account menu"
+            aria-expanded={drawerOpen}
+            className="rounded-full"
           >
-            <Bell className="h-4 w-4" />
-            {unreadCount > 0 && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)]" />
-            )}
+            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={32} />
           </button>
-          <button
-            onClick={toggleTheme}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
-            aria-label="Toggle theme"
+          <Link href="/app" aria-label="SPARTA home" className="absolute left-1/2 -translate-x-1/2">
+            <SpartaLogo size={28} showWordmark={false} className="dark:[&_img]:brightness-0 dark:[&_img]:invert" />
+          </Link>
+          <Link
+            href="/app?tab=settings"
+            prefetch
+            aria-label="Settings"
+            className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink)] transition active:bg-[var(--surface-2)]"
           >
-            {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-          <Link href="/app/profile" prefetch className="shrink-0 pl-0.5">
-            <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={28} />
+            <Settings className="h-5 w-5" strokeWidth={1.75} />
           </Link>
         </div>
-      </div>
+      </header>
 
       {/* Full-Screen Desktop Grid: Sticky Collapsible Left Sidebar + Swappable Center/Right Content */}
-      <div className="mx-auto flex max-w-[1440px] items-start gap-6 px-3 pt-16 pb-4 sm:px-6 lg:py-5">
+      <div className="mx-auto flex max-w-[1440px] items-start gap-6 px-3 pt-[calc(3.5rem+env(safe-area-inset-top))] pb-4 sm:px-6 lg:py-5">
         {/* PERSISTENT LEFT SIDEBAR — Never unmounts on Post/Market navigation! */}
         <aside
           className={`sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between overflow-y-auto no-scrollbar transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] lg:flex ${
@@ -173,15 +216,12 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
               </Link>
               <button
                 onClick={toggleCollapsed}
-                className="gloss-surface flex h-9 w-9 items-center justify-center rounded-xl text-[var(--ink-2)] transition hover:text-[var(--ink)]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-expanded={!collapsed}
                 title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
               >
-                {collapsed ? (
-                  <PanelLeftOpen className="h-4 w-4" />
-                ) : (
-                  <PanelLeftClose className="h-4 w-4" />
-                )}
+                <Sidebar strokeWidth={1.75} className="h-[18px] w-[18px]" />
               </button>
             </div>
 
@@ -239,127 +279,136 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* Bottom Utility Cluster — Notifications, USD Balance, Theme, Profile */}
-          <div
-            className={`w-full pt-4 ${
-              collapsed ? "flex flex-col items-center gap-2" : "space-y-2"
-            }`}
-          >
-            {/* Notifications Button */}
+          {/* Bottom: notifications as a nav row, then one account card */}
+          <div className={`w-full pt-4 ${collapsed ? "flex flex-col items-center gap-2" : "space-y-3"}`}>
             <button
+              type="button"
               onClick={() => setNotificationsOpen(true)}
-              title="Live Notifications"
-              className={`gloss-surface relative flex items-center text-xs font-bold text-[var(--ink)] transition hover:text-[var(--accent)] ${
-                collapsed
-                  ? "h-11 w-11 justify-center rounded-2xl"
-                  : "w-full justify-between rounded-2xl px-3.5 py-2.5"
+              aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+              title={collapsed ? "Notifications" : undefined}
+              className={`relative flex items-center text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] ${
+                collapsed ? "h-11 w-11 justify-center rounded-2xl" : "w-full gap-3 rounded-2xl px-3.5 py-2.5 text-[14px] font-semibold"
               }`}
             >
-              <span className="inline-flex items-center gap-2.5">
-                <Bell className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                {!collapsed && <span>Notifications</span>}
-              </span>
-              {unreadCount > 0 && (
-                <span
-                  className={`rounded-full bg-[var(--live)] text-[10px] font-extrabold text-white tabular-nums ${
-                    collapsed ? "absolute top-1.5 right-1.5 h-2.5 w-2.5 p-0 text-[0px]" : "px-1.5 py-0.5"
-                  }`}
-                >
-                  {unreadCount}
-                </span>
-              )}
+              <Bell strokeWidth={1.75} className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
+              {!collapsed && <span className="flex-1 text-left">Notifications</span>}
+              {unreadCount > 0 &&
+                (collapsed ? (
+                  <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-[var(--bg)] bg-[var(--accent)]" />
+                ) : (
+                  <span className="min-w-5 rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none text-white tabular-nums">
+                    {unreadCount}
+                  </span>
+                ))}
             </button>
 
-            {/* Subtle Available USD Pill (Expanded) */}
-            {!collapsed && (
-              <div className="gloss-surface flex items-center justify-between rounded-2xl px-3.5 py-2.5">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
-                    Available USD
-                  </div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
-                    <span className="text-sm font-extrabold text-[var(--ink)]">
-                      {hideBalance ? "••••••" : "$1,240.50"}
-                    </span>
-                    {!hideBalance && (
-                      <span className="text-[10px] font-bold text-[var(--yes)]">+$142.80</span>
-                    )}
-                  </div>
-                </div>
+            {collapsed ? (
+              <>
                 <button
                   type="button"
-                  onClick={() => setHideBalance(!hideBalance)}
-                  className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
-                  title="Toggle balance privacy"
+                  onClick={toggleTheme}
+                  aria-label={dark ? "Use light theme" : "Use dark theme"}
+                  title={dark ? "Light theme" : "Dark theme"}
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                 >
-                  <EyeOff className="h-3.5 w-3.5" />
+                  {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
                 </button>
-              </div>
-            )}
+                <Link href="/app/profile" prefetch title="Your profile" className="rounded-full p-0.5 ring-1 ring-[var(--border)]">
+                  <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={34} />
+                </Link>
+              </>
+            ) : (
+              <div className="rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-1.5">
+                <div className="flex items-center gap-1">
+                  {user || onboardingProfile ? (
+                    <Link
+                      href="/app/profile"
+                      prefetch
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl p-1.5 transition hover:bg-[var(--surface-2)]"
+                    >
+                      <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={36} />
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">
+                          {user?.displayName || onboardingProfile?.handle}
+                        </span>
+                        <span className="block truncate text-[12px] text-[var(--muted)]">
+                          @{user?.handle || onboardingProfile?.handle}
+                        </span>
+                      </span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setOnboardingOpen(true)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl p-1.5 text-left transition hover:bg-[var(--surface-2)]"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                        <User className="h-[18px] w-[18px]" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-[14px] font-semibold text-[var(--ink)]">Set up your profile</span>
+                        <span className="block truncate text-[12px] text-[var(--muted)]">Takes 10 seconds</span>
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAuthOpen(true)}
+                    aria-label="Account and sign-in"
+                    title="Account"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                  >
+                    <Settings className="h-[17px] w-[17px]" />
+                  </button>
+                </div>
 
-            {/* Theme + Share Row */}
-            <div className={`flex w-full ${collapsed ? "flex-col items-center gap-2" : "gap-2"}`}>
-              <button
-                onClick={toggleTheme}
-                title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-                className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] ${
-                  collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
-                }`}
-              >
-                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                {!collapsed && <span>{dark ? "Light" : "Dark"}</span>}
-              </button>
-              <Link
-                href="/app/profile"
-                prefetch
-                title="My Profile & PnL Cards"
-                className={`gloss-surface flex items-center justify-center text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)] ${
-                  collapsed ? "h-11 w-11 rounded-2xl" : "flex-1 gap-1.5 rounded-2xl py-2"
-                }`}
-              >
-                <User className="h-4 w-4 text-[var(--accent)]" />
-                {!collapsed && <span>My Profile</span>}
-              </Link>
-            </div>
+                <div className="mx-1.5 my-1 h-px bg-[var(--border)]" />
 
-            {/* Account / Avatar Button */}
-            <button
-              onClick={() => (onboardingProfile ? setAuthOpen(true) : setOnboardingOpen(true))}
-              title={user ? `${user.displayName} (@${user.handle})` : "Setup avatar & account"}
-              className={`gloss-card flex items-center text-left transition ${
-                collapsed
-                  ? "h-11 w-11 justify-center rounded-2xl p-0"
-                  : "w-full justify-between rounded-2xl p-2.5"
-              }`}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <PackAvatar
-                  packId={onboardingProfile?.avatarId || "av-1"}
-                  size={collapsed ? 32 : 34}
-                />
-                {!collapsed && (
+                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-extrabold text-[var(--ink)]">
-                      {user
-                        ? user.displayName
-                        : onboardingProfile
-                          ? `@${onboardingProfile.handle}`
-                          : "Pick Avatar"}
-                    </div>
-                    <div className="truncate text-[10px] text-[var(--muted)]">
-                      {user
-                        ? `@${user.handle}`
-                        : onboardingProfile
-                          ? onboardingProfile.favoriteSports.slice(0, 2).join(" · ")
-                          : "10s Setup · Avatar Pack"}
+                    <div className="text-[12px] text-[var(--muted)]">Balance</div>
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <span className="text-[15px] font-semibold text-[var(--ink)]">
+                        {hideBalance ? "••••••" : "$1,240.50"}
+                      </span>
+                      {!hideBalance && <span className="text-[12px] font-medium text-[var(--yes-ink)]">+$142.80</span>}
                     </div>
                   </div>
-                )}
+                  <button
+                    type="button"
+                    onClick={() => setHideBalance(!hideBalance)}
+                    aria-label={hideBalance ? "Show balance" : "Hide balance"}
+                    aria-pressed={hideBalance}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                  >
+                    {hideBalance ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  </button>
+                </div>
+
+                <div role="radiogroup" aria-label="Theme" className="mt-1 grid grid-cols-2 gap-1 rounded-2xl bg-[var(--surface-2)] p-1">
+                  {([false, true] as const).map((isDark) => {
+                    const active = dark === isDark;
+                    return (
+                      <button
+                        key={String(isDark)}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => !active && toggleTheme()}
+                        className={`flex h-8 items-center justify-center gap-1.5 rounded-xl text-[13px] font-medium transition ${
+                          active
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.08)]"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+                        {isDark ? "Dark" : "Light"}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              {!collapsed && (
-                <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--muted)]" />
-              )}
-            </button>
+            )}
           </div>
         </aside>
 
@@ -367,79 +416,183 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <div className="relative z-10 min-w-0 flex-1">{children}</div>
       </div>
 
-      {/* Non-Generic Floating Right-Side 3-Orb Mobile Navigation */}
-      <div className="fixed right-3.5 bottom-5 z-40 flex flex-col items-end gap-2.5 lg:hidden">
-        {mobileOrbOpen && (
-          <div className="gloss-card squircle-lg animate-fill-pop mb-1 w-48 space-y-1 p-2 shadow-2xl">
-            {[
-              { id: "feed", href: "/app", icon: Compass, label: "Feed" },
-              { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Matches" },
-              { id: "leaderboard", href: "/app?tab=leaderboard", icon: Trophy, label: "Leaderboard" },
-              { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
-              { id: "profile", href: "/app/profile", icon: User, label: "My Profile" },
-              { id: "settings", href: "/app?tab=settings", icon: Settings, label: "Settings" },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active =
-                (item.id === "profile" && pathname === "/app/profile") ||
-                (pathname === "/app" && activeTab === item.id);
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  prefetch
-                  onClick={() => {
-                    playClickSound();
-                    setMobileOrbOpen(false);
-                  }}
-                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                    active
-                      ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                      : "text-[var(--ink-2)] hover:bg-[var(--surface-2)]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
+      {/* Floating Create button, where X puts compose: on the feed only, so it never covers a trade ticket */}
+      {pathname === "/app" && activeTab === "feed" && (
+      <Link
+        href="/app?tab=create"
+        prefetch
+        onClick={() => playClickSound()}
+        aria-label="Create a market"
+        className={`fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent-2)] text-white shadow-[0_8px_20px_-8px_rgba(15,23,42,0.55)] transition-[transform,opacity] duration-200 active:scale-95 lg:hidden ${
+          chromeHidden ? "opacity-60" : ""
+        }`}
+      >
+        <Plus className="h-6 w-6" strokeWidth={2.25} />
+      </Link>
+      )}
+
+      {/* Phone tab bar: icons only, like X */}
+      <nav
+        aria-label="Main"
+        className={`fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--surface)]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden`}
+      >
+        <ul className="mx-auto grid h-14 max-w-md grid-cols-5 items-center">
+          {MOBILE_TABS.map((item) => {
+            const Icon = item.icon;
+            const active =
+              item.id === "notifications" ? notificationsOpen : pathname === "/app" && activeTab === item.id;
+            const iconEl = (
+              <span className="relative">
+                <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 1.75} />
+                {item.id === "notifications" && unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-2 min-w-[18px] rounded-full border-2 border-[var(--surface)] bg-[var(--accent-2)] px-1 text-center text-[10px] font-semibold leading-[14px] text-white tabular-nums">
+                    {unreadCount}
+                  </span>
+                )}
+              </span>
+            );
+            const cls = `flex h-14 w-full items-center justify-center transition active:opacity-60 ${
+              active ? "text-[var(--ink)]" : "text-[var(--muted)]"
+            }`;
+            return (
+              <li key={item.id}>
+                {item.id === "notifications" ? (
+                  <button
+                    type="button"
+                    onClick={() => setNotificationsOpen(true)}
+                    aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : "Notifications"}
+                    className={cls}
+                  >
+                    {iconEl}
+                  </button>
+                ) : (
+                  <Link
+                    href={item.href}
+                    prefetch
+                    onClick={() => playClickSound()}
+                    aria-label={item.label}
+                    aria-current={active ? "page" : undefined}
+                    className={cls}
+                  >
+                    {iconEl}
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Account drawer from the header avatar, like X's side menu */}
+      <div
+        className={`fixed inset-0 z-[60] lg:hidden ${drawerOpen ? "" : "pointer-events-none"}`}
+        aria-hidden={!drawerOpen}
+      >
+        <div
+          onClick={() => setDrawerOpen(false)}
+          className={`absolute inset-0 bg-black/40 transition-opacity duration-200 ${drawerOpen ? "opacity-100" : "opacity-0"}`}
+        />
+        <aside
+          role="dialog"
+          aria-modal="true"
+          aria-label="Account"
+          className={`absolute inset-y-0 left-0 flex w-[min(300px,82vw)] flex-col bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            drawerOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="px-5 pt-5">
+            <div className="flex items-start justify-between">
+              <Link href="/app/profile" prefetch>
+                <PackAvatar packId={onboardingProfile?.avatarId || "av-1"} size={44} />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close menu"
+                className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-[var(--muted)] active:bg-[var(--surface-2)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            {user || onboardingProfile ? (
+              <Link href="/app/profile" prefetch className="mt-3 block">
+                <span className="block text-[17px] font-semibold text-[var(--ink)]">
+                  {user?.displayName || onboardingProfile?.handle}
+                </span>
+                <span className="block text-[14px] text-[var(--muted)]">@{user?.handle || onboardingProfile?.handle}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setOnboardingOpen(true);
+                }}
+                className="mt-3 block text-left"
+              >
+                <span className="block text-[17px] font-semibold text-[var(--ink)]">Set up your profile</span>
+                <span className="block text-[14px] text-[var(--muted)]">Takes 10 seconds</span>
+              </button>
+            )}
+
+            <div className="mt-4 flex items-center justify-between rounded-2xl bg-[var(--surface-2)] px-3.5 py-2.5">
+              <div className="tabular-nums">
+                <div className="text-[12px] text-[var(--muted)]">Balance</div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-[17px] font-semibold text-[var(--ink)]">{hideBalance ? "••••••" : "$1,240.50"}</span>
+                  {!hideBalance && <span className="text-[13px] font-medium text-[var(--yes-ink)]">+$142.80</span>}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHideBalance(!hideBalance)}
+                aria-label={hideBalance ? "Show balance" : "Hide balance"}
+                aria-pressed={hideBalance}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] active:bg-[var(--surface-3)]"
+              >
+                {hideBalance ? <Eye className="h-[18px] w-[18px]" /> : <EyeOff className="h-[18px] w-[18px]" />}
+              </button>
+            </div>
           </div>
-        )}
 
-        {/* Orb 1: Feed / Quick Home (Unified Monochrome Glass) */}
-        <Link
-          href="/app"
-          prefetch
-          onClick={() => playClickSound()}
-          aria-label="Live Feed"
-          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-lg backdrop-blur-xl"
-        >
-          <Compass className="h-4 w-4" />
-        </Link>
+          <nav className="mt-3 flex-1 overflow-y-auto px-2">
+            {DRAWER_LINKS.map(({ label, href, icon: Icon }) => (
+              <Link
+                key={label}
+                href={href}
+                prefetch
+                className="flex items-center gap-4 rounded-xl px-3 py-3 text-[17px] font-semibold text-[var(--ink)] active:bg-[var(--surface-2)]"
+              >
+                <Icon className="h-[22px] w-[22px]" strokeWidth={1.75} />
+                {label}
+              </Link>
+            ))}
+          </nav>
 
-        {/* Orb 2: Create Market Cobalt Accent Orb */}
-        <Link
-          href="/app?tab=create"
-          prefetch
-          onClick={() => playClickSound()}
-          aria-label="Create Market"
-          className="gloss-cta flex h-11 w-11 items-center justify-center rounded-full text-white shadow-xl"
-        >
-          <Plus className="h-5 w-5" />
-        </Link>
-
-        {/* Orb 3: Expandable Nav Menu Orb (Unified Monochrome Glass) */}
-        <button
-          type="button"
-          onClick={() => {
-            playClickSound();
-            setMobileOrbOpen(!mobileOrbOpen);
-          }}
-          aria-label="Toggle Navigation Menu"
-          className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-xl backdrop-blur-xl"
-        >
-          {mobileOrbOpen ? <X className="h-4 w-4" /> : <SlidersHorizontal className="h-4 w-4" />}
-        </button>
+          <div className="space-y-3 border-t border-[var(--border)] px-5 py-4">
+            <PwaInstallPill />
+            <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-1 rounded-2xl bg-[var(--surface-2)] p-1">
+              {([false, true] as const).map((isDark) => {
+                const active = dark === isDark;
+                return (
+                  <button
+                    key={String(isDark)}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => !active && toggleTheme()}
+                    className={`flex h-9 items-center justify-center gap-1.5 rounded-xl text-[14px] font-medium transition ${
+                      active ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.08)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {isDark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                    {isDark ? "Dark" : "Light"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
       </div>
 
       {/* Global Shell Modals */}
@@ -485,11 +638,25 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         onComplete={(profile) => {
           setOnboardingProfile(profile);
           setOnboardingOpen(false);
+          const signedIn = onboardedUser(profile);
+          setUser(signedIn);
           try {
             localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
+            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedIn));
           } catch {
             // ignore
           }
+          fetch("/api/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              handle: signedIn.handle,
+              displayName: signedIn.handle,
+              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
+              favoriteSports: profile.favoriteSports,
+            }),
+          }).catch(() => {});
+          window.dispatchEvent(new CustomEvent(ONBOARDED_EVENT, { detail: profile }));
         }}
       />
     </div>

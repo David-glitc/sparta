@@ -28,8 +28,12 @@
 
   --yes: #00b86b;
   --yes-soft: rgba(0, 184, 107, 0.1);
+  --yes-soft-strong: rgba(0, 184, 107, 0.16);
+  --yes-ink: #067647;
   --no: #f04438;
   --no-soft: rgba(240, 68, 56, 0.1);
+  --no-soft-strong: rgba(240, 68, 56, 0.16);
+  --no-ink: #b42318;
   --live: #f04438;
 
   /* Free-flowing rested-border ceramic elevation */
@@ -71,8 +75,12 @@
 
   --yes: #10d87e;
   --yes-soft: rgba(16, 216, 126, 0.13);
+  --yes-soft-strong: rgba(16, 216, 126, 0.2);
+  --yes-ink: #3ee69a;
   --no: #ff5a52;
   --no-soft: rgba(255, 90, 82, 0.13);
+  --no-soft-strong: rgba(255, 90, 82, 0.2);
+  --no-ink: #ff8a80;
   --live: #ff5a52;
 
   --gloss-shadow:
@@ -180,50 +188,48 @@ body {
   transform: translate3d(0, 1px, 0) scale(0.965);
 }
 
+/* YES / NO outcome buttons: tinted, quiet at rest, firm on hover. Text uses the *-ink
+   tokens because the bright --yes/--no fail contrast as text on light surfaces. */
+.gloss-pill-yes,
+.gloss-pill-no {
+  border: 1px solid transparent;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 160ms var(--spring-snappy);
+}
+
 .gloss-pill-yes {
   background: var(--yes-soft);
-  border: 1px solid rgba(0, 184, 107, 0.28);
-  color: var(--yes);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition:
-    background-color 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease,
-    transform 180ms var(--spring-snappy);
-}
-
-.gloss-pill-yes:hover {
-  background: var(--yes);
-  border-color: var(--yes);
-  color: #ffffff;
-  transform: translate3d(0, -1px, 0) scale(1.01);
-}
-
-.gloss-pill-yes:active {
-  transform: translate3d(0, 1px, 0) scale(0.965);
+  color: var(--yes-ink);
 }
 
 .gloss-pill-no {
   background: var(--no-soft);
-  border: 1px solid rgba(240, 68, 56, 0.28);
-  color: var(--no);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition:
-    background-color 150ms ease,
-    color 150ms ease,
-    border-color 150ms ease,
-    transform 180ms var(--spring-snappy);
+  color: var(--no-ink);
+}
+
+.gloss-pill-yes:hover {
+  background: var(--yes-soft-strong);
+  border-color: var(--yes);
 }
 
 .gloss-pill-no:hover {
-  background: var(--no);
+  background: var(--no-soft-strong);
   border-color: var(--no);
-  color: #ffffff;
-  transform: translate3d(0, -1px, 0) scale(1.01);
 }
 
+.gloss-pill-yes:active,
 .gloss-pill-no:active {
-  transform: translate3d(0, 1px, 0) scale(0.965);
+  transform: scale(0.98);
+}
+
+.gloss-pill-yes:focus-visible,
+.gloss-pill-no:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Instant Zero-Delay Touch Response across Mobile & Web */
@@ -355,4 +361,24 @@ button:active:not(:disabled),
 * {
   scrollbar-width: none;
   -ms-overflow-style: none;
+}
+
+/* Set for two frames by applyTheme() so the theme swaps at once instead of animating. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
+/* Phone chrome, X-style: the header slides up while reading and the feed tabs follow it */
+@media (max-width: 1023.98px) {
+  .mobile-chrome-top,
+  .sticky-under-chrome {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[data-chrome-hidden] .mobile-chrome-top {
+    transform: translateY(-100%);
+  }
+  html[data-chrome-hidden] .sticky-under-chrome {
+    transform: translateY(calc(-3.5rem - env(safe-area-inset-top)));
+  }
 }

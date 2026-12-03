@@ -209,7 +209,7 @@ export function PnlCardStudio({
           onClick={copyRef}
           className="gloss-card inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold text-[var(--ink)]"
         >
-          {copied ? <Check className="h-3.5 w-3.5 text-[var(--yes)]" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? <Check className="h-3.5 w-3.5 text-[var(--yes-ink)]" /> : <Copy className="h-3.5 w-3.5" />}
           {copied ? "Copied Link" : `Copy Code: ${referralCode}`}
         </button>
         <a
