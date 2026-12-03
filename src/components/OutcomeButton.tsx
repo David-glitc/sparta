@@ -33,20 +33,20 @@ export function OutcomeButton({
           ? `Buy ${label} at ${priceCents} cents${stakeUsd ? `, $${stakeUsd} pays $${payout}` : ""}`
           : `Back ${label}`
       }
-      className={`${side === "yes" ? "gloss-pill-yes" : "gloss-pill-no"} flex w-full items-center justify-between gap-3 rounded-2xl text-left tabular-nums ${
-        sm ? "min-h-11 px-3.5 py-2" : "min-h-14 px-4 py-2.5"
+      className={`${side === "yes" ? "gloss-pill-yes" : "gloss-pill-no"} flex w-full flex-col justify-center rounded-2xl text-left tabular-nums ${
+        sm ? "min-h-11 px-3 py-2" : "min-h-14 px-3.5 py-2.5"
       } ${className}`}
     >
-      <span className="flex min-w-0 flex-col leading-tight">
+      <span className="flex w-full items-baseline justify-between gap-2 leading-tight">
         <span className={sm ? "text-[14px]" : "text-[15px]"}>{label}</span>
-        {stakeUsd !== undefined && payout !== undefined && (
-          <span className="mt-0.5 truncate text-[12px] font-medium opacity-80">
-            ${stakeUsd} pays ${payout}
-          </span>
+        {priceCents !== undefined && (
+          <span className={sm ? "text-[15px]" : "text-[17px]"}>{priceCents}¢</span>
         )}
       </span>
-      {priceCents !== undefined && (
-        <span className={sm ? "text-[15px]" : "text-[17px]"}>{priceCents}¢</span>
+      {stakeUsd !== undefined && payout !== undefined && (
+        <span className="mt-0.5 truncate text-[12px] font-medium leading-tight opacity-80">
+          ${stakeUsd} pays ${payout}
+        </span>
       )}
     </button>
   );

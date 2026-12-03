@@ -543,7 +543,7 @@ export function SpartaApp({
   return (
     <div className="flex items-start gap-6">
         {/* CENTER COLUMN — Default X-Like Social Feed & Active Views */}
-        <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-24 lg:pb-12">
+        <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-28 lg:pb-12">
           {loading && !feed ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
@@ -587,7 +587,7 @@ export function SpartaApp({
                 </div>
 
                 {/* Inline 1-Click Token, Stake & Live Refresh Flywheel */}
-                <div className="flex items-center gap-1.5">
+                <div className="hidden items-center gap-1.5 sm:flex">
                   <button
                     onClick={() => {
                       playClickSound();
@@ -977,11 +977,11 @@ export function SpartaApp({
                                 className="gloss-surface squircle-md p-3.5 sm:p-4"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex min-w-0 items-center gap-2">
                                     {mt?.status === "live" ? (
                                       <button
                                         onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 font-bold text-[var(--live)] tabular-nums"
+                                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--no-soft)] px-2 py-0.5 font-bold text-[var(--live)] tabular-nums"
                                       >
                                         <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
                                         LIVE {mt.clock}
@@ -994,7 +994,7 @@ export function SpartaApp({
                                     {mt && (
                                       <button
                                         onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums hover:underline"
+                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-[var(--ink)] tabular-nums hover:underline"
                                       >
                                         <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
                                         <span>{formatMatchScoreBadge(mt)}</span>
@@ -1020,7 +1020,7 @@ export function SpartaApp({
                                 <div className="mt-2 flex items-start justify-between gap-2">
                                   <Link
                                     href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                    className="text-left text-[16px] leading-snug font-extrabold tracking-[-0.015em] text-[var(--ink)] transition hover:text-[var(--accent)]"
+                                    className="min-w-0 text-left text-[15px] leading-snug font-bold tracking-[-0.01em] text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[16px]"
                                   >
                                     {mk.question}
                                   </Link>
@@ -1028,15 +1028,16 @@ export function SpartaApp({
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMarketDetail(mk)}
-                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
+                                      className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
                                       title="Quick chart preview"
+                                      aria-label="Quick chart preview"
                                     >
-                                      <BarChart3 className="h-3 w-3" />
-                                      Quick
+                                      <BarChart3 className="h-3.5 w-3.5" />
+                                      <span className="hidden sm:inline">Quick</span>
                                     </button>
                                     <Link
                                       href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                      className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                                      className="hidden h-8 items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white sm:inline-flex"
                                     >
                                       Market
                                       <ArrowUpRight className="h-3 w-3" />
