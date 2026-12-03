@@ -101,6 +101,9 @@ function timeAgo(iso: string): string {
 
 const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
 
+// Background photo per sport for the feed spotlight (files in public/sports). "esports" holds UFC fights.
+const HERO_IMAGE: Record<string, string> = { football: "football", basketball: "basketball", tennis: "tennis", motorsport: "racing", esports: "ufc" };
+
 export function SpartaApp({
   initialTab = "feed",
   initialFeed = null,
@@ -657,57 +660,64 @@ export function SpartaApp({
                 ))}
               </div>
 
-              {/* Spectacular Live Match-Day Spotlight Banner (Top of Feed) */}
+              {/* Spotlight: a market on a game that is live right now if there is one, otherwise the top
+                  market. Everything shown is real: no invented clock, score or teams. */}
               {feed?.markets?.[0] && (() => {
-                const heroMk = feed.markets[0];
-                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : feed.matches[0];
+                const liveMk = feed.markets.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
+                const heroMk = liveMk ?? feed.markets[0];
+                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : undefined;
+                const isLive = heroMt?.status === "live";
                 const heroYes = Math.round(heroMk.yesPrice * 100);
                 const heroNo = Math.round(heroMk.noPrice * 100);
                 return (
                   <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
                     <img
-                      src="/sports/football.jpg"
-                      alt="Live Match Spotlight"
+                      src={`/sports/${HERO_IMAGE[heroMt?.sport ?? "football"]}.jpg`}
+                      alt=""
                       className="absolute inset-0 h-full w-full object-cover opacity-45"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-r from-[#050810]/95 via-[#070C18]/80 to-[#050810]/70" />
+                    <div className="absolute inset-0 bg-[#050810]/80" />
                     <div className="relative z-10 p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
-                          <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
-                          LIVE SPOTLIGHT · {heroMt?.clock || "67'"}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
+                        {isLive ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
+                            <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                            Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">Featured market</span>
+                        )}
                         <Link
                           href={`/app/market/${encodeURIComponent(heroMk.id)}`}
                           className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
                         >
-                          Full Market <ArrowUpRight className="h-3.5 w-3.5" />
+                          Full market <ArrowUpRight className="h-3.5 w-3.5" />
                         </Link>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <ClubBadge
-                          code={heroMt?.home.abbr || "ARS"}
-                          name={heroMt?.home.shortName || "Arsenal"}
-                          sport={heroMt?.sport || "football"}
-                          size={18}
-                          className="[&_span]:text-white"
-                        />
-                        <span className="rounded-xl bg-white/10 px-3 py-1 text-lg font-extrabold tabular-nums backdrop-blur-md">
-                          {heroMt?.home.score !== null && heroMt?.home.score !== undefined
-                            ? `${heroMt.home.score} – ${heroMt.away.score}`
-                            : "2 – 1"}
-                        </span>
-                        <ClubBadge
-                          code={heroMt?.away.abbr || "FCB"}
-                          name={heroMt?.away.shortName || "Bayern Munich"}
-                          sport={heroMt?.sport || "football"}
-                          size={18}
-                          className="[&_span]:text-white"
-                        />
-                      </div>
+                      {heroMt && (
+                        <div className="mt-3 flex items-center justify-between gap-2">
+                          <ClubBadge
+                            code={heroMt.home.abbr}
+                            name={heroMt.home.shortName || heroMt.home.name}
+                            sport={heroMt.sport}
+                            size={18}
+                            className="[&_span]:text-white"
+                          />
+                          <span className="shrink-0 rounded-xl bg-white/10 px-3 py-1 text-[17px] font-semibold tabular-nums">
+                            {formatMatchScoreBadge(heroMt)}
+                          </span>
+                          <ClubBadge
+                            code={heroMt.away.abbr}
+                            name={heroMt.away.shortName || heroMt.away.name}
+                            sport={heroMt.sport}
+                            size={18}
+                            className="[&_span]:text-white"
+                          />
+                        </div>
+                      )}
 
-                      <div className="mt-2.5 text-sm font-extrabold tracking-[-0.015em] text-white sm:text-base">
+                      <div className="mt-3 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white sm:text-[17px]">
                         {heroMk.question}
                       </div>
 
@@ -806,7 +816,7 @@ export function SpartaApp({
               </div>
 
               {/* X-Style Post Composer */}
-              <form onSubmit={handlePublishPost} className="gloss-card squircle-lg p-4">
+              <form onSubmit={handlePublishPost} className="group/composer gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
                     {user ? user.avatarInitials : "AR"}
@@ -820,7 +830,8 @@ export function SpartaApp({
                       placeholder="Drop a match take... tag #Saka, #Arsenal or attach a live market."
                       className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                     />
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {/* Tag suggestions only while writing; the search box above already shows the same tags for browsing. */}
+                    <div className={`mt-1.5 flex-wrap items-center gap-1 ${postBody ? "flex" : "hidden group-focus-within/composer:flex"}`}>
                       {["#Saka", "#Arsenal", "#Tatum", "#Hamilton", "#Alcaraz"].map((chip) => (
                         <button
                           key={chip}
@@ -829,7 +840,7 @@ export function SpartaApp({
                             playClickSound();
                             setPostBody((b) => (b.includes(chip) ? b : `${b.trim()} ${chip} `.trimStart()));
                           }}
-                          className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--accent)]"
+                          className="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--muted)] hover:text-[var(--accent)]"
                         >
                           + {chip}
                         </button>
@@ -1297,15 +1308,8 @@ export function SpartaApp({
 
                     <div className="space-y-2.5">
                       {items.map((m) => {
-                        const linkedMarket =
-                          (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ??
-                          feed?.markets?.[0];
-                        const isFootball = m.sport === "football";
-                        const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
-                        const drawPct = isFootball
-                          ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28)))
-                          : 0;
-                        const awayPct = Math.max(5, 100 - homePct - drawPct);
+                        // Only this match's own market. Falling back to another market would place a bet on a different game.
+                        const linkedMarket = (feed?.markets ?? []).find((mk) => mk.matchId === m.id);
 
                         return (
                           <div
@@ -1359,35 +1363,42 @@ export function SpartaApp({
                               </p>
                             )}
 
-                            {/* 1X2 Football or 2-Way Winner Instant Odds Strip */}
+                            {/* Show the game's own market as it really is: its question, then Yes and No at their
+                                real prices. Matches used to show invented draw and away prices here. */}
                             {linkedMarket && m.status !== "final" && (
-                              <div className={`mt-3 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
-                                <button
-                                  type="button"
-                                  onClick={() => executeOneClickOrder(linkedMarket, "yes")}
-                                  className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                              <div className="mt-3">
+                                <Link
+                                  href={`/app/market/${encodeURIComponent(linkedMarket.id)}`}
+                                  className="line-clamp-2 text-[14px] font-medium leading-snug text-[var(--ink)] hover:underline"
                                 >
-                                  <span className="truncate">{m.home.abbr}</span>
-                                  <span>{homePct}¢</span>
-                                </button>
-                                {isFootball && (
-                                  <button
-                                    type="button"
+                                  {linkedMarket.question}
+                                </Link>
+                                <div className="mt-2 grid grid-cols-2 gap-2">
+                                  <OutcomeButton
+                                    side="yes"
+                                    size="sm"
+                                    priceCents={Math.round(linkedMarket.yesPrice * 100)}
+                                    onClick={() => executeOneClickOrder(linkedMarket, "yes")}
+                                  />
+                                  <OutcomeButton
+                                    side="no"
+                                    size="sm"
+                                    priceCents={Math.round(linkedMarket.noPrice * 100)}
                                     onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                                    className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
-                                  >
-                                    <span>Draw</span>
-                                    <span>{drawPct}¢</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                                  className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                            {!linkedMarket && m.status !== "final" && (
+                              <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
+                                <span className="min-w-0">No market yet</span>
+                                <Link
+                                  href="/app?tab=create"
+                                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border)] px-3 font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
                                 >
-                                  <span className="truncate">{m.away.abbr}</span>
-                                  <span>{awayPct}¢</span>
-                                </button>
+                                  <Plus className="h-3.5 w-3.5" />
+                                  Launch a market
+                                </Link>
                               </div>
                             )}
                           </div>
