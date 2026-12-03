@@ -20,6 +20,6 @@ database_name = "sparta-db"
 database_id = "21af545e-a52e-47a0-ad4b-f532e539752c"
 
 # Sports index ingestion (custom-worker.ts -> POST /api/sports/ingest).
-# Needs the secret: npx wrangler secret put SPORTS_INGEST_SECRET
-[triggers]
-crons = ["* * * * *"]
+# Uncomment when a Cloudflare Workers cron slot is available (Free plan caps at 5 crons/account).
+# [triggers]
+# crons = ["* * * * *"]
