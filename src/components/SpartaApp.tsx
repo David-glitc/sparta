@@ -563,8 +563,8 @@ export function SpartaApp({
           ) : tab === "feed" ? (
             <>
               {/* X-Style Sticky Feed Tabs + Quick 1-Click Bar */}
-              <div className="gloss-card squircle-md sticky top-16 z-30 flex flex-wrap items-center justify-between gap-2 px-3 py-2 lg:top-4">
-                <div className="flex items-center gap-1">
+              <div className="sticky-under-chrome sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-3 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl sm:mx-0 sm:rounded-[20px] sm:border sm:pr-3 lg:top-4">
+                <div role="tablist" aria-label="Feed" className="flex flex-1 items-stretch sm:flex-none">
                   {(
                     [
                       { id: "for-you", label: "For You" },
@@ -574,14 +574,17 @@ export function SpartaApp({
                   ).map((f) => (
                     <button
                       key={f.id}
+                      role="tab"
+                      aria-selected={feedFilter === f.id}
                       onClick={() => setFeedFilter(f.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
-                        feedFilter === f.id
-                          ? "bg-[var(--ink)] text-[var(--bg)]"
-                          : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      className={`relative flex h-12 flex-1 items-center justify-center px-4 text-[15px] transition hover:bg-[var(--surface-2)] sm:flex-none ${
+                        feedFilter === f.id ? "font-semibold text-[var(--ink)]" : "font-medium text-[var(--muted)]"
                       }`}
                     >
                       {f.label}
+                      {feedFilter === f.id && (
+                        <span className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-[var(--accent-2)]" />
+                      )}
                     </button>
                   ))}
                 </div>
@@ -852,7 +855,7 @@ export function SpartaApp({
               </form>
 
               {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
-              <div className="gloss-card squircle-lg divide-y divide-[var(--border)] overflow-hidden">
+              <div className="-mx-3 divide-y divide-[var(--border)] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:mx-0 sm:rounded-[26px] sm:border sm:shadow-[var(--gloss-shadow)]">
                 {filteredPosts.map((post) => {
                   const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
