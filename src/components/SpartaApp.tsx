@@ -64,6 +64,7 @@ import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
 import { LeaderboardView } from "./LeaderboardView";
+import { EquityCurveChart } from "./EquityCurveChart";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -165,6 +166,9 @@ export function SpartaApp({
     xg_oracle: true,
   });
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
+  const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});
+  const [claimableRebateUsd, setClaimableRebateUsd] = useState(14.85);
+  const [portfolioStatusTab, setPortfolioStatusTab] = useState<"open" | "closed">("open");
   const [selectedSeason, setSelectedSeason] = useState<SeasonBanner | null>(null);
 
   // Create Market pre-fill state (for Hot Take -> Market conversion)
@@ -383,11 +387,19 @@ export function SpartaApp({
   };
 
   /**
-   * Send Tip directly from the Feed in USDC or SOL
+   * Send Tip directly from the Feed in USDC or SOL (1% cumulative daily tip fee + rebates)
    */
-  const sendTip = async (toHandle: string, amountUsd: number) => {
+  const sendTip = async (toHandle: string, amountUsd: number, postId?: string) => {
     const amount = payToken === "SOL" ? Number((amountUsd / SOL_PRICE_USD).toFixed(3)) : amountUsd;
     setTipOpenPostId(null);
+    if (postId) {
+      setPostTipBoostUsd((prev) => ({
+        ...prev,
+        [postId]: Number(((prev[postId] ?? 0) + amountUsd).toFixed(2)),
+      }));
+    }
+    const rebateBack = Number((amountUsd * 0.01 * 0.15).toFixed(2));
+    setClaimableRebateUsd((prev) => Number((prev + Math.max(0.02, rebateBack)).toFixed(2)));
     try {
       await fetch("/api/tips", {
         method: "POST",
@@ -396,8 +408,8 @@ export function SpartaApp({
       });
       playTipSound();
       showToast(
-        `Tipped @${toHandle}`,
-        `Sent ${amount} ${payToken} straight from the feed`,
+        `Tipped @${toHandle} · $${amountUsd.toFixed(2)}`,
+        `99% to creator · 1% daily tip fee · +$${Math.max(0.02, rebateBack).toFixed(2)} rebate`,
         "gold"
       );
       await loadFeed();
@@ -1143,37 +1155,63 @@ export function SpartaApp({
                           </span>
                         </button>
 
-                        {/* Tip Button + Inline Popover */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[var(--gold)] transition hover:bg-[var(--gold-soft)]"
-                          >
-                            <Coins className="h-4 w-4" />
-                            <span>Tip</span>
-                          </button>
-
-                          {tipOpenPostId === post.id && (
-                            <div className="gloss-card squircle-md absolute bottom-9 right-0 z-20 flex items-center gap-1.5 p-2">
-                              <span className="px-1 text-[11px] font-bold text-[var(--muted)]">
-                                {payToken}:
+                        {/* Tip Button + Live USD Tipped & Post Earnings Pill + Popover */}
+                        {(() => {
+                          const baseTipUsd = Math.max(12, Math.round(post.likes * 0.65));
+                          const totalTippedUsd = baseTipUsd + (postTipBoostUsd[post.id] ?? 0);
+                          const marketCreatorUsd = post.taggedMarketIds.reduce((s, mid) => {
+                            const mk = marketMap.get(mid);
+                            return s + (mk ? mk.volume24h * 0.001 : 0);
+                          }, 0);
+                          const postEarnUsd = Number(
+                            (totalTippedUsd * 0.99 + marketCreatorUsd).toFixed(2)
+                          );
+                          return (
+                            <div className="relative flex items-center gap-1.5">
+                              <span
+                                className="hidden items-center gap-1 rounded-lg bg-[#E6F7EF] px-2 py-1 text-[11px] font-extrabold text-[#008A4F] tabular-nums sm:inline-flex dark:bg-[#0E2A22] dark:text-[#10D87E]"
+                                title="Net post earnings (99% tips + 0.1% creator market volume)"
+                              >
+                                +${postEarnUsd.toFixed(0)}
                               </span>
-                              {[1, 5, 10].map((amt) => (
-                                <button
-                                  key={amt}
-                                  type="button"
-                                  onClick={() => sendTip(post.authorHandle, amt)}
-                                  className="gloss-surface rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)] hover:border-[var(--gold)] tabular-nums"
-                                >
-                                  {formatStakeChip(amt)}
-                                </button>
-                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] tabular-nums transition hover:brightness-95 dark:bg-[#2A200D] dark:text-[#F5B23B]"
+                                title="Tip author · 1% cumulative daily tip fee · Earn USDC rebates"
+                              >
+                                <Coins className="h-3.5 w-3.5" />
+                                <span>${totalTippedUsd.toFixed(0)}</span>
+                              </button>
+
+                              {tipOpenPostId === post.id && (
+                                <div className="absolute right-0 bottom-10 z-20 w-60 rounded-2xl border border-[#E4E7EC] bg-white p-3 shadow-xl dark:border-[#232A3E] dark:bg-[#11141E]">
+                                  <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0C1220] dark:text-white">
+                                    <span>Tip @{post.authorHandle}</span>
+                                    <span className="text-[#6C778C] dark:text-[#7E879E]">{payToken}</span>
+                                  </div>
+                                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                                    {[1, 5, 10, 25].map((amt) => (
+                                      <button
+                                        key={amt}
+                                        type="button"
+                                        onClick={() => sendTip(post.authorHandle, amt, post.id)}
+                                        className="rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] py-1.5 text-xs font-extrabold text-[#0C1220] tabular-nums transition hover:border-[#F5B23B] hover:bg-[#FFF4DE] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#2A200D] dark:hover:text-[#F5B23B]"
+                                      >
+                                        ${amt}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <div className="mt-2 text-[10px] font-semibold leading-snug text-[#6C778C] dark:text-[#7E879E]">
+                                    99% to creator · 1% cumulative daily tip fee · 15% fee rebate back in USDC
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          );
+                        })()}
 
                         <button
                           type="button"
@@ -1407,90 +1445,248 @@ export function SpartaApp({
             />
           ) : tab === "portfolio" ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
+              {/* Top Portfolio Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                    Your Active Positions
+                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[#0C1220] dark:text-white">
+                    Portfolio
                   </h1>
-                  <p className="text-xs text-[var(--muted)]">
-                    Hold to full-time settlement or lock in profit early with 1-click Cash Out.
+                  <p className="text-xs font-medium text-[#6C778C] dark:text-[#7E879E]">
+                    Live equity curve, USDC cash, daily fee rebates &amp; open positions.
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-extrabold text-[var(--yes)] tabular-nums">
-                  Available: ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                </span>
+                <Link
+                  href="/app/profile"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:bg-[#11141E] dark:text-white dark:hover:bg-[#1A2032]"
+                >
+                  Full Profile &amp; PnL Card
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-              {feed && feed.positions.length > 0 ? (
-                <div className="space-y-3">
-                  {feed.positions.map((p) => (
-                    <div key={p.id} className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-4 p-4">
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/app/market/${encodeURIComponent(p.marketId)}`}
-                          className="text-sm font-extrabold text-[var(--ink)] hover:text-[var(--accent)]"
-                        >
-                          {p.marketQuestion}
-                        </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--muted)] tabular-nums">
-                          <span className={p.outcome === "yes" ? "text-[var(--yes)]" : "text-[var(--no)]"}>
-                            {p.outcome.toUpperCase()} · {p.shares.toFixed(1)} shares
-                          </span>
-                          <span>Entry {(p.avgEntryPrice * 100).toFixed(0)}¢</span>
-                          <span>Now {(p.currentPrice * 100).toFixed(0)}¢</span>
-                        </div>
+
+              {/* 1. Interactive fomo.family-style Equity & PnL Curve */}
+              <EquityCurveChart
+                currentValueUsd={Number(
+                  (
+                    userBalanceUsd +
+                    (feed?.positions ?? []).reduce((s, p) => s + p.marketValueUsd, 0)
+                  ).toFixed(2)
+                )}
+                subtitle="24h portfolio PnL"
+              />
+
+              {/* 2. Solid Total Cash & Daily Rebates Card */}
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#F3F5FA] text-base font-extrabold text-[#0C1220] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white">
+                      $
+                    </div>
+                    <div className="tabular-nums">
+                      <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
+                        Total cash
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right tabular-nums">
-                          <div className="text-base font-extrabold text-[var(--ink)]">
-                            ${p.marketValueUsd.toFixed(2)}
-                          </div>
-                          <div
-                            className={`text-xs font-bold ${
-                              p.unrealizedPnlUsd >= 0 ? "text-[var(--yes)]" : "text-[var(--no)]"
-                            }`}
-                          >
-                            {p.unrealizedPnlUsd >= 0 ? "+" : ""}${p.unrealizedPnlUsd.toFixed(2)}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCashOutPosition(p)}
-                          className="gloss-surface rounded-full px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] transition hover:bg-[var(--yes)] hover:text-white"
-                        >
-                          Cash Out
-                        </button>
+                      <div className="text-xl font-extrabold text-[#0C1220] dark:text-white">
+                        ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </div>
-                  ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        showToast("Withdraw", "Connect wallet to withdraw USDC to Solana", "accent");
+                      }}
+                      className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-4 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#232B42]"
+                    >
+                      Withdraw
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playFillSound();
+                        setUserBalanceUsd((v) => Number((v + 100).toFixed(2)));
+                        showToast("Deposited $100.00", "Added to your SPARTA USDC balance", "yes");
+                      }}
+                      className="rounded-xl bg-[#4F7DF3] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                    >
+                      Deposit
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <div className="gloss-card squircle-lg p-8 text-center">
-                  <Zap className="mx-auto h-7 w-7 text-[var(--accent)]" />
-                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">No open positions yet</p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    Tap YES or NO on any post in the feed for an instant 1-click fill.
-                  </p>
+
+                {/* Daily Rebates + 1% Cumulative Daily Tip Fee Bar */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F3F5FA] px-3.5 py-2.5 dark:bg-[#0B0D14]">
+                  <div className="tabular-nums">
+                    <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
+                      Daily Fee Rebates · 15% Tier (1% cumulative daily tip fee)
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-[#00B86B] dark:text-[#10D87E]">
+                      +${claimableRebateUsd.toFixed(2)} USDC claimable
+                    </div>
+                  </div>
                   <button
-                    onClick={() => setTab("feed")}
-                    className="gloss-cta mt-4 rounded-full px-5 py-2 text-xs font-bold"
+                    type="button"
+                    disabled={claimableRebateUsd <= 0}
+                    onClick={() => {
+                      if (claimableRebateUsd <= 0) return;
+                      playTipSound();
+                      const amt = claimableRebateUsd;
+                      setUserBalanceUsd((v) => Number((v + amt).toFixed(2)));
+                      setClaimableRebateUsd(0);
+                      showToast("Rebate Claimed", `+$${amt.toFixed(2)} USDC added to cash balance`, "yes");
+                    }}
+                    className="rounded-lg bg-[#10D87E] px-3.5 py-1.5 text-xs font-extrabold text-[#06150E] transition hover:brightness-110 disabled:opacity-40"
                   >
-                    Go to Feed
+                    {claimableRebateUsd > 0 ? "Claim Rebate" : "Claimed ✓"}
                   </button>
                 </div>
-              )}
+              </div>
+
+              {/* 3. Solid Your Positions Table Card */}
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E4E7EC] dark:border-[#1E2332]">
+                  <h2 className="text-sm font-extrabold text-[#0C1220] dark:text-white">
+                    Your positions
+                  </h2>
+                  <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] p-0.5 dark:border-[#232A3E] dark:bg-[#0B0D14]">
+                    {(["open", "closed"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setPortfolioStatusTab(st);
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
+                          portfolioStatusTab === st
+                            ? "bg-[#0C1220] text-white dark:bg-[#232A3E] dark:text-white"
+                            : "text-[#6C778C] dark:text-[#7E879E]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {portfolioStatusTab === "open" ? (
+                  feed && feed.positions.length > 0 ? (
+                    <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
+                      {feed.positions.map((p) => (
+                        <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/app/market/${encodeURIComponent(p.marketId)}`}
+                              className="text-sm font-extrabold text-[#0C1220] hover:text-[#4F7DF3] dark:text-white"
+                            >
+                              {p.marketQuestion}
+                            </Link>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums">
+                              <span
+                                className={
+                                  p.outcome === "yes"
+                                    ? "text-[#00B86B] dark:text-[#10D87E]"
+                                    : "text-[#F04438] dark:text-[#FF5A52]"
+                                }
+                              >
+                                {p.outcome.toUpperCase()} · {p.shares.toFixed(1)} shares
+                              </span>
+                              <span className="text-[#6C778C] dark:text-[#7E879E]">
+                                Entry {(p.avgEntryPrice * 100).toFixed(0)}¢ → Now {(p.currentPrice * 100).toFixed(0)}¢
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right tabular-nums">
+                              <div className="text-base font-extrabold text-[#0C1220] dark:text-white">
+                                ${p.marketValueUsd.toFixed(2)}
+                              </div>
+                              <div
+                                className={`text-xs font-extrabold ${
+                                  p.unrealizedPnlUsd >= 0
+                                    ? "text-[#00B86B] dark:text-[#10D87E]"
+                                    : "text-[#F04438] dark:text-[#FF5A52]"
+                                }`}
+                              >
+                                {p.unrealizedPnlUsd >= 0 ? "+" : "-"}${Math.abs(p.unrealizedPnlUsd).toFixed(2)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCashOutPosition(p)}
+                              className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-3.5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#10D87E] hover:text-[#06150E] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#10D87E] dark:hover:text-[#06150E]"
+                            >
+                              Cash Out
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-10 text-center">
+                      <Zap className="mx-auto h-7 w-7 text-[#4F7DF3]" />
+                      <p className="mt-2 text-sm font-extrabold text-[#0C1220] dark:text-white">
+                        No open positions yet
+                      </p>
+                      <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
+                        Tap YES or NO on any post in the feed for an instant 1-click fill.
+                      </p>
+                      <button
+                        onClick={() => setTab("feed")}
+                        className="mt-4 rounded-xl bg-[#4F7DF3] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                      >
+                        Go to Feed
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
+                    <div className="flex items-center justify-between gap-3 py-3.5">
+                      <div>
+                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">
+                          Real Madrid Over 1.5 Team Goals
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-[#00B86B] dark:text-[#10D87E] tabular-nums">
+                          YES · Settled at 100¢ · 210 shares
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">$210.00</div>
+                        <div className="text-xs font-extrabold text-[#00B86B] dark:text-[#10D87E]">+$79.80</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : tab === "rewards" ? (
             <div className="space-y-4">
-              <div className="gloss-card squircle-lg p-6">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold-soft)] px-3 py-1 text-xs font-bold text-[var(--gold)]">
-                  <Award className="h-3.5 w-3.5" /> Creator Rewards
-                </span>
-                <h1 className="mt-3 text-2xl font-extrabold text-[var(--ink)]">
-                  Earn 0.1% on every trade your markets bring.
-                </h1>
-                <p className="mt-1 text-sm text-[var(--ink-2)]">
-                  Paid weekly in USDC straight to your wallet. No follower minimum required.
-                </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] dark:bg-[#2A200D] dark:text-[#F5B23B]">
+                    <Award className="h-3.5 w-3.5" /> 0.1% Creator Markets
+                  </span>
+                  <h1 className="mt-3 text-xl font-extrabold text-[#0C1220] dark:text-white">
+                    Earn 0.1% on every trade your markets bring.
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6C778C] dark:text-[#7E879E]">
+                    Paid weekly in USDC straight to your wallet. No follower minimum required.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E6F7EF] px-2.5 py-1 text-[11px] font-extrabold text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]">
+                    <Coins className="h-3.5 w-3.5" /> 1% Daily Tip Fee &amp; Rebates
+                  </span>
+                  <h2 className="mt-3 text-xl font-extrabold text-[#0C1220] dark:text-white">
+                    99% net tips + up to 25% daily USDC rebates.
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6C778C] dark:text-[#7E879E]">
+                    SPARTA takes 1% of cumulative daily tips and pays daily fee rebates back to active traders &amp; tippers.
+                  </p>
+                </div>
               </div>
               <div className="space-y-3">
                 {(feed?.accruals ?? []).map((acc) => (
