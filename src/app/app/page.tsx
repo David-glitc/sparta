@@ -3,6 +3,8 @@ import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
 import { rankMarkets } from "@/lib/ranking";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
+import { fetchPostsFromD1 } from "@/lib/d1";
+import { SocialPost } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -12,19 +14,43 @@ export default async function AppRoutePage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const params = await searchParams;
-  const validTabs = ["feed", "matches", "create", "portfolio", "rewards", "settings"] as const;
+  const validTabs = ["feed", "matches", "leaderboard", "create", "portfolio", "rewards", "settings"] as const;
   const initialTab = validTabs.includes(params.tab as (typeof validTabs)[number])
     ? (params.tab as (typeof validTabs)[number])
     : "feed";
 
-  // Instant Twitter/X-like SSR feed: zero blank skeleton on first paint
-  const matches = await fetchLiveSportsMatches();
+  // Instant Twitter/X-like SSR feed merged with live D1 posts
+  const [matches, d1Rows] = await Promise.all([fetchLiveSportsMatches(), fetchPostsFromD1()]);
   const state = getSpartaState();
   const rankedMarkets = rankMarkets(state.markets, matches);
+
+  const seen = new Set<string>();
+  const mergedPosts: SocialPost[] = [];
+  for (const r of d1Rows) {
+    seen.add(r.id);
+    let tagged: string[] = [];
+    try { tagged = JSON.parse(r.tagged_markets || "[]"); } catch { tagged = []; }
+    mergedPosts.push({
+      id: r.id,
+      authorHandle: r.author_handle,
+      authorName: r.author_name,
+      authorTier: "Verified",
+      brierScore: 0.16,
+      body: r.body,
+      taggedMarketIds: tagged,
+      likes: r.likes ?? 1,
+      replies: 0,
+      createdAt: r.created_at,
+    });
+  }
+  for (const s of state.posts) {
+    if (!seen.has(s.id)) mergedPosts.push(s);
+  }
+
   const initialFeed: FeedPayload = {
     matches,
     markets: rankedMarkets,
-    posts: state.posts,
+    posts: mergedPosts,
     positions: state.positions,
     accruals: state.accruals,
     alerts: state.alerts.slice(0, 20),

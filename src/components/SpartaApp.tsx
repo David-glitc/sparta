@@ -3,7 +3,40 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, Award, BarChart2, Bell, CheckCircle, ChevronsLeft, ChevronsRight, Compass, CreditCard, DollarSign, EyeOff, Flame, Heart, MessageCircle, Moon, Plus, Radio, Repeat, Send, Settings, Share2, Shield, Sliders, Star, Sun, TrendingUp, UserPlus, Zap } from "@/components/icons";
+import {
+  ArrowUpRight,
+  Award,
+  BadgeCheck,
+  BarChart3,
+  Bell,
+  CheckCircle2,
+  Coins,
+  Compass,
+  EyeOff,
+  Flame,
+  Heart,
+  MessageCircle,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Radio,
+  RefreshCw,
+  Repeat2,
+  Search,
+  Send,
+  Settings,
+  Share2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  TrendingUp,
+  Trophy,
+  UserPlus,
+  Wallet,
+  Zap,
+} from "lucide-react";
 import {
   AlertItem,
   CreatorAccrual,
@@ -30,6 +63,10 @@ import { PackAvatar } from "./AvatarPacks";
 import type { OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import { formatMatchScoreBadge } from "@/lib/sports-format";
+import { playClickSound, playFillSound, playRefreshSound, playTipSound } from "@/lib/sound";
+import { LeaderboardView } from "./LeaderboardView";
+import { EquityCurveChart } from "./EquityCurveChart";
 
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -58,7 +95,7 @@ const CreateMarketFlow = dynamic(
   { ssr: false }
 );
 
-type AppTab = "feed" | "matches" | "create" | "portfolio" | "rewards" | "settings";
+type AppTab = "feed" | "matches" | "leaderboard" | "create" | "portfolio" | "rewards" | "settings";
 type FeedFilter = "for-you" | "hot-takes" | "live";
 type PayToken = "USDC" | "SOL";
 
@@ -94,6 +131,7 @@ export function SpartaApp({
   }, [initialTab]);
   const [feedFilter, setFeedFilter] = useState<FeedFilter>("for-you");
   const [sportFilter, setSportFilter] = useState<"all" | "football" | "basketball" | "motorsport" | "tennis" | "esports">("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [dark, setDark] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -115,6 +153,7 @@ export function SpartaApp({
   // Data (hydrated instantly from SSR initialFeed — zero blank skeleton flash!)
   const [feed, setFeed] = useState<FeedPayload | null>(initialFeed);
   const [loading, setLoading] = useState(!initialFeed);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(null);
   const [selectedMarketDetail, setSelectedMarketDetail] = useState<Market | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -130,6 +169,9 @@ export function SpartaApp({
     xg_oracle: true,
   });
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
+  const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});
+  const [claimableRebateUsd, setClaimableRebateUsd] = useState(14.85);
+  const [portfolioStatusTab, setPortfolioStatusTab] = useState<"open" | "closed">("open");
   const [selectedSeason, setSelectedSeason] = useState<SeasonBanner | null>(null);
 
   // Create Market pre-fill state (for Hot Take -> Market conversion)
@@ -150,6 +192,8 @@ export function SpartaApp({
   useEffect(() => {
     setDark(document.documentElement.classList.contains("dark"));
     try {
+      const qParam = new URLSearchParams(window.location.search).get("q");
+      if (qParam) setSearchQuery(qParam);
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
       const savedOnb = localStorage.getItem("sparta_onboarding_v1");
@@ -251,8 +295,25 @@ export function SpartaApp({
         return p.taggedMarketIds.some((mid) => marketMap.get(mid)?.sport === sportFilter);
       });
     }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter((p) => {
+        const hay = [
+          p.body,
+          p.authorHandle,
+          p.authorName,
+          ...p.taggedMarketIds.map((mid) => {
+            const mk = marketMap.get(mid);
+            return mk ? `${mk.question} ${mk.league}` : "";
+          }),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      });
+    }
     return list;
-  }, [feed?.posts, feedFilter, sportFilter, marketMap]);
+  }, [feed?.posts, feedFilter, sportFilter, searchQuery, marketMap]);
 
   const handleCashOutPosition = async (pos: Position) => {
     const idemKey = `sparta_sell_${pos.id}_${Date.now()}`;
@@ -317,6 +378,7 @@ export function SpartaApp({
           ? `${(defaultStakeUsd / SOL_PRICE_USD).toFixed(3)} SOL`
           : `$${defaultStakeUsd} USDC`;
 
+      playFillSound();
       showToast(
         `Instant Fill · ${outcome.toUpperCase()} @ ${(data.averagePrice * 100).toFixed(0)}¢`,
         `${displayAmount} → ${Number(data.shares).toFixed(1)} shares · Max win $${Number(data.shares).toFixed(2)}`,
@@ -347,20 +409,29 @@ export function SpartaApp({
   };
 
   /**
-   * Send Tip directly from the Feed in USDC or SOL
+   * Send Tip directly from the Feed in USDC or SOL (1% cumulative daily tip fee + rebates)
    */
-  const sendTip = async (toHandle: string, amountUsd: number) => {
+  const sendTip = async (toHandle: string, amountUsd: number, postId?: string) => {
     const amount = payToken === "SOL" ? Number((amountUsd / SOL_PRICE_USD).toFixed(3)) : amountUsd;
     setTipOpenPostId(null);
+    if (postId) {
+      setPostTipBoostUsd((prev) => ({
+        ...prev,
+        [postId]: Number(((prev[postId] ?? 0) + amountUsd).toFixed(2)),
+      }));
+    }
+    const rebateBack = Number((amountUsd * 0.01 * 0.15).toFixed(2));
+    setClaimableRebateUsd((prev) => Number((prev + Math.max(0.02, rebateBack)).toFixed(2)));
     try {
       await fetch("/api/tips", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ toHandle, amount, token: payToken }),
       });
+      playTipSound();
       showToast(
-        `Tipped @${toHandle}`,
-        `Sent ${amount} ${payToken} straight from the feed`,
+        `Tipped @${toHandle} · $${amountUsd.toFixed(2)}`,
+        `99% to creator · 1% daily tip fee · +$${Math.max(0.02, rebateBack).toFixed(2)} rebate`,
         "gold"
       );
       await loadFeed();
@@ -442,7 +513,7 @@ export function SpartaApp({
     { id: "feed", label: "Feed", icon: Compass },
     { id: "matches", label: "Live Matches", icon: Radio },
     { id: "create", label: "Create Market", icon: Flame },
-    { id: "portfolio", label: "Portfolio", icon: CreditCard },
+    { id: "portfolio", label: "Portfolio", icon: Wallet },
     { id: "rewards", label: "Creator Rewards", icon: Award },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -509,10 +580,28 @@ export function SpartaApp({
                   ))}
                 </div>
 
-                {/* Inline 1-Click Token & Stake Pill */}
+                {/* Inline 1-Click Token, Stake & Live Refresh Flywheel */}
                 <div className="flex items-center gap-1.5">
                   <button
-                    onClick={() => setPayToken(payToken === "USDC" ? "SOL" : "USDC")}
+                    type="button"
+                    onClick={async () => {
+                      playRefreshSound();
+                      setRefreshing(true);
+                      await loadFeed();
+                      setTimeout(() => setRefreshing(false), 450);
+                      showToast("Odds Refreshed", "Synced latest live prices & scores", "accent");
+                    }}
+                    className="gloss-surface inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--accent)]"
+                    title="Refresh live odds"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${refreshing ? "animate-spin text-[var(--accent)]" : ""}`} />
+                    <span className="hidden sm:inline">Live</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      playClickSound();
+                      setPayToken(payToken === "USDC" ? "SOL" : "USDC");
+                    }}
                     className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)]"
                     title="Switch payment token"
                   >
@@ -567,6 +656,83 @@ export function SpartaApp({
                 ))}
               </div>
 
+              {/* Spectacular Live Match-Day Spotlight Banner (Top of Feed) */}
+              {feed?.markets?.[0] && (() => {
+                const heroMk = feed.markets[0];
+                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : feed.matches[0];
+                const heroYes = Math.round(heroMk.yesPrice * 100);
+                const heroNo = Math.round(heroMk.noPrice * 100);
+                return (
+                  <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
+                    <img
+                      src="/sports/football.jpg"
+                      alt="Live Match Spotlight"
+                      className="absolute inset-0 h-full w-full object-cover opacity-45"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#050810]/95 via-[#070C18]/80 to-[#050810]/70" />
+                    <div className="relative z-10 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
+                          <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                          LIVE SPOTLIGHT · {heroMt?.clock || "67'"}
+                        </span>
+                        <Link
+                          href={`/app/market/${encodeURIComponent(heroMk.id)}`}
+                          className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
+                        >
+                          Full Market <ArrowUpRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <ClubBadge
+                          code={heroMt?.home.abbr || "ARS"}
+                          name={heroMt?.home.shortName || "Arsenal"}
+                          sport={heroMt?.sport || "football"}
+                          size={18}
+                          className="[&_span]:text-white"
+                        />
+                        <span className="rounded-xl bg-white/10 px-3 py-1 text-lg font-extrabold tabular-nums backdrop-blur-md">
+                          {heroMt?.home.score !== null && heroMt?.home.score !== undefined
+                            ? `${heroMt.home.score} – ${heroMt.away.score}`
+                            : "2 – 1"}
+                        </span>
+                        <ClubBadge
+                          code={heroMt?.away.abbr || "FCB"}
+                          name={heroMt?.away.shortName || "Bayern Munich"}
+                          sport={heroMt?.sport || "football"}
+                          size={18}
+                          className="[&_span]:text-white"
+                        />
+                      </div>
+
+                      <div className="mt-2.5 text-sm font-extrabold tracking-[-0.015em] text-white sm:text-base">
+                        {heroMk.question}
+                      </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => executeOneClickOrder(heroMk, "yes")}
+                          className="squircle-sm flex items-center justify-between bg-emerald-500/20 px-3.5 py-2.5 text-xs font-extrabold text-emerald-300 ring-1 ring-emerald-400/30 backdrop-blur-md transition hover:bg-emerald-500 hover:text-white tabular-nums sm:text-sm"
+                        >
+                          <span>⚡ YES · {formatStakeChip(defaultStakeUsd)}</span>
+                          <span>{heroYes}¢</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => executeOneClickOrder(heroMk, "no")}
+                          className="squircle-sm flex items-center justify-between bg-rose-500/20 px-3.5 py-2.5 text-xs font-extrabold text-rose-300 ring-1 ring-rose-400/30 backdrop-blur-md transition hover:bg-rose-500 hover:text-white tabular-nums sm:text-sm"
+                        >
+                          <span>⚡ NO · {formatStakeChip(defaultStakeUsd)}</span>
+                          <span>{heroNo}¢</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Visual Live Seasons Banner Strip (Top 5 Sports — Click to Browse Past & Upcoming!) */}
               <div className="flex gap-2.5 overflow-x-auto pb-1">
                 {LIVE_SEASONS.map((s) => (
@@ -593,6 +759,59 @@ export function SpartaApp({
                 ))}
               </div>
 
+              {/* Global Search + Clickable Player & Club Tag Bar */}
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-xs">
+                <div className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
+                  <Search className="h-4 w-4 shrink-0 text-[var(--muted)]" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search players, clubs, fixtures, or #tags (e.g. Saka, Arsenal, Tatum)..."
+                    className="w-full bg-transparent text-xs font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSearchQuery("");
+                      }}
+                      className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--muted)] hover:text-[var(--ink)]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {["Saka", "Arsenal", "Tatum", "Hamilton", "Alcaraz", "Topuria"].map((tag) => {
+                    const active = searchQuery.toLowerCase() === tag.toLowerCase();
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setSearchQuery(active ? "" : tag);
+                        }}
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-extrabold transition ${
+                          active
+                            ? "border-[#4F7DF3] bg-[#4F7DF3] text-white"
+                            : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:border-[#4F7DF3]"
+                        }`}
+                      >
+                        #{tag}
+                      </button>
+                    );
+                  })}
+                  {searchQuery && (
+                    <span className="ml-auto text-[11px] font-bold text-[var(--accent)] tabular-nums">
+                      {filteredPosts.length} match{filteredPosts.length === 1 ? "" : "es"}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* X-Style Post Composer */}
               <form onSubmit={handlePublishPost} className="gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
@@ -605,9 +824,24 @@ export function SpartaApp({
                       value={postBody}
                       onChange={(e) => setPostBody(e.target.value)}
                       maxLength={500}
-                      placeholder="Drop a match take... attach a live market or let fans bet on your call."
+                      placeholder="Drop a match take... tag #Saka, #Arsenal or attach a live market."
                       className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                     />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                      {["#Saka", "#Arsenal", "#Tatum", "#Hamilton", "#Alcaraz"].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setPostBody((b) => (b.includes(chip) ? b : `${b.trim()} ${chip} `.trimStart()));
+                          }}
+                          className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] hover:text-[var(--accent)]"
+                        >
+                          + {chip}
+                        </button>
+                      ))}
+                    </div>
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
                       <select
                         value={taggedMarketId}
@@ -634,91 +868,79 @@ export function SpartaApp({
                 </div>
               </form>
 
-              {/* X-Style Social Feed Stream */}
-              <div className="space-y-4">
+              {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
+              <div className="gloss-card squircle-lg divide-y divide-[var(--border)] overflow-hidden">
                 {filteredPosts.map((post) => {
                   const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
+                  const postAvatarId =
+                    post.authorHandle === "xg_oracle"
+                      ? "av-1"
+                      : post.authorHandle === "touchline"
+                        ? "av-2"
+                        : post.authorHandle === "courtside_maya"
+                          ? "av-3"
+                          : post.authorHandle === "grid_intel"
+                            ? "av-4"
+                            : "av-5";
 
                   return (
-                    <article key={post.id} className="gloss-card squircle-lg p-4 sm:p-5">
-                      {/* Post Header with Verified Badge, Follow Button & Private Winnings */}
+                    <article key={post.id} className="p-3.5 transition hover:bg-[var(--surface-2)]/30 sm:p-5">
+                      {/* Compact Author Header with HD 3D Avatar */}
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-3)] text-xs font-extrabold text-[var(--ink)]">
-                            {post.authorName
-                              .split(/\s+/)
-                              .map((s) => s[0])
-                              .join("")
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-1 text-sm font-bold text-[var(--ink)]">
+                          <Link href={`/u/${encodeURIComponent(post.authorHandle)}`}>
+                            <PackAvatar packId={postAvatarId} size={38} />
+                          </Link>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--ink)] sm:text-sm">
                               <Link
                                 href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="hover:text-[var(--accent)] hover:underline"
+                                className="truncate hover:text-[var(--accent)]"
                               >
                                 {post.authorName}
                               </Link>
-                              {post.authorTier !== "Open" && (
-                                <CheckCircle className="h-4 w-4 text-[var(--accent)]" />
-                              )}
                               <Link
                                 href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+                                className="truncate font-medium text-[var(--muted)]"
                               >
                                 @{post.authorHandle}
                               </Link>
                             </div>
                             <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--muted)]">
-                              <span className="tabular-nums">
-                                {post.authorHandle === "touchline"
-                                  ? "14.2k"
-                                  : post.authorHandle === "xg_oracle"
-                                    ? "28.9k"
-                                    : "6.4k"}{" "}
-                                followers
-                              </span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  playClickSound();
                                   setFollowedHandles((prev) => ({
                                     ...prev,
                                     [post.authorHandle]: !prev[post.authorHandle],
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
                                   followedHandles[post.authorHandle]
                                     ? "bg-[var(--surface-2)] text-[var(--ink-2)]"
                                     : "bg-[var(--accent-soft)] text-[var(--accent)]"
                                 }`}
                               >
-                                {!followedHandles[post.authorHandle] && (
-                                  <UserPlus className="h-2.5 w-2.5" />
-                                )}
-                                {followedHandles[post.authorHandle] ? "Following" : "Follow"}
+                                {followedHandles[post.authorHandle] ? "Following" : "+ Follow"}
                               </button>
                             </div>
                           </div>
                         </div>
 
                         {post.positionBadge && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--yes)] tabular-nums"
-                            title="Winnings and stake size are private by default"
-                          >
-                            Backed {post.positionBadge.outcome.toUpperCase()} @{" "}
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-[10px] font-extrabold text-[var(--yes)] tabular-nums sm:text-[11px]">
+                            {post.positionBadge.outcome.toUpperCase()} @{" "}
                             {Math.round(post.positionBadge.entryPrice * 100)}¢
-                            <EyeOff className="h-3 w-3 opacity-70" />
                           </span>
                         )}
                       </div>
 
-                      {/* Post Body — Clickable to Full Post Detail & Comments */}
+                      {/* Post Body — Tighter Mobile Typography */}
                       <Link
                         href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-3 block text-[15px] leading-relaxed text-[var(--ink)] transition hover:text-[var(--accent)]"
+                        className="mt-2.5 block text-[14px] leading-snug text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[15px]"
                       >
                         {post.body}
                       </Link>
@@ -727,7 +949,7 @@ export function SpartaApp({
                       {isHotTakeWithoutMarket && (
                         <div className="gloss-surface squircle-md mt-3.5 flex flex-wrap items-center justify-between gap-3 p-3.5">
                           <div className="flex items-center gap-2">
-                            <Star className="h-4 w-4 shrink-0 text-[var(--gold)]" />
+                            <Sparkles className="h-4 w-4 shrink-0 text-[var(--gold)]" />
                             <div>
                               <div className="text-xs font-bold text-[var(--ink)]">
                                 Hot take without a market yet
@@ -786,11 +1008,7 @@ export function SpartaApp({
                                         className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums hover:underline"
                                       >
                                         <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
-                                        <span>
-                                          {mt.home.score !== null
-                                            ? `${mt.home.score}–${mt.away.score}`
-                                            : "vs"}
-                                        </span>
+                                        <span>{formatMatchScoreBadge(mt)}</span>
                                         <ClubBadge code={mt.away.abbr} name={mt.away.shortName || mt.away.name} sport={mt.sport} size={20} />
                                       </button>
                                     )}
@@ -824,7 +1042,7 @@ export function SpartaApp({
                                       className="inline-flex items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
                                       title="Quick chart preview"
                                     >
-                                      <BarChart2 className="h-3 w-3" />
+                                      <BarChart3 className="h-3 w-3" />
                                       Quick
                                     </button>
                                     <Link
@@ -837,24 +1055,51 @@ export function SpartaApp({
                                   </div>
                                 </div>
 
-                                {/* Visual Crowd Probability Split Bar + 24h Momentum */}
-                                <div className="mt-3 space-y-1">
-                                  <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                                    <span className="text-[var(--yes)]">
-                                      YES {yesPct}%{" "}
-                                      <span className="opacity-75">
-                                        ({mk.priceChange24h >= 0 ? "+" : ""}
-                                        {Math.round(mk.priceChange24h * 100)}¢)
+                                {/* Visual Crowd Probability Split Bar + Mini Live Sparkline */}
+                                <div className="mt-3 flex items-center gap-3">
+                                  <div className="min-w-0 flex-1 space-y-1">
+                                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
+                                      <span className="text-[var(--yes)]">
+                                        YES {yesPct}%{" "}
+                                        <span className="opacity-75">
+                                          ({mk.priceChange24h >= 0 ? "+" : ""}
+                                          {Math.round(mk.priceChange24h * 100)}¢)
+                                        </span>
                                       </span>
-                                    </span>
-                                    <span className="text-[var(--no)]">NO {noPct}%</span>
+                                      <span className="text-[var(--no)]">NO {noPct}%</span>
+                                    </div>
+                                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
+                                      <div
+                                        className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
+                                        style={{ width: `${yesPct}%` }}
+                                      />
+                                    </div>
                                   </div>
-                                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
-                                    <div
-                                      className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
-                                      style={{ width: `${yesPct}%` }}
-                                    />
-                                  </div>
+                                  {mk.sparkline.length > 2 && (() => {
+                                    const pts = mk.sparkline;
+                                    const minS = Math.min(...pts);
+                                    const maxS = Math.max(...pts);
+                                    const rng = Math.max(0.05, maxS - minS);
+                                    const d = pts
+                                      .map((v, i) => {
+                                        const px = (i / (pts.length - 1)) * 64;
+                                        const py = 20 - ((v - minS) / rng) * 16;
+                                        return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
+                                      })
+                                      .join(" ");
+                                    return (
+                                      <svg width="64" height="24" viewBox="0 0 64 24" className="shrink-0 overflow-visible">
+                                        <path
+                                          d={d}
+                                          fill="none"
+                                          stroke={mk.priceChange24h >= 0 ? "var(--yes)" : "var(--no)"}
+                                          strokeWidth="2"
+                                          strokeLinecap="round"
+                                          strokeLinejoin="round"
+                                        />
+                                      </svg>
+                                    );
+                                  })()}
                                 </div>
 
                                 {/* 1-Click Order Buttons with Subtle USD Payout Value */}
@@ -914,18 +1159,13 @@ export function SpartaApp({
                                   </div>
                                 )}
 
-                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
-                                    Signal: {Math.round(sig.modelYesProb * 100)}% YES (+{sig.edgePct}%{" "}
-                                    {sig.recommendedSide.toUpperCase()})
+                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                                  <span className="truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
+                                    Model {Math.round(sig.modelYesProb * 100)}% (+{sig.edgePct}%)
                                   </span>
-                                  <span className="inline-flex items-center gap-1">
-                                    <Shield className="h-3.5 w-3.5 text-[var(--yes)]" />
-                                    {mk.resolutionSource.split("·")[0].trim()}
-                                  </span>
-                                  <span>Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
+                                  <span className="shrink-0">Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
                                   {mk.creatorFeeBps > 0 && (
-                                    <span className="font-semibold text-[var(--gold)]">
+                                    <span className="hidden shrink-0 font-semibold text-[var(--gold)] sm:inline">
                                       @{mk.creatorHandle} · 0.1%
                                     </span>
                                   )}
@@ -950,13 +1190,23 @@ export function SpartaApp({
                         </span>
                       </Link>
 
-                      {/* X-Style Engagement & Tip Action Bar */}
-                      <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs font-semibold text-[var(--muted)]">
+                      {/* Compact X-Style Engagement & Tip Action Bar (D1-Persisted Reactions!) */}
+                      <div className="mt-3 flex items-center justify-between pt-2 text-xs font-semibold text-[var(--muted)]">
                         <button
                           type="button"
-                          onClick={() =>
-                            setLikedIds((prev) => ({ ...prev, [post.id]: !prev[post.id] }))
-                          }
+                          onClick={() => {
+                            playClickSound();
+                            const nextLiked = !liked;
+                            setLikedIds((prev) => ({ ...prev, [post.id]: nextLiked }));
+                            fetch("/api/posts", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                postId: post.id,
+                                action: nextLiked ? "like" : "unlike",
+                              }),
+                            }).catch(() => {});
+                          }}
                           className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 transition hover:bg-[var(--surface-2)] ${
                             liked ? "text-[var(--no)]" : ""
                           }`}
@@ -985,43 +1235,69 @@ export function SpartaApp({
                             repostedIds[post.id] ? "text-[var(--yes)]" : ""
                           }`}
                         >
-                          <Repeat className="h-4 w-4" />
+                          <Repeat2 className="h-4 w-4" />
                           <span className="tabular-nums">
                             {Math.max(4, Math.round(post.likes / 6)) + (repostedIds[post.id] ? 1 : 0)}
                           </span>
                         </button>
 
-                        {/* Tip Button + Inline Popover */}
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
-                            }
-                            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[var(--gold)] transition hover:bg-[var(--gold-soft)]"
-                          >
-                            <DollarSign className="h-4 w-4" />
-                            <span>Tip</span>
-                          </button>
-
-                          {tipOpenPostId === post.id && (
-                            <div className="gloss-card squircle-md absolute bottom-9 right-0 z-20 flex items-center gap-1.5 p-2">
-                              <span className="px-1 text-[11px] font-bold text-[var(--muted)]">
-                                {payToken}:
+                        {/* Tip Button + Live USD Tipped & Post Earnings Pill + Popover */}
+                        {(() => {
+                          const baseTipUsd = Math.max(12, Math.round(post.likes * 0.65));
+                          const totalTippedUsd = baseTipUsd + (postTipBoostUsd[post.id] ?? 0);
+                          const marketCreatorUsd = post.taggedMarketIds.reduce((s, mid) => {
+                            const mk = marketMap.get(mid);
+                            return s + (mk ? mk.volume24h * 0.001 : 0);
+                          }, 0);
+                          const postEarnUsd = Number(
+                            (totalTippedUsd * 0.99 + marketCreatorUsd).toFixed(2)
+                          );
+                          return (
+                            <div className="relative flex items-center gap-1.5">
+                              <span
+                                className="hidden items-center gap-1 rounded-lg bg-[#E6F7EF] px-2 py-1 text-[11px] font-extrabold text-[#008A4F] tabular-nums sm:inline-flex dark:bg-[#0E2A22] dark:text-[#10D87E]"
+                                title="Net post earnings (99% tips + 0.1% creator market volume)"
+                              >
+                                +${postEarnUsd.toFixed(0)}
                               </span>
-                              {[1, 5, 10].map((amt) => (
-                                <button
-                                  key={amt}
-                                  type="button"
-                                  onClick={() => sendTip(post.authorHandle, amt)}
-                                  className="gloss-surface rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)] hover:border-[var(--gold)] tabular-nums"
-                                >
-                                  {formatStakeChip(amt)}
-                                </button>
-                              ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] tabular-nums transition hover:brightness-95 dark:bg-[#2A200D] dark:text-[#F5B23B]"
+                                title="Tip author · 1% cumulative daily tip fee · Earn USDC rebates"
+                              >
+                                <Coins className="h-3.5 w-3.5" />
+                                <span>${totalTippedUsd.toFixed(0)}</span>
+                              </button>
+
+                              {tipOpenPostId === post.id && (
+                                <div className="absolute right-0 bottom-10 z-20 w-60 rounded-2xl border border-[#E4E7EC] bg-white p-3 shadow-xl dark:border-[#232A3E] dark:bg-[#11141E]">
+                                  <div className="flex items-center justify-between text-[11px] font-extrabold text-[#0C1220] dark:text-white">
+                                    <span>Tip @{post.authorHandle}</span>
+                                    <span className="text-[#6C778C] dark:text-[#7E879E]">{payToken}</span>
+                                  </div>
+                                  <div className="mt-2 grid grid-cols-4 gap-1.5">
+                                    {[1, 5, 10, 25].map((amt) => (
+                                      <button
+                                        key={amt}
+                                        type="button"
+                                        onClick={() => sendTip(post.authorHandle, amt, post.id)}
+                                        className="rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] py-1.5 text-xs font-extrabold text-[#0C1220] tabular-nums transition hover:border-[#F5B23B] hover:bg-[#FFF4DE] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#2A200D] dark:hover:text-[#F5B23B]"
+                                      >
+                                        ${amt}
+                                      </button>
+                                    ))}
+                                  </div>
+                                  <div className="mt-2 text-[10px] font-semibold leading-snug text-[#6C778C] dark:text-[#7E879E]">
+                                    99% to creator · 1% cumulative daily tip fee · 15% fee rebate back in USDC
+                                  </div>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          );
+                        })()}
 
                         <button
                           type="button"
@@ -1039,94 +1315,173 @@ export function SpartaApp({
                 })}
               </div>
             </>
+          ) : tab === "leaderboard" ? (
+            <LeaderboardView />
           ) : tab === "matches" ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                    Live Football &amp; Global Match Board
-                  </h1>
-                  <p className="text-xs text-[var(--muted)]">
-                    1X2 football odds &amp; instant match markets powered by World.xyz. Tap any price to fill in 1 click.
-                  </p>
+              {/* Live Matches Sport Filter Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h1 className="text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
+                  Live &amp; Match-Day Board
+                </h1>
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                  {(
+                    [
+                      { id: "all", label: "All" },
+                      { id: "football", label: "Football" },
+                      { id: "basketball", label: "NBA" },
+                      { id: "motorsport", label: "F1" },
+                      { id: "tennis", label: "Tennis" },
+                      { id: "esports", label: "UFC" },
+                    ] as const
+                  ).map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setSportFilter(sp.id);
+                      }}
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
+                        sportFilter === sp.id
+                          ? "bg-[var(--accent)] text-white"
+                          : "bg-[var(--surface)] text-[var(--ink-2)]"
+                      }`}
+                    >
+                      {sp.label}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <div className="space-y-3">
-                {(feed?.matches ?? []).map((m) => {
-                  const linkedMarket = (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ?? feed?.markets?.[0];
-                  const isFootball = m.sport === "football";
-                  const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
-                  const drawPct = isFootball ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28))) : 0;
-                  const awayPct = Math.max(5, 100 - homePct - drawPct);
 
-                  return (
-                    <div key={m.id} className="gloss-card squircle-lg p-4 transition hover:-translate-y-[1px]">
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className="text-[var(--muted)]">{m.league}</span>
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={
-                              m.status === "live"
-                                ? "inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[var(--live)] tabular-nums"
-                                : "text-[var(--muted)]"
-                            }
-                          >
-                            {m.status === "live" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />}
-                            {m.status === "live" ? m.clock : m.clock.slice(0, 14)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMatch(m)}
-                            className="rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                          >
-                            Match Centre
-                          </button>
-                        </div>
-                      </div>
+              {/* Grouped Live Now / Upcoming (72h) / Recent Results (72h) */}
+              {(
+                [
+                  { key: "live", label: "Live Now" },
+                  { key: "upcoming", label: "Upcoming · Next 72h" },
+                  { key: "final", label: "Recent Summaries · Past 72h" },
+                ] as const
+              ).map((group) => {
+                const items = (feed?.matches ?? []).filter(
+                  (m) =>
+                    m.status === group.key &&
+                    (sportFilter === "all" || m.sport === sportFilter)
+                );
+                if (items.length === 0) return null;
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={24} />
-                        <span className="rounded-xl bg-[var(--surface-2)] px-3 py-1 text-base font-extrabold text-[var(--ink)] tabular-nums">
-                          {m.home.score !== null ? `${m.home.score} – ${m.away.score}` : "vs"}
-                        </span>
-                        <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={24} />
-                      </div>
-
-                      {/* 3-Way Football 1X2 or 2-Way Winner Instant Odds Strip */}
-                      {linkedMarket && (
-                        <div className={`mt-3.5 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
-                          <button
-                            type="button"
-                            onClick={() => executeOneClickOrder(linkedMarket, "yes")}
-                            className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
-                          >
-                            <span className="truncate">{m.home.abbr}</span>
-                            <span>{homePct}¢</span>
-                          </button>
-                          {isFootball && (
-                            <button
-                              type="button"
-                              onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                              className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
-                            >
-                              <span>Draw</span>
-                              <span>{drawPct}¢</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                            className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
-                          >
-                            <span className="truncate">{m.away.abbr}</span>
-                            <span>{awayPct}¢</span>
-                          </button>
-                        </div>
+                return (
+                  <div key={group.key} className="space-y-2.5">
+                    <div className="flex items-center gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                      {group.key === "live" && (
+                        <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
                       )}
+                      <span>
+                        {group.label} ({items.length})
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div className="space-y-2.5">
+                      {items.map((m) => {
+                        const linkedMarket =
+                          (feed?.markets ?? []).find((mk) => mk.matchId === m.id) ??
+                          feed?.markets?.[0];
+                        const isFootball = m.sport === "football";
+                        const homePct = linkedMarket ? Math.round(linkedMarket.yesPrice * 100) : 54;
+                        const drawPct = isFootball
+                          ? Math.max(14, Math.min(30, Math.round((100 - Math.abs(homePct - 50) * 1.4) * 0.28)))
+                          : 0;
+                        const awayPct = Math.max(5, 100 - homePct - drawPct);
+
+                        return (
+                          <div
+                            key={m.id}
+                            className="gloss-card squircle-lg p-4 transition hover:-translate-y-[1px]"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                              <span className="truncate text-[var(--muted)]">{m.league}</span>
+                              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                                <span
+                                  className={
+                                    m.status === "live"
+                                      ? "inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[var(--live)] tabular-nums"
+                                      : "text-[var(--muted)]"
+                                  }
+                                >
+                                  {m.status === "live" ? m.clock : m.clock.slice(0, 18)}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedMatch(m)}
+                                  className="rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+                                >
+                                  Stats
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <ClubBadge
+                                code={m.home.abbr}
+                                name={m.home.shortName || m.home.name}
+                                sport={m.sport}
+                                size={18}
+                              />
+                              <span className="shrink-0 whitespace-nowrap rounded-xl bg-[var(--surface-2)] px-3 py-1 text-sm font-extrabold text-[var(--ink)] tabular-nums sm:text-base">
+                                {formatMatchScoreBadge(m)}
+                              </span>
+                              <ClubBadge
+                                code={m.away.abbr}
+                                name={m.away.shortName || m.away.name}
+                                sport={m.sport}
+                                size={18}
+                              />
+                            </div>
+
+                            {/* Recent Summary Headline if Final */}
+                            {m.status === "final" && m.events[0] && (
+                              <p className="mt-2.5 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink-2)]">
+                                {m.events[0].headline}
+                              </p>
+                            )}
+
+                            {/* 1X2 Football or 2-Way Winner Instant Odds Strip */}
+                            {linkedMarket && m.status !== "final" && (
+                              <div className={`mt-3 grid gap-2 ${isFootball ? "grid-cols-3" : "grid-cols-2"}`}>
+                                <button
+                                  type="button"
+                                  onClick={() => executeOneClickOrder(linkedMarket, "yes")}
+                                  className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                >
+                                  <span className="truncate">{m.home.abbr}</span>
+                                  <span>{homePct}¢</span>
+                                </button>
+                                {isFootball && (
+                                  <button
+                                    type="button"
+                                    onClick={() => executeOneClickOrder(linkedMarket, "no")}
+                                    className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold text-[var(--ink)] tabular-nums hover:bg-[var(--surface-3)]"
+                                  >
+                                    <span>Draw</span>
+                                    <span>{drawPct}¢</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => executeOneClickOrder(linkedMarket, "no")}
+                                  className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-extrabold tabular-nums"
+                                >
+                                  <span className="truncate">{m.away.abbr}</span>
+                                  <span>{awayPct}¢</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : tab === "create" ? (
             <CreateMarketFlow
@@ -1176,90 +1531,248 @@ export function SpartaApp({
             />
           ) : tab === "portfolio" ? (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
+              {/* Top Portfolio Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-                    Your Active Positions
+                  <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[#0C1220] dark:text-white">
+                    Portfolio
                   </h1>
-                  <p className="text-xs text-[var(--muted)]">
-                    Hold to full-time settlement or lock in profit early with 1-click Cash Out.
+                  <p className="text-xs font-medium text-[#6C778C] dark:text-[#7E879E]">
+                    Live equity curve, USDC cash, daily fee rebates &amp; open positions.
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-extrabold text-[var(--yes)] tabular-nums">
-                  Available: ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                </span>
+                <Link
+                  href="/app/profile"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#F3F5FA] dark:border-[#232A3E] dark:bg-[#11141E] dark:text-white dark:hover:bg-[#1A2032]"
+                >
+                  Full Profile &amp; PnL Card
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-              {feed && feed.positions.length > 0 ? (
-                <div className="space-y-3">
-                  {feed.positions.map((p) => (
-                    <div key={p.id} className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-4 p-4">
-                      <div className="min-w-0 flex-1">
-                        <Link
-                          href={`/app/market/${encodeURIComponent(p.marketId)}`}
-                          className="text-sm font-extrabold text-[var(--ink)] hover:text-[var(--accent)]"
-                        >
-                          {p.marketQuestion}
-                        </Link>
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--muted)] tabular-nums">
-                          <span className={p.outcome === "yes" ? "text-[var(--yes)]" : "text-[var(--no)]"}>
-                            {p.outcome.toUpperCase()} · {p.shares.toFixed(1)} shares
-                          </span>
-                          <span>Entry {(p.avgEntryPrice * 100).toFixed(0)}¢</span>
-                          <span>Now {(p.currentPrice * 100).toFixed(0)}¢</span>
-                        </div>
+
+              {/* 1. Interactive fomo.family-style Equity & PnL Curve */}
+              <EquityCurveChart
+                currentValueUsd={Number(
+                  (
+                    userBalanceUsd +
+                    (feed?.positions ?? []).reduce((s, p) => s + p.marketValueUsd, 0)
+                  ).toFixed(2)
+                )}
+                subtitle="24h portfolio PnL"
+              />
+
+              {/* 2. Solid Total Cash & Daily Rebates Card */}
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E4E7EC] bg-[#F3F5FA] text-base font-extrabold text-[#0C1220] dark:border-[#232A3E] dark:bg-[#171C2B] dark:text-white">
+                      $
+                    </div>
+                    <div className="tabular-nums">
+                      <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
+                        Total cash
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right tabular-nums">
-                          <div className="text-base font-extrabold text-[var(--ink)]">
-                            ${p.marketValueUsd.toFixed(2)}
-                          </div>
-                          <div
-                            className={`text-xs font-bold ${
-                              p.unrealizedPnlUsd >= 0 ? "text-[var(--yes)]" : "text-[var(--no)]"
-                            }`}
-                          >
-                            {p.unrealizedPnlUsd >= 0 ? "+" : ""}${p.unrealizedPnlUsd.toFixed(2)}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCashOutPosition(p)}
-                          className="gloss-surface rounded-full px-3.5 py-2 text-xs font-extrabold text-[var(--ink)] transition hover:bg-[var(--yes)] hover:text-white"
-                        >
-                          Cash Out
-                        </button>
+                      <div className="text-xl font-extrabold text-[#0C1220] dark:text-white">
+                        ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </div>
                     </div>
-                  ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        showToast("Withdraw", "Connect wallet to withdraw USDC to Solana", "accent");
+                      }}
+                      className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-4 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#232B42]"
+                    >
+                      Withdraw
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playFillSound();
+                        setUserBalanceUsd((v) => Number((v + 100).toFixed(2)));
+                        showToast("Deposited $100.00", "Added to your SPARTA USDC balance", "yes");
+                      }}
+                      className="rounded-xl bg-[#4F7DF3] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                    >
+                      Deposit
+                    </button>
+                  </div>
                 </div>
-              ) : (
-                <div className="gloss-card squircle-lg p-8 text-center">
-                  <Zap className="mx-auto h-7 w-7 text-[var(--accent)]" />
-                  <p className="mt-2 text-sm font-bold text-[var(--ink)]">No open positions yet</p>
-                  <p className="mt-1 text-xs text-[var(--muted)]">
-                    Tap YES or NO on any post in the feed for an instant 1-click fill.
-                  </p>
+
+                {/* Daily Rebates + 1% Cumulative Daily Tip Fee Bar */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F3F5FA] px-3.5 py-2.5 dark:bg-[#0B0D14]">
+                  <div className="tabular-nums">
+                    <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
+                      Daily Fee Rebates · 15% Tier (1% cumulative daily tip fee)
+                    </div>
+                    <div className="mt-0.5 text-sm font-extrabold text-[#00B86B] dark:text-[#10D87E]">
+                      +${claimableRebateUsd.toFixed(2)} USDC claimable
+                    </div>
+                  </div>
                   <button
-                    onClick={() => setTab("feed")}
-                    className="gloss-cta mt-4 rounded-full px-5 py-2 text-xs font-bold"
+                    type="button"
+                    disabled={claimableRebateUsd <= 0}
+                    onClick={() => {
+                      if (claimableRebateUsd <= 0) return;
+                      playTipSound();
+                      const amt = claimableRebateUsd;
+                      setUserBalanceUsd((v) => Number((v + amt).toFixed(2)));
+                      setClaimableRebateUsd(0);
+                      showToast("Rebate Claimed", `+$${amt.toFixed(2)} USDC added to cash balance`, "yes");
+                    }}
+                    className="rounded-lg bg-[#10D87E] px-3.5 py-1.5 text-xs font-extrabold text-[#06150E] transition hover:brightness-110 disabled:opacity-40"
                   >
-                    Go to Feed
+                    {claimableRebateUsd > 0 ? "Claim Rebate" : "Claimed ✓"}
                   </button>
                 </div>
-              )}
+              </div>
+
+              {/* 3. Solid Your Positions Table Card */}
+              <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E4E7EC] dark:border-[#1E2332]">
+                  <h2 className="text-sm font-extrabold text-[#0C1220] dark:text-white">
+                    Your positions
+                  </h2>
+                  <div className="inline-flex rounded-lg border border-[#E4E7EC] bg-[#F3F5FA] p-0.5 dark:border-[#232A3E] dark:bg-[#0B0D14]">
+                    {(["open", "closed"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setPortfolioStatusTab(st);
+                        }}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold capitalize transition ${
+                          portfolioStatusTab === st
+                            ? "bg-[#0C1220] text-white dark:bg-[#232A3E] dark:text-white"
+                            : "text-[#6C778C] dark:text-[#7E879E]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {portfolioStatusTab === "open" ? (
+                  feed && feed.positions.length > 0 ? (
+                    <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
+                      {feed.positions.map((p) => (
+                        <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/app/market/${encodeURIComponent(p.marketId)}`}
+                              className="text-sm font-extrabold text-[#0C1220] hover:text-[#4F7DF3] dark:text-white"
+                            >
+                              {p.marketQuestion}
+                            </Link>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-bold tabular-nums">
+                              <span
+                                className={
+                                  p.outcome === "yes"
+                                    ? "text-[#00B86B] dark:text-[#10D87E]"
+                                    : "text-[#F04438] dark:text-[#FF5A52]"
+                                }
+                              >
+                                {p.outcome.toUpperCase()} · {p.shares.toFixed(1)} shares
+                              </span>
+                              <span className="text-[#6C778C] dark:text-[#7E879E]">
+                                Entry {(p.avgEntryPrice * 100).toFixed(0)}¢ → Now {(p.currentPrice * 100).toFixed(0)}¢
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right tabular-nums">
+                              <div className="text-base font-extrabold text-[#0C1220] dark:text-white">
+                                ${p.marketValueUsd.toFixed(2)}
+                              </div>
+                              <div
+                                className={`text-xs font-extrabold ${
+                                  p.unrealizedPnlUsd >= 0
+                                    ? "text-[#00B86B] dark:text-[#10D87E]"
+                                    : "text-[#F04438] dark:text-[#FF5A52]"
+                                }`}
+                              >
+                                {p.unrealizedPnlUsd >= 0 ? "+" : "-"}${Math.abs(p.unrealizedPnlUsd).toFixed(2)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCashOutPosition(p)}
+                              className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-3.5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#10D87E] hover:text-[#06150E] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white dark:hover:bg-[#10D87E] dark:hover:text-[#06150E]"
+                            >
+                              Cash Out
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-10 text-center">
+                      <Zap className="mx-auto h-7 w-7 text-[#4F7DF3]" />
+                      <p className="mt-2 text-sm font-extrabold text-[#0C1220] dark:text-white">
+                        No open positions yet
+                      </p>
+                      <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
+                        Tap YES or NO on any post in the feed for an instant 1-click fill.
+                      </p>
+                      <button
+                        onClick={() => setTab("feed")}
+                        className="mt-4 rounded-xl bg-[#4F7DF3] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                      >
+                        Go to Feed
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
+                    <div className="flex items-center justify-between gap-3 py-3.5">
+                      <div>
+                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">
+                          Real Madrid Over 1.5 Team Goals
+                        </div>
+                        <div className="mt-0.5 text-xs font-bold text-[#00B86B] dark:text-[#10D87E] tabular-nums">
+                          YES · Settled at 100¢ · 210 shares
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums">
+                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">$210.00</div>
+                        <div className="text-xs font-extrabold text-[#00B86B] dark:text-[#10D87E]">+$79.80</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           ) : tab === "rewards" ? (
             <div className="space-y-4">
-              <div className="gloss-card squircle-lg p-6">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gold-soft)] px-3 py-1 text-xs font-bold text-[var(--gold)]">
-                  <Award className="h-3.5 w-3.5" /> Creator Rewards
-                </span>
-                <h1 className="mt-3 text-2xl font-extrabold text-[var(--ink)]">
-                  Earn 0.1% on every trade your markets bring.
-                </h1>
-                <p className="mt-1 text-sm text-[var(--ink-2)]">
-                  Paid weekly in USDC straight to your wallet. No follower minimum required.
-                </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] dark:bg-[#2A200D] dark:text-[#F5B23B]">
+                    <Award className="h-3.5 w-3.5" /> 0.1% Creator Markets
+                  </span>
+                  <h1 className="mt-3 text-xl font-extrabold text-[#0C1220] dark:text-white">
+                    Earn 0.1% on every trade your markets bring.
+                  </h1>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6C778C] dark:text-[#7E879E]">
+                    Paid weekly in USDC straight to your wallet. No follower minimum required.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#E6F7EF] px-2.5 py-1 text-[11px] font-extrabold text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]">
+                    <Coins className="h-3.5 w-3.5" /> 1% Daily Tip Fee &amp; Rebates
+                  </span>
+                  <h2 className="mt-3 text-xl font-extrabold text-[#0C1220] dark:text-white">
+                    99% net tips + up to 25% daily USDC rebates.
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#6C778C] dark:text-[#7E879E]">
+                    SPARTA takes 1% of cumulative daily tips and pays daily fee rebates back to active traders &amp; tippers.
+                  </p>
+                </div>
               </div>
               <div className="space-y-3">
                 {(feed?.accruals ?? []).map((acc) => (
@@ -1509,7 +2022,7 @@ export function SpartaApp({
                     <div className="mt-1.5 flex items-center justify-between gap-1 text-xs font-bold text-[var(--ink)] tabular-nums">
                       <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={18} />
                       <span className="shrink-0">
-                        {m.home.score !== null ? `${m.home.score}–${m.away.score}` : "vs"}
+                        {formatMatchScoreBadge(m)}
                       </span>
                       <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={18} />
                     </div>
@@ -1568,7 +2081,7 @@ export function SpartaApp({
               }`}
             >
               {toast.tone === "yes" ? (
-                <CheckCircle className="h-5 w-5" />
+                <CheckCircle2 className="h-5 w-5" />
               ) : (
                 <Bell className="h-5 w-5" />
               )}
@@ -1618,6 +2131,21 @@ export function SpartaApp({
         alerts={allAlerts}
         onClose={() => setNotificationsOpen(false)}
         onMarkAllRead={handleMarkAllRead}
+        onSendTestAlert={() => {
+          playFillSound();
+          const testAlert: AlertItem = {
+            id: `test_${Date.now()}`,
+            type: "goal",
+            title: "Live Match Goal · Test Push",
+            body: "Bukayo Saka scored! Arsenal YES jumped +11¢ → 74¢",
+            priority: "high",
+            marketId: "mkt-world-ars-bay-ft",
+            createdAt: new Date().toISOString(),
+            read: false,
+          };
+          setLocalAlerts((prev) => [testAlert, ...prev]);
+          showToast("Test Alert Delivered", "Live goal alert pushed to your notifications", "yes");
+        }}
       />
 
       <OnboardingModal
@@ -1633,15 +2161,49 @@ export function SpartaApp({
         onComplete={(profile) => {
           setOnboardingProfile(profile);
           setOnboardingOpen(false);
+          const cleanHandle = profile.handle || "sparta_trader";
+          const signedInUser: AuthUser = {
+            displayName: cleanHandle,
+            handle: cleanHandle,
+            authMethod: "google",
+            walletAddress: "7xSP...9kR2",
+            avatarInitials: cleanHandle.slice(0, 2).toUpperCase(),
+          };
+          setUser(signedInUser);
+          setUserBalanceUsd((b) => Math.max(b, 1250));
+          setLocalAlerts((prev) => [
+            {
+              id: `welcome_${Date.now()}`,
+              type: "fill",
+              title: `Welcome @${cleanHandle}!`,
+              body: "$1,250 practice USDC + 15% daily fee rebates active.",
+              priority: "normal",
+              createdAt: new Date().toISOString(),
+              read: false,
+            },
+            ...prev,
+          ]);
           try {
             localStorage.setItem("sparta_onboarding_v1", JSON.stringify(profile));
+            localStorage.setItem("sparta_privy_user_v2", JSON.stringify(signedInUser));
           } catch {
             // ignore
           }
+          fetch("/api/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              handle: cleanHandle,
+              displayName: cleanHandle,
+              bio: `Trading ${profile.favoriteSports.join(", ")} live on SPARTA.`,
+              favoriteSports: profile.favoriteSports,
+            }),
+          }).catch(() => {});
+          playFillSound();
           showToast(
-            `Welcome @${profile.handle}`,
-            `Feed tuned for ${profile.favoriteSports.slice(0, 3).join(", ")}`,
-            "accent"
+            `Welcome @${cleanHandle}`,
+            `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
+            "yes"
           );
         }}
       />

@@ -38,16 +38,15 @@ export function SolIcon({ size = 18, className = "" }: { size?: number; classNam
   );
 }
 
-/** World (world.xyz) — Solana Prediction Markets Provider Mark */
+/** World (world.xyz) — Official World.xyz Solana Prediction Markets Logo */
 export function WorldIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" className={className} aria-label="World.xyz">
-      <rect width="32" height="32" rx="9" fill="#0B101D" />
-      <circle cx="16" cy="16" r="9.5" stroke="#60A5FA" strokeWidth="1.8" />
-      <ellipse cx="16" cy="16" rx="4.4" ry="9.5" stroke="#38BDF8" strokeWidth="1.5" />
-      <path d="M6.8 16h18.4M8.5 11.8h15M8.5 20.2h15" stroke="#93C5FD" strokeWidth="1.35" strokeLinecap="round" />
-      <circle cx="16" cy="16" r="2.2" fill="#FFFFFF" />
-    </svg>
+    <img
+      src="/brand/world-logo-white.png"
+      alt="World.xyz"
+      style={{ height: Math.max(13, Math.round(size * 0.88)), width: "auto" }}
+      className={`inline-block shrink-0 object-contain invert dark:invert-0 ${className}`}
+    />
   );
 }
 
