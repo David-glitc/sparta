@@ -4,7 +4,7 @@ import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Star as Sparkles, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -871,9 +871,9 @@ export function SpartaApp({
                             : "av-5";
 
                   return (
-                    <article key={post.id} className="flex gap-3 px-4 py-3.5 transition hover:bg-[var(--surface-2)]/40 sm:px-5 sm:py-4">
+                    <article key={post.id} className="flex gap-2.5 px-3.5 py-3 sm:gap-3 transition hover:bg-[var(--surface-2)]/40 sm:px-5 sm:py-4">
                       <Link href={`/u/${encodeURIComponent(post.authorHandle)}`} className="shrink-0" aria-label={`@${post.authorHandle}`}>
-                        <PackAvatar packId={postAvatarId} size={40} />
+                        <PackAvatar packId={postAvatarId} size={40} className="max-sm:!h-8 max-sm:!w-8" />
                       </Link>
                       <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-2">
@@ -939,25 +939,18 @@ export function SpartaApp({
 
                       {/* Hot Take -> Turn into a Market Suggestion! */}
                       {isHotTakeWithoutMarket && (
-                        <div className="gloss-surface squircle-md mt-3.5 flex flex-wrap items-center justify-between gap-3 p-3.5">
-                          <div className="flex items-center gap-2">
-                            <Sparkles className="h-4 w-4 shrink-0 text-[var(--gold)]" />
-                            <div>
-                              <div className="text-xs font-bold text-[var(--ink)]">
-                                Hot take without a market yet
-                              </div>
-                              <div className="text-[11px] text-[var(--muted)]">
-                                Launch it so fans can bet — creator earns 0.1% of volume
-                              </div>
-                            </div>
+                        <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] p-3">
+                          <div className="min-w-0">
+                            <div className="text-[14px] font-semibold text-[var(--ink)]">No market on this yet</div>
+                            <div className="text-[12px] text-[var(--muted)]">Launch it and earn 0.1% of what fans trade</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => turnTakeIntoMarket(post)}
-                            className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold"
+                            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 text-[13px] font-semibold text-[var(--bg)] transition hover:opacity-85"
                           >
-                            <Flame className="h-3.5 w-3.5" />
-                            Turn into Market
+                            <Plus className="h-4 w-4" />
+                            Launch
                           </button>
                         </div>
                       )}
@@ -977,96 +970,72 @@ export function SpartaApp({
                             return (
                               <div
                                 key={mid}
-                                className="gloss-surface squircle-md p-3.5 sm:p-4"
+                                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5"
                               >
-                                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                {/* What game this is about */}
+                                <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
                                   <div className="flex min-w-0 items-center gap-2">
-                                    {mt?.status === "live" ? (
-                                      <button
-                                        onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--no-soft)] px-2 py-0.5 font-bold text-[var(--live)] tabular-nums"
-                                      >
+                                    {mt?.status === "live" && (
+                                      <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--live)] tabular-nums">
                                         <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
-                                        LIVE {mt.clock}
-                                      </button>
-                                    ) : (
-                                      <span className="font-semibold text-[var(--muted)]">
-                                        {mk.league}
+                                        {mt.clock}
                                       </span>
                                     )}
-                                    {mt && (
+                                    {mt ? (
                                       <button
+                                        type="button"
                                         onClick={() => setSelectedMatch(mt)}
-                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-bold text-[var(--ink)] tabular-nums hover:underline"
+                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
                                       >
-                                        <ClubBadge code={mt.home.abbr} name={mt.home.shortName || mt.home.name} sport={mt.sport} size={20} />
-                                        <span>{formatMatchScoreBadge(mt)}</span>
-                                        <ClubBadge code={mt.away.abbr} name={mt.away.shortName || mt.away.name} sport={mt.sport} size={20} />
+                                        <ClubBadge code={mt.home.abbr} name={mt.home.abbr} sport={mt.sport} size={16} />
+                                        <span className="font-semibold text-[var(--ink)]">{formatMatchScoreBadge(mt)}</span>
+                                        <ClubBadge code={mt.away.abbr} name={mt.away.abbr} sport={mt.sport} size={16} />
                                       </button>
+                                    ) : (
+                                      <span className="truncate font-medium">{mk.league}</span>
                                     )}
                                   </div>
-                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--muted)]">
-                                    {mk.venue === "world" ? (
-                                      <>
-                                        <WorldIcon size={12} className="text-[var(--yes-ink)]" />
-                                        World
-                                      </>
-                                    ) : (
-                                      <>
+                                  <div className="flex shrink-0 items-center gap-1">
+                                    <span className="inline-flex items-center gap-1">
+                                      {mk.venue === "world" ? (
+                                        <WorldIcon size={12} className="text-[var(--muted)]" />
+                                      ) : (
                                         <Flame className="h-3 w-3 text-[var(--gold)]" />
-                                        Creator Market
-                                      </>
-                                    )}
-                                  </span>
-                                </div>
-
-                                <div className="mt-2 flex items-start justify-between gap-2">
-                                  <Link
-                                    href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                    className="min-w-0 text-left text-[15px] leading-snug font-bold tracking-[-0.01em] text-[var(--ink)] transition hover:text-[var(--accent)] sm:text-[16px]"
-                                  >
-                                    {mk.question}
-                                  </Link>
-                                  <div className="flex shrink-0 items-center gap-1.5">
+                                      )}
+                                      {mk.venue === "world" ? "World" : "Creator"}
+                                    </span>
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMarketDetail(mk)}
-                                      className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--surface)] px-2.5 text-[12px] font-semibold text-[var(--ink-2)] shadow-xs hover:text-[var(--accent)]"
-                                      title="Quick chart preview"
-                                      aria-label="Quick chart preview"
+                                      className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                                      title="Chart"
+                                      aria-label="Open price chart"
                                     >
                                       <BarChart3 className="h-3.5 w-3.5" />
-                                      <span className="hidden sm:inline">Quick</span>
                                     </button>
-                                    <Link
-                                      href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                      className="hidden h-8 items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-[12px] font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white sm:inline-flex"
-                                    >
-                                      Market
-                                      <ArrowUpRight className="h-3 w-3" />
-                                    </Link>
                                   </div>
                                 </div>
 
-                                {/* Visual Crowd Probability Split Bar + Mini Live Sparkline */}
-                                <div className="mt-3 flex items-center gap-3">
-                                  <div className="min-w-0 flex-1 space-y-1">
-                                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                                      <span className="text-[var(--yes-ink)]">
-                                        YES {yesPct}%{" "}
-                                        <span className="opacity-75">
-                                          ({mk.priceChange24h >= 0 ? "+" : ""}
-                                          {Math.round(mk.priceChange24h * 100)}¢)
-                                        </span>
+                                {/* The question */}
+                                <Link
+                                  href={`/app/market/${encodeURIComponent(mk.id)}`}
+                                  className="mt-1.5 block text-[15px] leading-snug font-semibold text-[var(--ink)] hover:underline"
+                                >
+                                  {mk.question}
+                                </Link>
+
+                                {/* Where the crowd stands */}
+                                <div className="mt-2 flex items-end justify-between gap-3">
+                                  <div className="flex items-baseline gap-1.5 tabular-nums">
+                                    <span className="text-[22px] leading-none font-semibold tracking-[-0.02em] text-[var(--ink)]">{yesPct}%</span>
+                                    <span className="text-[13px] text-[var(--muted)]">chance</span>
+                                    {Math.round(mk.priceChange24h * 100) !== 0 && (
+                                      <span
+                                        className={`text-[12px] font-medium ${mk.priceChange24h > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"}`}
+                                      >
+                                        {mk.priceChange24h > 0 ? "▲" : "▼"} {Math.abs(Math.round(mk.priceChange24h * 100))}
                                       </span>
-                                      <span className="text-[var(--no-ink)]">NO {noPct}%</span>
-                                    </div>
-                                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[var(--no-soft)]">
-                                      <div
-                                        className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
-                                        style={{ width: `${yesPct}%` }}
-                                      />
-                                    </div>
+                                    )}
                                   </div>
                                   {mk.sparkline.length > 2 && (() => {
                                     const pts = mk.sparkline;
@@ -1075,18 +1044,18 @@ export function SpartaApp({
                                     const rng = Math.max(0.05, maxS - minS);
                                     const d = pts
                                       .map((v, i) => {
-                                        const px = (i / (pts.length - 1)) * 64;
-                                        const py = 20 - ((v - minS) / rng) * 16;
+                                        const px = (i / (pts.length - 1)) * 88;
+                                        const py = 22 - ((v - minS) / rng) * 18;
                                         return `${i === 0 ? "M" : "L"}${px.toFixed(1)},${py.toFixed(1)}`;
                                       })
                                       .join(" ");
                                     return (
-                                      <svg width="64" height="24" viewBox="0 0 64 24" className="shrink-0 overflow-visible">
+                                      <svg width="88" height="24" viewBox="0 0 88 24" className="shrink-0 overflow-visible" aria-hidden>
                                         <path
                                           d={d}
                                           fill="none"
                                           stroke={mk.priceChange24h >= 0 ? "var(--yes)" : "var(--no)"}
-                                          strokeWidth="2"
+                                          strokeWidth="1.75"
                                           strokeLinecap="round"
                                           strokeLinejoin="round"
                                         />
@@ -1095,36 +1064,33 @@ export function SpartaApp({
                                   })()}
                                 </div>
 
-                                {/* 1-Click Order Buttons with Subtle USD Payout Value */}
+                                {/* Vote */}
                                 {isPool ? (
-                                  <div className="mt-3 grid grid-cols-3 gap-2">
+                                  <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
                                     <OutcomeButton side="yes" size="sm" onClick={() => handleCommitVault(mk, "yes", defaultStakeUsd)} />
                                     <OutcomeButton side="no" size="sm" onClick={() => handleCommitVault(mk, "no", defaultStakeUsd)} />
                                     <button
                                       type="button"
                                       onClick={() => handleCommitVault(mk, "yes", 0, true)}
-                                      className="min-h-11 rounded-2xl bg-[var(--accent-2)] px-3 text-[14px] font-semibold text-white transition hover:brightness-110"
+                                      className="min-h-11 whitespace-nowrap rounded-xl bg-[var(--accent-2)] px-3.5 text-[13px] font-semibold text-white transition hover:brightness-110 sm:rounded-2xl sm:text-[14px]"
                                     >
                                       Open market
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                                  <div className="mt-3 grid grid-cols-2 gap-2">
                                     <OutcomeButton side="yes" priceCents={yesPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "yes")} />
                                     <OutcomeButton side="no" priceCents={noPct} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(mk, "no")} />
                                   </div>
                                 )}
 
-                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                                  <span className="truncate rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent)]">
-                                    Model {Math.round(sig.modelYesProb * 100)}% (+{sig.edgePct}%)
+                                {/* Quiet context */}
+                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[12px] text-[var(--muted)] tabular-nums">
+                                  <span className="truncate">
+                                    Model says <span className="font-medium text-[var(--ink-2)]">{Math.round(sig.modelYesProb * 100)}%</span>
+                                    {mk.creatorFeeBps > 0 && <span className="hidden sm:inline"> · @{mk.creatorHandle} earns 0.1%</span>}
                                   </span>
-                                  <span className="shrink-0">Vol ${(mk.volume24h / 1000).toFixed(1)}k</span>
-                                  {mk.creatorFeeBps > 0 && (
-                                    <span className="hidden shrink-0 font-semibold text-[var(--gold)] sm:inline">
-                                      @{mk.creatorHandle} · 0.1%
-                                    </span>
-                                  )}
+                                  <span className="shrink-0">${(mk.volume24h / 1000).toFixed(1)}k vol</span>
                                 </div>
                               </div>
                             );
