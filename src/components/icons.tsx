@@ -33,6 +33,7 @@ export {
   EyeOff,
   Gift,
   Heart,
+  Home,
   Info,
   List,
   MapPin,
