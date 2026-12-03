@@ -15,7 +15,7 @@ import { Market, Match } from "./types";
 export function rankMarkets(
   markets: Market[],
   matches: Match[],
-  followedHandles: string[] = ["touchline", "sol_pundit", "xg_oracle"]
+  followedHandles: string[] = []
 ): Market[] {
   const now = Date.now();
   const matchMap = new Map(matches.map((m) => [m.id, m]));

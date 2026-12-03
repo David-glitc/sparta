@@ -129,6 +129,8 @@ export interface Market {
   pmAmm?: PmAmmPoolInfo;
   world?: WorldMarketInfo;
   rankScore?: number;
+  /** Why this market was recommended to this visitor, e.g. "Because you follow football". */
+  reason?: string;
   rankBreakdown?: {
     freshness: number;
     liquidity: number;
@@ -237,6 +239,8 @@ export interface SocialPost {
   likes: number;
   replies: number;
   createdAt: string;
+  /** Why this post was recommended to this visitor. Absent for people they follow. */
+  reason?: string;
 }
 
 export interface AlertItem {

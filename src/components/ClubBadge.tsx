@@ -2,6 +2,7 @@
 
 import React from "react";
 import { getClubAsset } from "@/lib/sports-assets";
+import { SportIcon } from "./SportIcons";
 import { SportKey } from "@/lib/types";
 
 const NON_FOOTBALL_SPORT_BY_CODE: Record<string, Exclude<SportKey, "all">> = {
@@ -99,9 +100,7 @@ export function ClubBadge({
   );
 }
 
-/**
- * Minimalist Sport Vector Icons (Football, Basketball, Tennis, Formula 1, UFC/Combat)
- */
+/** Sport glyph from the Feather-grid set in SportIcons. */
 export function SportIllustration({
   sport,
   size = 44,
@@ -111,51 +110,5 @@ export function SportIllustration({
   size?: number;
   className?: string;
 }) {
-  if (sport === "football") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-        <circle cx="24" cy="24" r="19" stroke="currentColor" strokeWidth="2.4" />
-        <polygon points="24,14 31,19 28,28 20,28 17,19" fill="currentColor" fillOpacity="0.22" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M24 5v9M31 19l10-3M28 28l7 10M20 28l-7 10M17 19L7 16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (sport === "basketball") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-        <circle cx="24" cy="24" r="19" stroke="currentColor" strokeWidth="2.4" fill="currentColor" fillOpacity="0.1" />
-        <path d="M5 24h38M24 5v38" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M11 10c7 6 7 22 0 28M37 10c-7 6-7 22 0 28" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (sport === "tennis") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-        <circle cx="24" cy="24" r="18" stroke="currentColor" strokeWidth="2.4" fill="currentColor" fillOpacity="0.12" />
-        <path d="M12 10c6 7 6 21 0 28M36 10c-6 7-6 21 0 28" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (sport === "motorsport") {
-    return (
-      <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-        <path d="M8 31l6-11h18l8 6-3 5H8z" fill="currentColor" fillOpacity="0.16" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />
-        <circle cx="15" cy="33" r="4" stroke="currentColor" strokeWidth="2.2" />
-        <circle cx="34" cy="33" r="4" stroke="currentColor" strokeWidth="2.2" />
-        <path d="M22 20l4-6h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} aria-hidden="true">
-      <polygon
-        points="16,6 32,6 42,16 42,32 32,42 16,42 6,32 6,16"
-        fill="currentColor"
-        fillOpacity="0.12"
-        stroke="currentColor"
-        strokeWidth="2.4"
-      />
-    </svg>
-  );
+  return <SportIcon sport={sport} size={size} strokeWidth={size > 40 ? 1.5 : 2} className={className} />;
 }

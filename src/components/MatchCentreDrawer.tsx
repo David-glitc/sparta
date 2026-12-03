@@ -182,8 +182,8 @@ export function MatchCentreDrawer({
                     <span
                       className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                         ev.impactBps >= 0
-                          ? "bg-[var(--yes-soft)] text-[var(--yes)]"
-                          : "bg-[var(--no-soft)] text-[var(--no)]"
+                          ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                          : "bg-[var(--no-soft)] text-[var(--no-ink)]"
                       }`}
                     >
                       {ev.impactBps >= 0
