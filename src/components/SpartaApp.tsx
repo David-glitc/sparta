@@ -1,7 +1,7 @@
 "use client";
 
 import { applyTheme } from "@/lib/theme";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { DEMO_HANDLE } from "@/lib/session";
@@ -36,6 +36,7 @@ import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
+import { feedQuery, rememberTeams, savedSports, savedTeams } from "@/lib/interests";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
 
@@ -232,12 +233,30 @@ export function SpartaApp({
     }
   };
 
+  // The feed is ordered for this visitor: who they follow, the sports they picked and the teams
+  // they have traded. A ref, so the 10s refresh always sends the latest without restarting.
+  const followsKey = Object.keys(followedHandles)
+    .filter((h) => followedHandles[h])
+    .sort()
+    .join(",");
+  const interestsRef = useRef({ handle: user?.handle, follows: followsKey });
+  interestsRef.current = { handle: user?.handle, follows: followsKey };
+
   const loadFeed = useCallback(async () => {
     try {
-      const res = await fetch("/api/feed", { cache: "no-store" });
+      const { handle, follows } = interestsRef.current;
+      const qs = feedQuery({
+        handle,
+        follows: follows ? follows.split(",") : [],
+        sports: savedSports(),
+        teams: savedTeams(),
+      });
+      const res = await fetch(`/api/feed${qs}`, { cache: "no-store" });
       if (res.ok) {
         setFeed((await res.json()) as FeedPayload);
       }
+    } catch {
+      // Offline or a dropped connection: keep showing the last feed; the next tick retries.
     } finally {
       setLoading(false);
     }
@@ -256,6 +275,17 @@ export function SpartaApp({
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [loadFeed]);
+
+  // Re-rank soon after a follow, unfollow or sign-in instead of waiting for the next tick.
+  const firstInterests = useRef(true);
+  useEffect(() => {
+    if (firstInterests.current) {
+      firstInterests.current = false;
+      return;
+    }
+    const id = setTimeout(loadFeed, 600);
+    return () => clearTimeout(id);
+  }, [followsKey, user?.handle, loadFeed]);
 
   const matchMap = useMemo(
     () => new Map((feed?.matches ?? []).map((m) => [m.id, m])),
@@ -356,6 +386,9 @@ export function SpartaApp({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Order failed");
+
+      const tradedMatch = market.matchId ? matchMap.get(market.matchId) : undefined;
+      if (tradedMatch) rememberTeams([tradedMatch.home.abbr, tradedMatch.away.abbr]);
 
       const displayAmount =
         payToken === "SOL"
@@ -685,7 +718,7 @@ export function SpartaApp({
                             Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
                           </span>
                         ) : (
-                          <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">Featured market</span>
+                          <span className="truncate rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">{heroMk.reason ?? "Featured market"}</span>
                         )}
                         <Link
                           href={`/app/market/${encodeURIComponent(heroMk.id)}`}
@@ -894,6 +927,9 @@ export function SpartaApp({
                         <PackAvatar packId={postAvatarId} size={40} className="max-sm:!h-8 max-sm:!w-8" />
                       </Link>
                       <div className="min-w-0 flex-1">
+                      {post.reason && (
+                        <p className="mb-0.5 truncate text-[12px] leading-4 text-[var(--muted)]">{post.reason}</p>
+                      )}
                       <div className="flex items-start gap-2">
                         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
                           <Link
