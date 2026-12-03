@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
-import { rankMarkets } from "@/lib/ranking";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
 import { fetchPostsFromD1 } from "@/lib/d1";
 import { SocialPost } from "@/lib/types";
+import { feedService, hasInterests, parseInterests, personaliseMarkets, personaliseMatches, personalisePosts } from "@/server/feed";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +38,20 @@ function mergePostsWithD1(seeded: SocialPost[], d1Rows: Awaited<ReturnType<typeo
   return merged;
 }
 
-export async function GET() {
-  const [matches, d1Posts] = await Promise.all([fetchLiveSportsMatches(), fetchPostsFromD1()]);
+export async function GET(req: NextRequest) {
+  const [matches, d1Posts, interests] = await Promise.all([
+    fetchLiveSportsMatches(),
+    fetchPostsFromD1(),
+    feedService().interests(parseInterests(req.nextUrl.searchParams)),
+  ]);
   const state = getSpartaState();
-  const rankedMarkets = rankMarkets(state.markets, matches);
-  const posts = mergePostsWithD1(state.posts, d1Posts);
+  const rankedMarkets = personaliseMarkets(state.markets, matches, interests);
+  const posts = personalisePosts(mergePostsWithD1(state.posts, d1Posts), rankedMarkets, matches, interests, Date.now());
+  const personal = hasInterests(interests);
 
   return NextResponse.json(
     {
-      matches,
+      matches: personaliseMatches(matches, interests),
       markets: rankedMarkets,
       posts,
       positions: state.positions,
@@ -59,7 +64,8 @@ export async function GET() {
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=10, stale-while-revalidate=30",
+        // A personalised feed must never be stored by a shared cache and served to someone else.
+        "Cache-Control": personal ? "private, no-store" : "public, s-maxage=10, stale-while-revalidate=30",
       },
     }
   );

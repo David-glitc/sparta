@@ -1,7 +1,7 @@
 import { SpartaApp, type FeedPayload } from "@/components/SpartaApp";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
-import { rankMarkets } from "@/lib/ranking";
+import { NO_INTERESTS, personaliseMarkets } from "@/server/feed";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
 import { fetchPostsFromD1 } from "@/lib/d1";
 import { SocialPost } from "@/lib/types";
@@ -22,7 +22,8 @@ export default async function AppRoutePage({
   // Instant Twitter/X-like SSR feed merged with live D1 posts
   const [matches, d1Rows] = await Promise.all([fetchLiveSportsMatches(), fetchPostsFromD1()]);
   const state = getSpartaState();
-  const rankedMarkets = rankMarkets(state.markets, matches);
+  // First paint is the anonymous ranking; the client then asks /api/feed for the visitor's own.
+  const rankedMarkets = personaliseMarkets(state.markets, matches, NO_INTERESTS);
 
   const seen = new Set<string>();
   const mergedPosts: SocialPost[] = [];
