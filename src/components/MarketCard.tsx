@@ -45,7 +45,7 @@ export function MarketCard({
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--muted)]">
           {market.venue === "world" ? (
             <>
-              <WorldIcon size={12} className="text-[var(--yes)]" /> World
+              <WorldIcon size={12} className="text-[var(--yes-ink)]" /> World
             </>
           ) : (
             <>
@@ -59,7 +59,7 @@ export function MarketCard({
         <h3 className="text-sm font-bold leading-snug text-[var(--ink)]">{market.question}</h3>
         <span
           className={`inline-flex shrink-0 items-center gap-0.5 text-xs font-bold tabular-nums ${
-            deltaPts >= 0 ? "text-[var(--yes)]" : "text-[var(--no)]"
+            deltaPts >= 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"
           }`}
         >
           {deltaPts >= 0 ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}

@@ -282,7 +282,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                       {hideBalance ? "••••••" : "$1,240.50"}
                     </span>
                     {!hideBalance && (
-                      <span className="text-[10px] font-bold text-[var(--yes)]">+$142.80</span>
+                      <span className="text-[10px] font-bold text-[var(--yes-ink)]">+$142.80</span>
                     )}
                   </div>
                 </div>

@@ -261,7 +261,7 @@ export function PostDetailClient({
             </div>
 
             {post.positionBadge && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-bold text-[var(--yes)] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-bold text-[var(--yes-ink)] tabular-nums">
                 Backed {post.positionBadge.outcome.toUpperCase()} @{" "}
                 {Math.round(post.positionBadge.entryPrice * 100)}¢
                 <EyeOff className="h-3 w-3 opacity-75" />
@@ -341,7 +341,7 @@ export function PostDetailClient({
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <WorldIcon size={14} /> World.xyz ·{" "}
-                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes)]" />{" "}
+                        <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes-ink)]" />{" "}
                         {mk.resolutionSource.split("·")[0].trim()}
                       </span>
                     </div>
@@ -357,7 +357,7 @@ export function PostDetailClient({
               type="button"
               onClick={() => setLiked(!liked)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-[var(--surface-2)] ${
-                liked ? "text-[var(--no)]" : ""
+                liked ? "text-[var(--no-ink)]" : ""
               }`}
             >
               <Heart className={`h-4 w-4 ${liked ? "fill-current" : ""}`} />
@@ -371,7 +371,7 @@ export function PostDetailClient({
               type="button"
               onClick={() => setReposted(!reposted)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-[var(--surface-2)] ${
-                reposted ? "text-[var(--yes)]" : ""
+                reposted ? "text-[var(--yes-ink)]" : ""
               }`}
             >
               <Repeat2 className="h-4 w-4" />
@@ -451,8 +451,8 @@ export function PostDetailClient({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
                         c.sideBadge.outcome === "yes"
-                          ? "bg-[var(--yes-soft)] text-[var(--yes)]"
-                          : "bg-[var(--no-soft)] text-[var(--no)]"
+                          ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                          : "bg-[var(--no-soft)] text-[var(--no-ink)]"
                       }`}
                     >
                       {c.sideBadge.outcome.toUpperCase()} @ {c.sideBadge.price}¢
@@ -469,7 +469,7 @@ export function PostDetailClient({
                       setLikedCommentIds((prev) => ({ ...prev, [c.id]: !prev[c.id] }))
                     }
                     className={`inline-flex items-center gap-1 text-xs font-semibold transition ${
-                      cLiked ? "text-[var(--no)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      cLiked ? "text-[var(--no-ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
                   >
                     <Heart className={`h-3.5 w-3.5 ${cLiked ? "fill-current" : ""}`} />
@@ -485,7 +485,7 @@ export function PostDetailClient({
       {toast && (
         <div className="animate-fill-pop fixed bottom-6 right-4 z-50">
           <div className="gloss-card squircle-md flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-[var(--ink)]">
-            <CheckCircle2 className="h-4 w-4 text-[var(--yes)]" />
+            <CheckCircle2 className="h-4 w-4 text-[var(--yes-ink)]" />
             {toast}
           </div>
         </div>

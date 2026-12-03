@@ -242,7 +242,7 @@ export function MarketDetailPageClient({
           </Link>
           <span className="truncate text-xs font-bold text-[var(--muted)]">{market.league}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-[var(--yes)]">
+        <div className="flex shrink-0 items-center gap-2 text-xs font-bold text-[var(--yes-ink)]">
           <WorldIcon size={16} />
           <span className="hidden sm:inline">Live Liquidity</span>
         </div>
@@ -301,14 +301,14 @@ export function MarketDetailPageClient({
 
             {/* Crowd Probability Bar */}
             <div className="mt-3.5 flex items-center gap-3 tabular-nums">
-              <span className="text-xs font-extrabold text-[var(--yes)]">YES {yesPct}%</span>
+              <span className="text-xs font-extrabold text-[var(--yes-ink)]">YES {yesPct}%</span>
               <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-[var(--no-soft)]">
                 <div
                   className="h-full rounded-l-full bg-[var(--yes)] transition-all duration-500"
                   style={{ width: `${yesPct}%` }}
                 />
               </div>
-              <span className="text-xs font-extrabold text-[var(--no)]">NO {noPct}%</span>
+              <span className="text-xs font-extrabold text-[var(--no-ink)]">NO {noPct}%</span>
             </div>
           </section>
 
@@ -342,13 +342,13 @@ export function MarketDetailPageClient({
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <div className="flex items-center gap-2 rounded-xl border border-[var(--yes)]/25 bg-[var(--yes-soft)] px-3 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--yes)]" />
-                  <span className="text-xs font-extrabold text-[var(--yes)]">
+                  <span className="text-xs font-extrabold text-[var(--yes-ink)]">
                     YES {Math.round(activeYes.v * 100)}¢
                   </span>
                 </div>
                 <div className="flex items-center gap-2 rounded-xl border border-[var(--no)]/25 bg-[var(--no-soft)] px-3 py-1.5">
                   <span className="h-2 w-2 rounded-full bg-[var(--no)]" />
-                  <span className="text-xs font-extrabold text-[var(--no)]">
+                  <span className="text-xs font-extrabold text-[var(--no-ink)]">
                     NO {Math.round(activeNo.v * 100)}¢
                   </span>
                 </div>
@@ -568,7 +568,7 @@ export function MarketDetailPageClient({
                           {ev.headline}
                         </span>
                         {ev.impactBps && (
-                          <span className="font-extrabold text-[var(--yes)] tabular-nums">
+                          <span className="font-extrabold text-[var(--yes-ink)] tabular-nums">
                             +{(ev.impactBps / 100).toFixed(1)}¢
                           </span>
                         )}
@@ -594,7 +594,7 @@ export function MarketDetailPageClient({
                     {orderBook.bids.slice(0, 4).map((b, i) => (
                       <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold tabular-nums">
                         <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
-                        <span className="relative text-[var(--yes)]">YES {Math.round(b.price * 100)}¢</span>
+                        <span className="relative text-[var(--yes-ink)]">YES {Math.round(b.price * 100)}¢</span>
                         <span className="relative text-[var(--ink)]">${b.size.toLocaleString()}</span>
                       </div>
                     ))}
@@ -603,7 +603,7 @@ export function MarketDetailPageClient({
                     {orderBook.asks.slice(0, 4).map((a, i) => (
                       <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-bold tabular-nums">
                         <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
-                        <span className="relative text-[var(--no)]">NO {Math.round(a.price * 100)}¢</span>
+                        <span className="relative text-[var(--no-ink)]">NO {Math.round(a.price * 100)}¢</span>
                         <span className="relative text-[var(--ink)]">${a.size.toLocaleString()}</span>
                       </div>
                     ))}
@@ -617,14 +617,14 @@ export function MarketDetailPageClient({
               <div className="mt-4 space-y-2">
                 <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
-                    <Activity className="h-3.5 w-3.5 text-[var(--yes)]" />
+                    <Activity className="h-3.5 w-3.5 text-[var(--yes-ink)]" />
                     Recent Fills
                   </span>
-                  <span className="text-[var(--yes)]">Real-Time</span>
+                  <span className="text-[var(--yes-ink)]">Real-Time</span>
                 </div>
                 {tape.slice(0, 6).map((ev) => (
                   <div key={ev.id} className="gloss-surface squircle-sm flex items-center justify-between px-3 py-2 text-xs tabular-nums">
-                    <span className={ev.outcome === "yes" ? "font-extrabold text-[var(--yes)]" : "font-extrabold text-[var(--no)]"}>
+                    <span className={ev.outcome === "yes" ? "font-extrabold text-[var(--yes-ink)]" : "font-extrabold text-[var(--no-ink)]"}>
                       {ev.type} {ev.outcome.toUpperCase()} {ev.priceCents}¢
                     </span>
                     <span className="font-bold text-[var(--ink)]">
@@ -654,7 +654,7 @@ export function MarketDetailPageClient({
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                     <span>{market.resolutionRule}</span>
                   </div>
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-[var(--yes)]">
+                  <div className="mt-2 flex items-center gap-1.5 text-[11px] font-bold text-[var(--yes-ink)]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     Settlement: {market.resolutionSource}
                   </div>
@@ -692,7 +692,7 @@ export function MarketDetailPageClient({
       {toast && (
         <div className="animate-fill-pop fixed right-4 bottom-6 z-50">
           <div className="gloss-card squircle-md flex items-center gap-2.5 px-4 py-3 text-xs font-bold text-[var(--ink)]">
-            <CheckCircle2 className="h-4 w-4 text-[var(--yes)]" />
+            <CheckCircle2 className="h-4 w-4 text-[var(--yes-ink)]" />
             {toast}
           </div>
         </div>
@@ -794,7 +794,7 @@ function TradeTicketCard({
           className={`squircle-sm flex items-center justify-between border px-3.5 py-3 text-sm font-extrabold tabular-nums transition ${
             outcome === "yes"
               ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
-              : "border-[var(--yes)]/25 bg-[var(--yes-soft)] text-[var(--yes)]"
+              : "border-[var(--yes)]/25 bg-[var(--yes-soft)] text-[var(--yes-ink)]"
           }`}
         >
           <span>YES</span>
@@ -810,7 +810,7 @@ function TradeTicketCard({
           className={`squircle-sm flex items-center justify-between border px-3.5 py-3 text-sm font-extrabold tabular-nums transition ${
             outcome === "no"
               ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
-              : "border-[var(--no)]/25 bg-[var(--no-soft)] text-[var(--no)]"
+              : "border-[var(--no)]/25 bg-[var(--no-soft)] text-[var(--no-ink)]"
           }`}
         >
           <span>NO</span>
@@ -898,7 +898,7 @@ function TradeTicketCard({
           <span className="text-[var(--muted)]">
             {tradeSide === "buy" ? "Max Payout" : "Est. Proceeds"}
           </span>
-          <span className="font-extrabold text-[var(--yes)]">
+          <span className="font-extrabold text-[var(--yes-ink)]">
             ${estShares.toFixed(2)}{" "}
             {tradeSide === "buy" && (
               <span className="text-[11px] opacity-80">(+${estProfit.toFixed(2)})</span>

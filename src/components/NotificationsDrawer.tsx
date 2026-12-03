@@ -98,7 +98,7 @@ export function NotificationsDrawer({
               onClick={onMarkAllRead}
               className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)]"
             >
-              <CheckCheck className="h-3.5 w-3.5 text-[var(--yes)]" />
+              <CheckCheck className="h-3.5 w-3.5 text-[var(--yes-ink)]" />
               Read
             </button>
             <button
@@ -215,7 +215,7 @@ export function NotificationsDrawer({
                       a.type === "goal"
                         ? "bg-[var(--no-soft)] text-[var(--live)]"
                         : a.type === "fill"
-                          ? "bg-[var(--yes-soft)] text-[var(--yes)]"
+                          ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
                           : a.type === "forge_live"
                             ? "bg-[var(--gold-soft)] text-[var(--gold)]"
                             : "bg-[var(--accent-soft)] text-[var(--accent)]"

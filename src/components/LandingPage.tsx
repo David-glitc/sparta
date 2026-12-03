@@ -396,7 +396,7 @@ export function LandingPage() {
                     className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
                       heroSide === "yes"
                         ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
-                        : "border-[var(--yes)]/30 bg-[var(--yes-soft)] text-[var(--yes)]"
+                        : "border-[var(--yes)]/30 bg-[var(--yes-soft)] text-[var(--yes-ink)]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-1">
@@ -410,7 +410,7 @@ export function LandingPage() {
                     className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
                       heroSide === "no"
                         ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
-                        : "border-[var(--no)]/30 bg-[var(--no-soft)] text-[var(--no)]"
+                        : "border-[var(--no)]/30 bg-[var(--no-soft)] text-[var(--no-ink)]"
                     }`}
                   >
                     <span className="inline-flex items-center gap-1">
@@ -442,7 +442,7 @@ export function LandingPage() {
                     <div className="text-[10px] font-bold uppercase text-[var(--muted)]">
                       Instant Payout
                     </div>
-                    <div className="text-sm font-extrabold text-[var(--yes)]">
+                    <div className="text-sm font-extrabold text-[var(--yes-ink)]">
                       ${heroPayout.toFixed(2)}{" "}
                       <span className="text-[11px] opacity-80">(+${heroProfit.toFixed(2)})</span>
                     </div>
@@ -588,7 +588,7 @@ export function LandingPage() {
           <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
             <ScrollReveal delayMs={60}>
               <div className="gloss-card squircle-lg h-full p-7 transition duration-300 hover:-translate-y-1">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--yes-soft)] text-[var(--yes)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--yes-soft)] text-[var(--yes-ink)]">
                 <Zap className="h-6 w-6" />
               </div>
               <h3 className="mt-5 text-xl font-extrabold text-[var(--ink)]">
@@ -638,7 +638,7 @@ export function LandingPage() {
       <section id="seasons" className="py-20 sm:py-28">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 sm:px-6 lg:grid-cols-12">
           <div className="gloss-card squircle-lg p-7 sm:p-9 lg:col-span-7">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-bold text-[var(--yes)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-3 py-1 text-xs font-bold text-[var(--yes-ink)]">
               Zero Off-Season Thesis
             </span>
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl">
@@ -689,13 +689,13 @@ export function LandingPage() {
             <div className="mt-8 space-y-3">
               <div className="flex justify-between text-xs font-bold">
                 <span className="text-[var(--ink)]">Live Sports Share</span>
-                <span className="text-[var(--yes)] tabular-nums">70%</span>
+                <span className="text-[var(--yes-ink)] tabular-nums">70%</span>
               </div>
               <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-2)]">
                 <div className="h-full w-[70%] rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" />
               </div>
               <div className="flex items-center gap-2 pt-2 text-xs font-semibold text-[var(--muted)]">
-                <ShieldCheck className="h-4 w-4 text-[var(--yes)]" />
+                <ShieldCheck className="h-4 w-4 text-[var(--yes-ink)]" />
                 Verified official league oracles · Winnings stay private by default
               </div>
             </div>
@@ -732,12 +732,12 @@ export function LandingPage() {
                 className="grid grid-cols-12 items-center border-t border-[var(--border)] px-5 py-4 text-xs sm:text-sm"
               >
                 <div className="col-span-4 font-bold text-[var(--ink)]">{feat}</div>
-                <div className="col-span-4 flex items-center gap-1.5 font-bold text-[var(--yes)]">
+                <div className="col-span-4 flex items-center gap-1.5 font-bold text-[var(--yes-ink)]">
                   <Check className="h-4 w-4 shrink-0" />
                   <span>{sparta}</span>
                 </div>
                 <div className="col-span-4 flex items-center gap-1.5 text-[var(--muted)]">
-                  <X className="h-4 w-4 shrink-0 text-[var(--no)]" />
+                  <X className="h-4 w-4 shrink-0 text-[var(--no-ink)]" />
                   <span>{fantasy}</span>
                 </div>
               </div>
@@ -864,12 +864,12 @@ export function LandingPage() {
               </button>
             </form>
             {newsletterStatus === "done" && (
-              <p className="mt-3 text-xs font-bold text-[var(--yes)]">
+              <p className="mt-3 text-xs font-bold text-[var(--yes-ink)]">
                 You&apos;re in — watch your inbox before the next match day.
               </p>
             )}
             {newsletterStatus === "error" && (
-              <p className="mt-3 text-xs font-bold text-[var(--no)]">
+              <p className="mt-3 text-xs font-bold text-[var(--no-ink)]">
                 Please enter a valid email address.
               </p>
             )}

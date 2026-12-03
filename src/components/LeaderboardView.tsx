@@ -107,7 +107,7 @@ export function LeaderboardView() {
                 <div className="text-right tabular-nums">
                   {sortBy === "roi" ? (
                     <>
-                      <div className="text-sm font-extrabold text-[var(--yes)]">
+                      <div className="text-sm font-extrabold text-[var(--yes-ink)]">
                         +{row.roi30d.toFixed(1)}%
                       </div>
                       <div className="text-[10px] font-semibold text-[var(--muted)]">30d ROI</div>

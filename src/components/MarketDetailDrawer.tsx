@@ -100,7 +100,7 @@ export function MarketDetailDrawer({
               <span>{market.league}</span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-[var(--ink-2)]">
-                <WorldIcon size={12} className="text-[var(--yes)]" />
+                <WorldIcon size={12} className="text-[var(--yes-ink)]" />
                 {market.venue === "world" ? "World" : "Creator Market"}
               </span>
             </div>
@@ -125,7 +125,7 @@ export function MarketDetailDrawer({
                 <span className="text-3xl font-extrabold text-[var(--ink)]">
                   {Math.round(activePoint.price * 100)}¢
                 </span>
-                <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--yes)]">
+                <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--yes-ink)]">
                   <TrendingUp className="h-3.5 w-3.5" />
                   YES implied · {activePoint.label}
                 </span>
@@ -296,7 +296,7 @@ export function MarketDetailDrawer({
                       className="absolute inset-y-0 left-0 bg-[var(--yes-soft)] transition-all"
                       style={{ width: `${Math.round((lvl.size / maxBookSize) * 100)}%` }}
                     />
-                    <span className="relative font-bold text-[var(--yes)]">
+                    <span className="relative font-bold text-[var(--yes-ink)]">
                       {Math.round(lvl.price * 100)}¢
                     </span>
                     <span className="relative font-medium text-[var(--ink-2)]">
@@ -323,7 +323,7 @@ export function MarketDetailDrawer({
                       className="absolute inset-y-0 right-0 bg-[var(--no-soft)] transition-all"
                       style={{ width: `${Math.round((lvl.size / maxBookSize) * 100)}%` }}
                     />
-                    <span className="relative font-bold text-[var(--no)]">
+                    <span className="relative font-bold text-[var(--no-ink)]">
                       {Math.round(lvl.price * 100)}¢
                     </span>
                     <span className="relative font-medium text-[var(--ink-2)]">
@@ -357,7 +357,7 @@ export function MarketDetailDrawer({
 
         {/* Oracle Verifier Rules */}
         <div className="gloss-card squircle-md mt-4 p-4 text-xs">
-          <div className="flex items-center gap-1.5 font-bold text-[var(--yes)]">
+          <div className="flex items-center gap-1.5 font-bold text-[var(--yes-ink)]">
             <ShieldCheck className="h-4 w-4" />
             Verified Resolution Source: {market.resolutionSource}
           </div>

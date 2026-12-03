@@ -177,7 +177,7 @@ export function AuthModal({
         </div>
 
         {error && (
-          <p className="squircle-sm mt-3 bg-[var(--no-soft)] px-3 py-2 text-xs font-medium text-[var(--no)]">
+          <p className="squircle-sm mt-3 bg-[var(--no-soft)] px-3 py-2 text-xs font-medium text-[var(--no-ink)]">
             {error}
           </p>
         )}
@@ -191,7 +191,7 @@ export function AuthModal({
                 onSignOut();
                 onClose();
               }}
-              className="font-semibold text-[var(--no)] hover:underline"
+              className="font-semibold text-[var(--no-ink)] hover:underline"
             >
               Sign out
             </button>

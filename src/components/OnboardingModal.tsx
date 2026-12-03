@@ -233,7 +233,7 @@ export function OnboardingModal({
                 </div>
                 <p
                   id={`${titleId}-hint`}
-                  className={`mt-2 text-[13px] ${cleanHandle && !handleOk ? "text-[#b42318] dark:text-[var(--no)]" : "text-[var(--muted)]"}`}
+                  className={`mt-2 text-[13px] ${cleanHandle && !handleOk ? "text-[#b42318] dark:text-[var(--no-ink)]" : "text-[var(--muted)]"}`}
                 >
                   {handleHint}
                 </p>
