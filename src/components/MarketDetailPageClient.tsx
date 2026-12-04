@@ -44,16 +44,12 @@ function buildSeries(market: Market, timeframe: "1H" | "6H" | "24H" | "ALL"): nu
   return points;
 }
 
-function buildInitialTape(market: Market): TapeEvent[] {
-  const y = Math.round(market.yesPrice * 100);
-  const n = Math.round(market.noPrice * 100);
-  return [
-    { id: "t1", type: "FILL", outcome: "yes", priceCents: y, sizeUsd: 250, token: "USDC", ago: "6s" },
-    { id: "t2", type: "FILL", outcome: "no", priceCents: n, sizeUsd: 110, token: "SOL", ago: "19s" },
-    { id: "t3", type: "BID", outcome: "yes", priceCents: Math.max(1, y - 1), sizeUsd: 1400, token: "USDC", ago: "34s" },
-    { id: "t4", type: "FILL", outcome: "yes", priceCents: y, sizeUsd: 75, token: "USDC", ago: "52s" },
-    { id: "t5", type: "ASK", outcome: "no", priceCents: Math.min(99, n + 1), sizeUsd: 890, token: "USDC", ago: "1m" },
-  ];
+function formatAgo(iso: string): string {
+  const diffSec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (diffSec < 60) return `${diffSec}s`;
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  return `${Math.floor(diffSec / 86400)}d`;
 }
 
 function formatCountdown(closeAtIso: string, nowMs: number): string {
@@ -130,8 +126,33 @@ export function MarketDetailPageClient({
   const [payToken, setPayToken] = useState<"USDC" | "SOL">("USDC");
   const [stakeUsd, setStakeUsd] = useState<number>(25);
   const [submitting, setSubmitting] = useState(false);
-  const [tape, setTape] = useState<TapeEvent[]>(() => buildInitialTape(initialMarket));
+  const [tape, setTape] = useState<TapeEvent[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`/api/orders?marketId=${encodeURIComponent(initialMarket.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.ok || !Array.isArray(d.orders)) return;
+        const mapped: TapeEvent[] = d.orders.slice(0, 12).map((o: {
+          id: string;
+          outcome: string;
+          avgPrice: number;
+          amountUsd: number;
+          createdAt: string;
+        }) => ({
+          id: o.id,
+          type: "FILL",
+          outcome: o.outcome === "no" ? "no" : "yes",
+          priceCents: Math.round((Number(o.avgPrice) || 0.5) * 100),
+          sizeUsd: Math.round(Number(o.amountUsd) || 0),
+          token: "USDC",
+          ago: formatAgo(o.createdAt),
+        }));
+        setTape(mapped);
+      })
+      .catch(() => {});
+  }, [initialMarket.id]);
   const [intelTab, setIntelTab] = useState<"book" | "match" | "flow" | "rules">(
     match ? "match" : "book"
   );
@@ -635,30 +656,42 @@ export function MarketDetailPageClient({
                 <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Liquidity depth
+                    {orderBook.source === "polymarket-clob"
+                      ? "Live Polymarket CLOB depth"
+                      : "Order book depth"}
                   </span>
-                  <span className="tabular-nums">Spread {(orderBook.spreadBps / 100).toFixed(1)}¢</span>
+                  <span className="tabular-nums">
+                    {orderBook.bids.length > 0 && orderBook.asks.length > 0
+                      ? `Spread ${(orderBook.spreadBps / 100).toFixed(1)}¢`
+                      : "No live spread"}
+                  </span>
                 </div>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    {orderBook.bids.slice(0, 4).map((b, i) => (
-                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
-                        <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
-                        <span className="relative text-[var(--yes-ink)]">YES {Math.round(b.price * 100)}¢</span>
-                        <span className="relative text-[var(--ink)]">${b.size.toLocaleString()}</span>
-                      </div>
-                    ))}
+                {orderBook.bids.length === 0 && orderBook.asks.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-4 py-6 text-center text-[13px] text-[var(--muted)]">
+                    No live CLOB order book depth available for this market yet.
                   </div>
-                  <div className="space-y-1.5">
-                    {orderBook.asks.slice(0, 4).map((a, i) => (
-                      <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
-                        <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
-                        <span className="relative text-[var(--no-ink)]">NO {Math.round(a.price * 100)}¢</span>
-                        <span className="relative text-[var(--ink)]">${a.size.toLocaleString()}</span>
-                      </div>
-                    ))}
+                ) : (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      {orderBook.bids.slice(0, 5).map((b, i) => (
+                        <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
+                          <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
+                          <span className="relative text-[var(--yes-ink)]">BID {Math.round(b.price * 100)}¢</span>
+                          <span className="relative text-[var(--ink)]">${b.size.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5">
+                      {orderBook.asks.slice(0, 5).map((a, i) => (
+                        <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
+                          <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
+                          <span className="relative text-[var(--no-ink)]">ASK {Math.round(a.price * 100)}¢</span>
+                          <span className="relative text-[var(--ink)]">${a.size.toLocaleString()}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -668,21 +701,27 @@ export function MarketDetailPageClient({
                 <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <Activity className="h-3.5 w-3.5 text-[var(--yes-ink)]" />
-                    Recent trades
+                    Recent SPARTA fills
                   </span>
                   <span className="text-[var(--yes-ink)]">Live</span>
                 </div>
-                {tape.slice(0, 6).map((ev) => (
-                  <div key={ev.id} className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-2 text-[13px] tabular-nums last:border-0">
-                    <span className={`capitalize ${ev.outcome === "yes" ? "font-semibold text-[var(--yes-ink)]" : "font-semibold text-[var(--no-ink)]"}`}>
-                      {ev.type} {ev.outcome === "yes" ? "Yes" : "No"} {ev.priceCents}¢
-                    </span>
-                    <span className="font-medium text-[var(--ink)]">
-                      {ev.token === "SOL" ? `${(ev.sizeUsd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${ev.sizeUsd}`}
-                    </span>
-                    <span className="text-[12px] text-[var(--muted)]">{ev.ago}</span>
+                {tape.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-4 py-6 text-center text-[13px] text-[var(--muted)]">
+                    No recent SPARTA fills on this market yet.
                   </div>
-                ))}
+                ) : (
+                  tape.slice(0, 6).map((ev) => (
+                    <div key={ev.id} className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-2 text-[13px] tabular-nums last:border-0">
+                      <span className={`capitalize ${ev.outcome === "yes" ? "font-semibold text-[var(--yes-ink)]" : "font-semibold text-[var(--no-ink)]"}`}>
+                        {ev.type} {ev.outcome === "yes" ? "Yes" : "No"} {ev.priceCents}¢
+                      </span>
+                      <span className="font-medium text-[var(--ink)]">
+                        {ev.token === "SOL" ? `${(ev.sizeUsd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${ev.sizeUsd}`}
+                      </span>
+                      <span className="text-[12px] text-[var(--muted)]">{ev.ago}</span>
+                    </div>
+                  ))
+                )}
               </div>
             )}
 

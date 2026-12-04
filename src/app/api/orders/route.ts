@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { executeOrder, getSpartaState } from "@/lib/store";
+import { executeOrder } from "@/lib/store";
+import { findLiveMarketById, getAllLiveMarkets } from "@/lib/polymarket-live";
 import { copyService } from "@/server/copy";
 import { persistOrderToD1 } from "@/lib/d1";
 import { getDb, stmt } from "@/server/db";
@@ -18,12 +19,14 @@ export async function GET(req: NextRequest) {
   try {
     const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? "";
     const rawHandle = req.nextUrl.searchParams.get("handle")?.trim().replace(/^@/, "") ?? "";
+    const rawMarketId = req.nextUrl.searchParams.get("marketId")?.trim() ?? "";
 
     const validWallet = rawWallet && !isPlaceholderWallet(rawWallet) ? rawWallet : "";
     const validHandle = rawHandle && rawHandle !== "alex_sports" ? rawHandle : "";
+    const validMarketId = rawMarketId.length > 0 && rawMarketId.length <= 100 ? rawMarketId : "";
 
-    // Strictly per-user: never return global or cross-user orders when neither wallet nor handle is provided
-    if (!validWallet && !validHandle) {
+    // Strictly scoped: never return global unscoped orders when neither wallet, handle, nor marketId is provided
+    if (!validWallet && !validHandle && !validMarketId) {
       return NextResponse.json({ ok: true, count: 0, orders: [] });
     }
 
@@ -41,14 +44,23 @@ export async function GET(req: NextRequest) {
            LIMIT 40`,
           validWallet
         )
-      : stmt(
-          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
-           FROM sparta_orders
-           WHERE creator_handle = ?
-           ORDER BY created_at DESC
-           LIMIT 40`,
-          validHandle
-        );
+      : validMarketId
+        ? stmt(
+            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+             FROM sparta_orders
+             WHERE market_id = ?
+             ORDER BY created_at DESC
+             LIMIT 20`,
+            validMarketId
+          )
+        : stmt(
+            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+             FROM sparta_orders
+             WHERE creator_handle = ?
+             ORDER BY created_at DESC
+             LIMIT 40`,
+            validHandle
+          );
 
     const rows = await db.all<{
       id: string;
@@ -62,7 +74,7 @@ export async function GET(req: NextRequest) {
       wallet_address: string | null;
       created_at: string;
     }>(queryStmt);
-    const markets = getSpartaState().markets;
+    const markets = await getAllLiveMarkets();
     const marketMap = new Map(markets.map((m) => [m.id, m]));
     const orders = rows.map((r) => {
       const mk = marketMap.get(r.market_id);
@@ -131,19 +143,23 @@ export async function POST(req: NextRequest) {
       onChainVerified = check.verified;
     }
 
-    const receipt = executeOrder({
-      idempotencyKey,
-      marketId: body.marketId,
-      side: body.side ?? "buy",
-      outcome: body.outcome,
-      type: body.type ?? "market",
-      amountUsd: Number(body.amountUsd),
-      limitPrice: body.limitPrice,
-      maxSlippageBps: body.maxSlippageBps ?? 100,
-      walletAddress: body.walletAddress,
-      txSignature: body.txSignature,
-      mode: onChainVerified ? "solana-devnet" : (body.mode ?? "simulation"),
-    });
+    const liveMarket = await findLiveMarketById(body.marketId);
+    const receipt = executeOrder(
+      {
+        idempotencyKey,
+        marketId: body.marketId,
+        side: body.side ?? "buy",
+        outcome: body.outcome,
+        type: body.type ?? "market",
+        amountUsd: Number(body.amountUsd),
+        limitPrice: body.limitPrice,
+        maxSlippageBps: body.maxSlippageBps ?? 100,
+        walletAddress: body.walletAddress,
+        txSignature: body.txSignature,
+        mode: onChainVerified ? "solana-devnet" : (body.mode ?? "simulation"),
+      },
+      liveMarket
+    );
 
     await persistOrderToD1({
       id: receipt.orderId,
@@ -170,7 +186,7 @@ export async function POST(req: NextRequest) {
 
 // Copying is a side effect of the leader's order: if it fails, the leader's fill still stands.
 async function mirrorToCopiers(traderHandle: string, receipt: OrderReceipt): Promise<number> {
-  const market = getSpartaState().markets.find((m) => m.id === receipt.marketId);
+  const market = await findLiveMarketById(receipt.marketId);
   if (!market) return 0;
   try {
     return await copyService().onLeaderFill({

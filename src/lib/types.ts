@@ -68,6 +68,8 @@ export interface OrderBook {
   spreadBps: number;
   depthAt2Pct: number;
   lastTrade: number;
+  source?: "polymarket-clob" | "d1-orders" | "unavailable";
+  tokenId?: string;
 }
 
 export interface PmAmmPoolInfo {
@@ -128,6 +130,9 @@ export interface Market {
   takerFeeBps: number;   // 50 bps total
   pmAmm?: PmAmmPoolInfo;
   world?: WorldMarketInfo;
+  clobTokenId?: string;
+  noClobTokenId?: string;
+  polymarketSlug?: string;
   rankScore?: number;
   /** Why this market was recommended to this visitor, e.g. "Because you follow football". */
   reason?: string;

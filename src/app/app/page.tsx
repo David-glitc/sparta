@@ -1,6 +1,7 @@
 import { SpartaApp, type FeedPayload } from "@/components/SpartaApp";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
+import { getAllLiveMarkets } from "@/lib/polymarket-live";
 import { NO_INTERESTS, personaliseMarkets } from "@/server/feed";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
 import { buildLiveFeedPosts } from "@/lib/live-feed-builder";
@@ -19,13 +20,14 @@ export default async function AppRoutePage({
     : "feed";
 
   const state = getSpartaState();
-  // Real SSR feed: live ESPN fixtures + real D1 posts + live ESPN breaking news (positions are loaded strictly per user wallet)
-  const [matches, livePosts] = await Promise.all([
+  // Real SSR feed: live Polymarket sports markets + live ESPN fixtures + real D1 posts + live ESPN breaking news
+  const [liveMarkets, matches] = await Promise.all([
+    getAllLiveMarkets(),
     fetchLiveSportsMatches(),
-    buildLiveFeedPosts(state.markets),
   ]);
+  const livePosts = await buildLiveFeedPosts(liveMarkets);
 
-  const rankedMarkets = personaliseMarkets(state.markets, matches, NO_INTERESTS);
+  const rankedMarkets = personaliseMarkets(liveMarkets, matches, NO_INTERESTS);
 
   const initialFeed: FeedPayload = {
     matches,

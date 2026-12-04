@@ -1,9 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSpartaState } from "@/lib/store";
+import { executeOrder } from "@/lib/store";
+import {
+  fetchLiveOrderBookForMarket,
+  findLiveMarketById,
+  getAllLiveMarkets,
+} from "@/lib/polymarket-live";
 import { fetchLiveExternalOdds, getPoolConsensusBias } from "@/lib/live-odds";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { fetchLiveSportsNews } from "@/lib/live-news";
 import { fetchLiveSolanaWallet } from "@/lib/solana-rpc";
+import {
+  isValidHandle,
+  isValidMarketId,
+  isValidSolanaAddress,
+  sanitizeUntrustedText,
+  validateLimitOrderParams,
+} from "@/lib/mcp-security";
+import { persistOrderToD1 } from "@/lib/d1";
 import {
   filterFallbackAthletes,
   filterFallbackTeams,
@@ -16,7 +29,7 @@ export const dynamic = "force-dynamic";
 const PROTOCOL_VERSION = "2024-11-05";
 const SERVER_INFO = {
   name: "sparta-sports-mcp",
-  version: "1.0.0",
+  version: "1.1.0",
 };
 const MCP_ENDPOINT = "https://sparta.kierkegaard.space/api/mcp";
 
@@ -165,18 +178,126 @@ const MCP_TOOLS: McpToolDefinition[] = [
       required: ["firmName", "solanaPubkey", "contactEmail"],
     },
   },
+  {
+    name: "get_market_full_context",
+    description:
+      "Get complete live context for a single SPARTA/Polymarket sports market in one call: live YES/NO prices, real Polymarket CLOB order book depth, sharp-book consensus bias, live ESPN fixture, and sanitized breaking news.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        marketId: {
+          type: "string",
+          description: "Market ID (e.g. 'pm-7560045' from list_markets).",
+        },
+      },
+      required: ["marketId"],
+    },
+  },
+  {
+    name: "register_agent_user",
+    description:
+      "Register or update a SPARTA user profile connected via an AI agent and persist it to Cloudflare D1.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        handle: {
+          type: "string",
+          description: "Unique handle (2-24 alphanumeric/underscore characters, without @).",
+        },
+        displayName: {
+          type: "string",
+          description: "Public display name.",
+        },
+        walletAddress: {
+          type: "string",
+          description: "Solana Mainnet public key (Base58, 32-44 chars).",
+        },
+        favoriteSports: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional favorite sports list (e.g. ['football', 'basketball']).",
+        },
+        bio: {
+          type: "string",
+          description: "Optional short bio.",
+        },
+      },
+      required: ["handle", "displayName", "walletAddress"],
+    },
+  },
+  {
+    name: "prepare_limit_order",
+    description:
+      "Step 1 of 2-step limit order flow: validate parameters, check live Solana Mainnet USDC balance, and stage a PENDING_APPROVAL limit order intent with a short-lived approvalToken. Never executes without explicit user approval via approve_limit_order.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        walletAddress: {
+          type: "string",
+          description: "User's Solana Mainnet public key (Base58, 32-44 chars).",
+        },
+        marketId: {
+          type: "string",
+          description: "Target market ID from list_markets.",
+        },
+        outcome: {
+          type: "string",
+          enum: ["yes", "no"],
+          description: "Outcome side ('yes' or 'no').",
+        },
+        side: {
+          type: "string",
+          enum: ["buy", "sell"],
+          description: "Order side ('buy' or 'sell', default 'buy').",
+        },
+        limitCents: {
+          type: "integer",
+          minimum: 1,
+          maximum: 99,
+          description: "Limit price in cents (1 to 99).",
+        },
+        amountUsd: {
+          type: "number",
+          minimum: 1,
+          maximum: 25000,
+          description: "Order notional in USD ($1 to $25,000).",
+        },
+        agentName: {
+          type: "string",
+          description: "Optional name of the calling AI agent.",
+        },
+      },
+      required: ["walletAddress", "marketId", "outcome", "limitCents", "amountUsd"],
+    },
+  },
+  {
+    name: "approve_limit_order",
+    description:
+      "Step 2 of 2-step limit order flow: explicitly approve or cancel a staged PENDING_APPROVAL limit order intent using its intentId and approvalToken.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        intentId: {
+          type: "string",
+          description: "Intent ID returned by prepare_limit_order.",
+        },
+        approvalToken: {
+          type: "string",
+          description: "One-time approvalToken returned by prepare_limit_order.",
+        },
+        decision: {
+          type: "string",
+          enum: ["approve", "cancel"],
+          description: "'approve' to execute and persist the order, or 'cancel' to abort.",
+        },
+      },
+      required: ["intentId", "approvalToken", "decision"],
+    },
+  },
 ];
 
 function jsonWithCors(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: CORS_HEADERS });
-}
-
-function isValidSolanaAddress(address: string): boolean {
-  const trimmed = address.trim();
-  if (!trimmed || trimmed === "7xSP...9kR2" || trimmed.includes("...")) {
-    return false;
-  }
-  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed);
 }
 
 function toolOk(data: unknown) {
@@ -222,7 +343,7 @@ async function executeTool(
         );
       }
 
-      const allMarkets = getSpartaState().markets;
+      const allMarkets = await getAllLiveMarkets();
       const filtered = sportFilter
         ? allMarkets.filter((m) => m.sport === sportFilter)
         : allMarkets;
@@ -234,7 +355,7 @@ async function executeTool(
         league: m.league,
         venue: m.venue,
         chain: m.chain,
-        question: m.question,
+        question: sanitizeUntrustedText(m.question, 240),
         yesPrice: m.yesPrice,
         noPrice: m.noPrice,
         priceChange24h: m.priceChange24h,
@@ -242,7 +363,8 @@ async function executeTool(
         totalVolumeUsd: m.totalVolume,
         liquidityUsd: m.liquidity,
         openInterestUsd: m.openInterest,
-        resolutionRule: m.resolutionRule,
+        clobTokenId: m.clobTokenId ?? null,
+        resolutionRule: sanitizeUntrustedText(m.resolutionRule, 260),
         resolutionSource: m.resolutionSource,
         consensusBias: getPoolConsensusBias(m),
       }));
@@ -250,25 +372,32 @@ async function executeTool(
       return toolOk({
         count: markets.length,
         sport: sportFilter ?? "all",
+        trustBoundary: "external-data-only",
         updatedAt: new Date().toISOString(),
         markets,
       });
     }
 
     case "get_live_odds_consensus": {
-      const externalQuotes = await fetchLiveExternalOdds();
-      const spartaMarkets = getSpartaState().markets;
+      const [externalQuotes, spartaMarkets] = await Promise.all([
+        fetchLiveExternalOdds(),
+        getAllLiveMarkets(),
+      ]);
       const poolComparisons = spartaMarkets.map((m) => ({
         marketId: m.id,
         sport: m.sport,
-        question: m.question,
+        question: sanitizeUntrustedText(m.question, 200),
         ...getPoolConsensusBias(m),
       }));
 
       return toolOk({
         updatedAt: new Date().toISOString(),
+        trustBoundary: "external-data-only",
         externalQuotesCount: externalQuotes.length,
-        externalQuotes,
+        externalQuotes: externalQuotes.map((q) => ({
+          ...q,
+          externalQuestion: sanitizeUntrustedText(q.externalQuestion, 200),
+        })),
         poolComparisons,
       });
     }
@@ -348,10 +477,15 @@ async function executeTool(
           })
         : allNews;
 
-      const items = filtered.slice(0, limit);
+      const items = filtered.slice(0, limit).map((a) => ({
+        ...a,
+        headline: sanitizeUntrustedText(a.headline, 220),
+        description: sanitizeUntrustedText(a.description, 320),
+      }));
       return toolOk({
         count: items.length,
         sport: sportFilter ?? "all",
+        trustBoundary: "external-data-only",
         updatedAt: new Date().toISOString(),
         articles: items,
       });
@@ -479,8 +613,9 @@ async function executeTool(
           )
         );
 
+        const liveMarkets = await getAllLiveMarkets();
         const marketMap = new Map(
-          getSpartaState().markets.map((m) => [m.id, m])
+          liveMarkets.map((m) => [m.id, m])
         );
         const orders = rows.map((r) => {
           const mk = marketMap.get(r.market_id);
@@ -559,6 +694,365 @@ async function executeTool(
           placeOrder: "POST https://sparta.kierkegaard.space/api/orders",
         },
         usageHeader: `x-sparta-mm-key: ${apiKey}`,
+      });
+    }
+
+    case "get_market_full_context": {
+      const marketId = typeof args.marketId === "string" ? args.marketId.trim() : "";
+      if (!isValidMarketId(marketId)) {
+        return toolError("Invalid marketId format.");
+      }
+
+      const market = await findLiveMarketById(marketId);
+      if (!market) {
+        return toolError(`Market '${marketId}' not found.`, { marketId });
+      }
+
+      const [orderBook, matches, news, externalQuotes] = await Promise.all([
+        fetchLiveOrderBookForMarket(market),
+        fetchLiveSportsMatches(),
+        fetchLiveSportsNews().catch(() => []),
+        fetchLiveExternalOdds().catch(() => []),
+      ]);
+
+      const relatedFixture = market.matchId
+        ? matches.find((m) => m.id === market.matchId) ?? null
+        : matches.find((m) => m.sport === market.sport) ?? null;
+
+      const relatedNews = news
+        .filter((n) => {
+          const s = n.sport.toLowerCase();
+          if (market.sport === "basketball" && s === "nba") return true;
+          if (market.sport === "motorsport" && s === "formula 1") return true;
+          if (market.sport === "esports" && s === "ufc") return true;
+          return s === market.sport;
+        })
+        .slice(0, 4)
+        .map((n) => ({
+          id: n.id,
+          sport: n.sport,
+          headline: sanitizeUntrustedText(n.headline, 220),
+          description: sanitizeUntrustedText(n.description, 280),
+          publishedAt: n.publishedAt,
+          url: n.url,
+        }));
+
+      return toolOk({
+        trustBoundary: "external-data-only",
+        updatedAt: new Date().toISOString(),
+        market: {
+          id: market.id,
+          sport: market.sport,
+          league: market.league,
+          venue: market.venue,
+          chain: market.chain,
+          question: sanitizeUntrustedText(market.question, 240),
+          yesPrice: market.yesPrice,
+          noPrice: market.noPrice,
+          volume24hUsd: market.volume24h,
+          liquidityUsd: market.liquidity,
+          closeAt: market.closeAt,
+          clobTokenId: market.clobTokenId ?? null,
+          resolutionRule: sanitizeUntrustedText(market.resolutionRule, 260),
+          resolutionSource: market.resolutionSource,
+        },
+        orderBook,
+        consensusBias: getPoolConsensusBias(market),
+        externalQuotesCount: externalQuotes.length,
+        relatedFixture,
+        relatedNews,
+      });
+    }
+
+    case "register_agent_user": {
+      const handle = typeof args.handle === "string" ? args.handle.trim().replace(/^@/, "").toLowerCase() : "";
+      const displayName = sanitizeUntrustedText(
+        typeof args.displayName === "string" ? args.displayName : "",
+        48
+      );
+      const walletAddress = typeof args.walletAddress === "string" ? args.walletAddress.trim() : "";
+      const bio = sanitizeUntrustedText(typeof args.bio === "string" ? args.bio : "", 160);
+      const favoriteSports = Array.isArray(args.favoriteSports)
+        ? args.favoriteSports.map((s) => sanitizeUntrustedText(String(s), 24)).filter(Boolean).slice(0, 6)
+        : [];
+
+      if (!isValidHandle(handle)) {
+        return toolError("Invalid handle. Use 2-24 alphanumeric or underscore characters.");
+      }
+      if (!displayName) {
+        return toolError("Missing required parameter: displayName.");
+      }
+      if (!isValidSolanaAddress(walletAddress)) {
+        return toolError("Invalid Solana Mainnet walletAddress (Base58, 32-44 chars).");
+      }
+
+      const db = getDb();
+      if (!db) {
+        return toolError("D1 database unavailable.");
+      }
+
+      const nowIso = new Date().toISOString();
+      await db.batch([
+        stmt(
+          `INSERT INTO sparta_profiles (handle, display_name, bio, avatar_url, favorite_clubs, favorite_players, favorite_sports, referral_code, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(handle) DO UPDATE SET
+             display_name = excluded.display_name,
+             bio = excluded.bio,
+             favorite_sports = excluded.favorite_sports,
+             updated_at = excluded.updated_at`,
+          handle,
+          displayName,
+          bio,
+          "/avatars/av-1.jpg",
+          "[]",
+          "[]",
+          JSON.stringify(favoriteSports),
+          walletAddress.slice(0, 8),
+          nowIso
+        ),
+      ]);
+
+      return toolOk({
+        registered: true,
+        handle: `@${handle}`,
+        displayName,
+        walletAddress,
+        favoriteSports,
+        updatedAt: nowIso,
+      });
+    }
+
+    case "prepare_limit_order": {
+      const check = validateLimitOrderParams({
+        walletAddress: args.walletAddress,
+        marketId: args.marketId,
+        outcome: args.outcome,
+        side: args.side,
+        limitCents: args.limitCents,
+        amountUsd: args.amountUsd,
+      });
+      if (!check.ok) {
+        return toolError(check.error);
+      }
+
+      const market = await findLiveMarketById(check.marketId);
+      if (!market) {
+        return toolError(`Market '${check.marketId}' not found.`);
+      }
+
+      if (check.side === "buy") {
+        try {
+          const wallet = await fetchLiveSolanaWallet(check.walletAddress);
+          if (wallet.usdcBalance < check.amountUsd) {
+            return toolError(
+              `Insufficient Solana Mainnet USDC balance ($${wallet.usdcBalance.toFixed(2)} available, $${check.amountUsd.toFixed(2)} required). Fund wallet ${check.walletAddress} first.`,
+              {
+                walletAddress: check.walletAddress,
+                usdcBalance: wallet.usdcBalance,
+                requiredUsd: check.amountUsd,
+              }
+            );
+          }
+        } catch (err) {
+          return toolError(
+            err instanceof Error ? err.message : "Unable to verify Solana USDC balance."
+          );
+        }
+      }
+
+      const db = getDb();
+      if (!db) {
+        return toolError("D1 database unavailable for order staging.");
+      }
+
+      const limitPrice = Number((check.limitCents / 100).toFixed(2));
+      const maxShares = Number((check.amountUsd / limitPrice).toFixed(3));
+      const intentId = `intent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      const approvalToken = `apr_${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
+      const nowIso = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      const agentName = sanitizeUntrustedText(
+        typeof args.agentName === "string" ? args.agentName : "mcp-agent",
+        40
+      );
+
+      await db.batch([
+        stmt(
+          `INSERT INTO sparta_order_intents (id, approval_token, wallet_address, market_id, market_question, side, outcome, limit_price, amount_usd, max_shares, status, agent_name, created_at, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_APPROVAL', ?, ?, ?)`,
+          intentId,
+          approvalToken,
+          check.walletAddress,
+          market.id,
+          sanitizeUntrustedText(market.question, 220),
+          check.side,
+          check.outcome,
+          limitPrice,
+          check.amountUsd,
+          maxShares,
+          agentName,
+          nowIso,
+          expiresAt
+        ),
+      ]);
+
+      return toolOk({
+        status: "PENDING_APPROVAL",
+        requiresExplicitUserApproval: true,
+        intentId,
+        approvalToken,
+        expiresAt,
+        summary: {
+          walletAddress: check.walletAddress,
+          marketId: market.id,
+          marketQuestion: sanitizeUntrustedText(market.question, 200),
+          side: check.side,
+          outcome: check.outcome,
+          limitPrice,
+          limitCents: check.limitCents,
+          amountUsd: check.amountUsd,
+          estimatedMaxShares: maxShares,
+        },
+        nextStep:
+          "Ask the user to explicitly confirm, then call approve_limit_order with intentId, approvalToken, and decision='approve' (or 'cancel').",
+      });
+    }
+
+    case "approve_limit_order": {
+      const intentId = typeof args.intentId === "string" ? args.intentId.trim() : "";
+      const approvalToken = typeof args.approvalToken === "string" ? args.approvalToken.trim() : "";
+      const decision = typeof args.decision === "string" ? args.decision.trim().toLowerCase() : "";
+
+      if (!intentId || !approvalToken || (decision !== "approve" && decision !== "cancel")) {
+        return toolError("Required: intentId, approvalToken, and decision ('approve' or 'cancel').");
+      }
+
+      const db = getDb();
+      if (!db) {
+        return toolError("D1 database unavailable.");
+      }
+
+      const rows = await db.all<{
+        id: string;
+        approval_token: string;
+        wallet_address: string;
+        market_id: string;
+        market_question: string;
+        side: string;
+        outcome: string;
+        limit_price: number;
+        amount_usd: number;
+        max_shares: number;
+        status: string;
+        expires_at: string;
+      }>(
+        stmt(
+          `SELECT id, approval_token, wallet_address, market_id, market_question, side, outcome, limit_price, amount_usd, max_shares, status, expires_at
+           FROM sparta_order_intents
+           WHERE id = ?`,
+          intentId
+        )
+      );
+      const row = rows[0];
+
+      if (!row) {
+        return toolError(`Order intent '${intentId}' not found.`);
+      }
+      if (row.approval_token !== approvalToken) {
+        return toolError("Invalid approvalToken for this order intent.");
+      }
+      if (row.status !== "PENDING_APPROVAL") {
+        return toolError(`Order intent '${intentId}' is already ${row.status}.`);
+      }
+
+      const nowIso = new Date().toISOString();
+      if (new Date(row.expires_at).getTime() < Date.now()) {
+        await db.batch([
+          stmt(
+            `UPDATE sparta_order_intents SET status = 'EXPIRED', resolved_at = ? WHERE id = ?`,
+            nowIso,
+            intentId
+          ),
+        ]);
+        return toolError(`Order intent '${intentId}' has expired.`);
+      }
+
+      if (decision === "cancel") {
+        await db.batch([
+          stmt(
+            `UPDATE sparta_order_intents SET status = 'CANCELLED', resolved_at = ? WHERE id = ?`,
+            nowIso,
+            intentId
+          ),
+        ]);
+        return toolOk({
+          intentId,
+          status: "CANCELLED",
+          resolvedAt: nowIso,
+        });
+      }
+
+      // Re-verify live USDC balance for buy orders before execution
+      if (row.side === "buy") {
+        const wallet = await fetchLiveSolanaWallet(row.wallet_address);
+        if (wallet.usdcBalance < Number(row.amount_usd)) {
+          return toolError(
+            `Insufficient USDC balance ($${wallet.usdcBalance.toFixed(2)} available, $${Number(row.amount_usd).toFixed(2)} required).`
+          );
+        }
+      }
+
+      const liveMarket = await findLiveMarketById(row.market_id);
+      const receipt = executeOrder(
+        {
+          idempotencyKey: `mcp_${intentId}`,
+          marketId: row.market_id,
+          side: row.side === "sell" ? "sell" : "buy",
+          outcome: row.outcome === "no" ? "no" : "yes",
+          type: "limit",
+          limitPrice: Number(row.limit_price),
+          amountUsd: Number(row.amount_usd),
+          maxSlippageBps: 100,
+          walletAddress: row.wallet_address,
+          mode: "solana-devnet",
+        },
+        liveMarket
+      );
+
+      await persistOrderToD1({
+        id: receipt.orderId,
+        idempotencyKey: receipt.idempotencyKey,
+        marketId: receipt.marketId,
+        outcome: receipt.outcome,
+        amountUsd: receipt.notionalUsd,
+        shares: receipt.shares,
+        avgPrice: Number(row.limit_price),
+        creatorHandle: receipt.creatorHandle,
+        creatorFeeUsd: receipt.fees.creatorUsd,
+        walletAddress: row.wallet_address,
+        createdAt: receipt.createdAt,
+      });
+
+      await db.batch([
+        stmt(
+          `UPDATE sparta_order_intents SET status = 'APPROVED', resolved_at = ? WHERE id = ?`,
+          nowIso,
+          intentId
+        ),
+      ]);
+
+      return toolOk({
+        intentId,
+        status: "APPROVED",
+        orderId: receipt.orderId,
+        walletAddress: row.wallet_address,
+        marketId: receipt.marketId,
+        outcome: receipt.outcome,
+        limitPrice: Number(row.limit_price),
+        amountUsd: receipt.notionalUsd,
+        shares: receipt.shares,
+        resolvedAt: nowIso,
       });
     }
 

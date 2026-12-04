@@ -53,8 +53,8 @@ export const VENUE_CAPABILITIES: Record<VenueId, VenueCapabilities> = {
     shortName: "Polymarket",
     chain: "polygon",
     network: "Polygon PoS",
-    status: "coming_soon",
-    tagline: "Central limit order book liquidity (Phase 2 cross-venue)",
+    status: "live",
+    tagline: "Live Polymarket sports markets & real-time CLOB depth",
     mechanism: "Hybrid CLOB + Conditional Token Framework (ERC-1155)",
     settlement: "USDC on Polygon",
     instantCreate: false,
@@ -79,35 +79,20 @@ export const VENUE_CAPABILITIES: Record<VenueId, VenueCapabilities> = {
   },
 };
 
-function buildSyntheticBookFromCurve(market: Market): OrderBook {
-  const mid = market.yesPrice;
-  const baseSpread = market.venue === "pm-amm" ? 0.008 : 0.012;
-  const bids = Array.from({ length: 5 }, (_, i) => {
-    const price = Math.max(0.01, Number((mid - baseSpread / 2 - i * 0.01).toFixed(2)));
-    const size = Math.round((market.liquidity * (0.08 + i * 0.04)) / (i + 1));
-    return { price, size };
-  });
-  const asks = Array.from({ length: 5 }, (_, i) => {
-    const price = Math.min(0.99, Number((mid + baseSpread / 2 + i * 0.01).toFixed(2)));
-    const size = Math.round((market.liquidity * (0.08 + i * 0.04)) / (i + 1));
-    return { price, size };
-  });
-
+function emptyOrderBook(market: Market): OrderBook {
   return {
-    bids,
-    asks,
-    spreadBps: Math.round((asks[0].price - bids[0].price) * 10_000),
-    depthAt2Pct: Math.round(
-      bids.slice(0, 2).reduce((s, l) => s + l.size, 0) +
-        asks.slice(0, 2).reduce((s, l) => s + l.size, 0)
-    ),
-    lastTrade: mid,
+    bids: [],
+    asks: [],
+    spreadBps: 0,
+    depthAt2Pct: 0,
+    lastTrade: market.yesPrice,
+    source: "unavailable",
   };
 }
 
 export const pmAmmAdapter: VenueAdapter = {
   capabilities: VENUE_CAPABILITIES["pm-amm"],
-  getOrderBook: buildSyntheticBookFromCurve,
+  getOrderBook: emptyOrderBook,
   quoteOrder(market, outcome, amountUsd) {
     const L = market.pmAmm?.liquidityL ?? Math.max(market.liquidity * 0.6, 500);
     const quote = quotePmAmmTrade({
@@ -131,7 +116,7 @@ export const pmAmmAdapter: VenueAdapter = {
 
 export const worldAdapter: VenueAdapter = {
   capabilities: VENUE_CAPABILITIES["world"],
-  getOrderBook: buildSyntheticBookFromCurve,
+  getOrderBook: emptyOrderBook,
   quoteOrder(market, outcome, amountUsd) {
     const basePrice = outcome === "yes" ? market.yesPrice : market.noPrice;
     const impact = Math.min(0.03, (amountUsd / Math.max(market.liquidity, 10_000)) * 0.15);

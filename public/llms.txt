@@ -11,16 +11,20 @@
 ## Model Context Protocol (MCP) Server for AI Agents
 - **Live Streamable HTTP JSON-RPC 2.0 Endpoint:** `https://sparta.kierkegaard.space/api/mcp`
 - **Discovery Manifest (`GET`):** `GET https://sparta.kierkegaard.space/api/mcp`
-- **Protocol Version:** `2024-11-05` (`sparta-sports-mcp` v1.0.0)
-- **Available MCP Tools (8):**
-  1. `list_markets` — Active SPARTA sports markets, YES/NO prices, volume, liquidity, resolution rules, and sharp-book consensus bias (`sport` filter optional).
+- **Protocol Version:** `2024-11-05` (`sparta-sports-mcp` v1.1.0)
+- **Available MCP Tools (12):**
+  1. `list_markets` — Live Polymarket & SPARTA sports markets, YES/NO prices, volume, liquidity, resolution rules, CLOB token IDs, and sharp-book consensus bias (`sport` filter optional).
   2. `get_live_odds_consensus` — Live Polymarket Gamma + sharp-book consensus implied probabilities and edge bps vs SPARTA pools.
   3. `get_live_fixtures` — Real-time ESPN & D1 live, upcoming, and recent sports fixtures (`sport` filter optional).
-  4. `get_sports_news` — Live ESPN breaking sports headlines across Football, NBA, Formula 1, Tennis, and UFC (`sport`, `limit` optional).
+  4. `get_sports_news` — Live ESPN breaking sports headlines across Football, NBA, Formula 1, Tennis, and UFC (`sport`, `limit` optional, prompt-injection sanitized).
   5. `search_teams_and_athletes` — Search SPARTA's D1 & curated sports directory for clubs and athletes (`query`).
   6. `get_wallet_balance` — Live Solana Mainnet USDC & SOL balances + recent signatures via rotated Alchemy RPC (`walletAddress`).
   7. `get_user_orders` — Live D1 order history strictly scoped to a wallet from `sparta_orders` (`walletAddress`).
   8. `register_market_maker` — Self-serve Market Maker registration for **0% maker fees** returning an active `sparta_mm_*` API key (`firmName`, `solanaPubkey`, `contactEmail`).
+  9. `get_market_full_context` — Complete market context in one call: live market metadata, real Polymarket CLOB order book depth, consensus bias, live ESPN fixture, and sanitized breaking news (`marketId`).
+  10. `register_agent_user` — Register or update a SPARTA user profile from an AI agent into D1 `sparta_profiles` (`handle`, `displayName`, `walletAddress`).
+  11. `prepare_limit_order` — Step 1 of 2-step limit order flow: validates parameters, checks live Mainnet USDC balance, and stages a `PENDING_APPROVAL` intent with `approvalToken`.
+  12. `approve_limit_order` — Step 2 of 2-step limit order flow: explicitly approves or cancels a staged limit order intent (`intentId`, `approvalToken`, `decision`).
 
 ## Public Machine-Readable APIs
 - `POST /api/mcp` / `GET /api/mcp` — Standard MCP Streamable HTTP JSON-RPC 2.0 server & discovery manifest for AI agents.

@@ -384,16 +384,16 @@ export function getSpartaState(): SpartaState {
   return globalForSparta.__spartaState;
 }
 
-export function executeOrder(req: OrderRequest): OrderReceipt {
+export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderReceipt {
   const state = getSpartaState();
   const existing = state.idempotencyMap.get(req.idempotencyKey);
   if (existing) return existing;
 
-  const market = state.markets.find((m) => m.id === req.marketId);
+  const market = overrideMarket ?? state.markets.find((m) => m.id === req.marketId);
   if (!market) {
     throw new Error(`Market ${req.marketId} not found`);
   }
-  if (market.venue === "polymarket" || market.venue === "kalshi") {
+  if (market.venue === "kalshi") {
     throw new Error(`Venue ${market.venue} is coming soon.`);
   }
   if (req.amountUsd < 1 || req.amountUsd > 25_000) {

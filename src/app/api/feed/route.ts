@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
+import { getAllLiveMarkets } from "@/lib/polymarket-live";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
 import { buildLiveFeedPosts } from "@/lib/live-feed-builder";
 import { feedService, hasInterests, parseInterests, personaliseMarkets, personaliseMatches, personalisePosts } from "@/server/feed";
@@ -9,13 +10,14 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const state = getSpartaState();
-  const [matches, interests, livePosts] = await Promise.all([
+  const [liveMarkets, matches, interests] = await Promise.all([
+    getAllLiveMarkets(),
     fetchLiveSportsMatches(),
     feedService().interests(parseInterests(req.nextUrl.searchParams)),
-    buildLiveFeedPosts(state.markets),
   ]);
+  const livePosts = await buildLiveFeedPosts(liveMarkets);
 
-  const rankedMarkets = personaliseMarkets(state.markets, matches, interests);
+  const rankedMarkets = personaliseMarkets(liveMarkets, matches, interests);
   const posts = personalisePosts(livePosts, rankedMarkets, matches, interests, Date.now());
   const personal = hasInterests(interests);
 
