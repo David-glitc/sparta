@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { usePrivy } from "@privy-io/react-auth";
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
+import { DepositModal } from "./DepositModal";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
@@ -93,7 +95,32 @@ export function MarketDetailPageClient({
   match?: Match;
   orderBook: OrderBook;
 }) {
+  const { authenticated: privyAuthenticated, user: privyUser, login: privyLogin } = usePrivy();
   const [market, setMarket] = useState<Market>(initialMarket);
+  const [usdcBalance, setUsdcBalance] = useState<number>(0);
+  const [depositOpen, setDepositOpen] = useState(false);
+
+  const solAcc =
+    privyUser?.linkedAccounts?.find(
+      (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
+    ) || privyUser?.linkedAccounts?.find((a) => a.type === "wallet");
+  const walletAddress =
+    (solAcc && "address" in solAcc ? solAcc.address : undefined) || privyUser?.wallet?.address;
+
+  useEffect(() => {
+    if (!privyAuthenticated || !walletAddress) {
+      setUsdcBalance(0);
+      return;
+    }
+    fetch(`/api/solana?address=${encodeURIComponent(walletAddress)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.wallet) {
+          setUsdcBalance(Number(d.wallet.usdcBalance) || 0);
+        }
+      })
+      .catch(() => {});
+  }, [privyAuthenticated, walletAddress]);
   const [timeframe, setTimeframe] = useState<"1H" | "6H" | "24H" | "ALL">("6H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
@@ -169,6 +196,19 @@ export function MarketDetailPageClient({
   );
 
   const handlePlaceOrder = async () => {
+    if (!privyAuthenticated || !privyUser) {
+      privyLogin();
+      return;
+    }
+    if (tradeSide === "buy" && usdcBalance < stakeUsd) {
+      playClickSound();
+      setToast(
+        `Insufficient USDC balance ($${usdcBalance.toFixed(2)}) — Fund your Solana wallet to place live orders`
+      );
+      setTimeout(() => setToast(null), 4200);
+      setDepositOpen(true);
+      return;
+    }
     setSubmitting(true);
     const idemKey = `sparta_mkt_${market.id}_${tradeSide}_${outcome}_${Date.now()}`;
     try {
@@ -184,7 +224,8 @@ export function MarketDetailPageClient({
           limitPrice: orderType === "limit" ? activePrice : undefined,
           amountUsd: stakeUsd,
           maxSlippageBps: 100,
-          mode: "simulation",
+          walletAddress,
+          mode: walletAddress ? "solana-devnet" : "simulation",
           traderHandle: currentHandle(),
         }),
       });
@@ -706,6 +747,14 @@ export function MarketDetailPageClient({
           </div>
         </div>
       )}
+
+      <DepositModal
+        open={depositOpen}
+        onClose={() => setDepositOpen(false)}
+        walletAddress={walletAddress}
+        onOpenAuth={() => privyLogin()}
+        onBalanceSynced={(usdc) => setUsdcBalance(usdc)}
+      />
     </div>
   );
 }

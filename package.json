@@ -16,9 +16,11 @@
     "@privy-io/react-auth": "^3.52.2",
     "@solana/spl-token": "^0.4.12",
     "@solana/web3.js": "^1.98.0",
+    "@types/qrcode": "^1.5.6",
     "bn.js": "^5.2.1",
     "buffer": "^6.0.3",
     "next": "^15.2.4",
+    "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-feather": "^2.0.10"

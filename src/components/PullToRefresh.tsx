@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { RefreshCw } from "@/components/icons";
 
 interface PullToRefreshProps {
@@ -13,20 +13,25 @@ interface PullToRefreshProps {
 export function PullToRefresh({
   children,
   onRefresh,
-  threshold = 80,
+  threshold = 90,
   enabled = true,
 }: PullToRefreshProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [progress, setProgress] = useState(0);
   const startY = useRef(0);
   const active = useRef(false);
-  const raf = useRef(0);
+
+  const isAtPageTop = () => {
+    if (typeof window === "undefined") return false;
+    return (window.scrollY || document.documentElement.scrollTop || 0) <= 1;
+  };
 
   const touchStart = useCallback(
     (e: React.TouchEvent) => {
-      if (!enabled || refreshing) return;
-      const target = e.currentTarget as HTMLElement;
-      if (target.scrollTop > 0) return;
+      if (!enabled || refreshing || !isAtPageTop()) {
+        active.current = false;
+        return;
+      }
       startY.current = e.touches[0].clientY;
       active.current = true;
     },
@@ -36,13 +41,20 @@ export function PullToRefresh({
   const touchMove = useCallback(
     (e: React.TouchEvent) => {
       if (!enabled || !active.current || refreshing) return;
+      if (!isAtPageTop()) {
+        active.current = false;
+        setProgress(0);
+        return;
+      }
       const dy = e.touches[0].clientY - startY.current;
-      if (dy <= 0) return;
-      e.preventDefault();
-      const p = Math.min(dy / threshold, 1.2);
+      if (dy <= 12) {
+        if (progress !== 0) setProgress(0);
+        return;
+      }
+      const p = Math.min((dy - 12) / threshold, 1.2);
       setProgress(p);
     },
-    [enabled, threshold, refreshing]
+    [enabled, threshold, refreshing, progress]
   );
 
   const touchEnd = useCallback(async () => {
@@ -50,7 +62,7 @@ export function PullToRefresh({
     active.current = false;
     const p = progress;
     setProgress(0);
-    if (p >= 1) {
+    if (p >= 1 && isAtPageTop()) {
       setRefreshing(true);
       try {
         await onRefresh();
@@ -59,37 +71,6 @@ export function PullToRefresh({
       }
     }
   }, [enabled, onRefresh, progress, refreshing]);
-
-  // Sync refreshing prop state to local for the indicator while promise is in flight.
-  useEffect(() => {
-    // (kept minimal — local state driven by touchEnd above)
-  }, []);
-
-  const cancelAnimation = useCallback(() => {
-    cancelAnimationFrame(raf.current);
-  }, []);
-
-  useEffect(() => {
-    return cancelAnimation;
-  }, [cancelAnimation]);
-
-  const indicator = (
-    <div
-      className={`flex items-center justify-center gap-2 py-2 text-[var(--muted)] transition-transform duration-200 ${
-        refreshing || progress > 0 ? "opacity-100" : "opacity-0 -translate-y-full"
-      }`}
-      style={{ transform: `translateY(${Math.min(progress, 1) * -100}%)` }}
-    >
-      {refreshing ? (
-        <RefreshCw className="h-4 w-4 animate-spin" />
-      ) : (
-        <RefreshCw className="h-4 w-4" />
-      )}
-      <span className="text-[10px] font-semibold leading-none">
-        {refreshing ? "Refreshing…" : progress > 0 ? "Pull to refresh" : ""}
-      </span>
-    </div>
-  );
 
   return (
     <div
@@ -100,10 +81,16 @@ export function PullToRefresh({
         active.current = false;
         setProgress(0);
       }}
-      className="relative min-h-[100dvh] overflow-y-auto"
-      style={{ overscrollBehaviorY: "contain" }}
+      className="relative"
     >
-      {indicator}
+      {(refreshing || progress > 0.15) && (
+        <div className="flex items-center justify-center gap-2 py-2 text-[var(--muted)]">
+          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+          <span className="text-[11px] font-semibold leading-none">
+            {refreshing ? "Refreshing live feed…" : progress >= 1 ? "Release to refresh" : "Pull to refresh"}
+          </span>
+        </div>
+      )}
       {children}
     </div>
   );

@@ -1,0 +1,207 @@
+import { fetchPostsFromD1 } from "@/lib/d1";
+import { fetchLiveSportsNews, type LiveSportsNewsItem } from "@/lib/live-news";
+import { getDb, stmt } from "@/server/db";
+import type { Market, OrderReceipt, Position, SocialPost } from "@/lib/types";
+
+const NEWS_SPORT_TO_MARKET_SPORT: Record<LiveSportsNewsItem["sport"], Market["sport"]> = {
+  Football: "football",
+  NBA: "basketball",
+  "Formula 1": "motorsport",
+  Tennis: "tennis",
+  UFC: "esports",
+};
+
+const NEWS_SPORT_HANDLE: Record<LiveSportsNewsItem["sport"], string> = {
+  Football: "espn_football",
+  NBA: "espn_nba",
+  "Formula 1": "espn_f1",
+  Tennis: "espn_tennis",
+  UFC: "espn_ufc",
+};
+
+export function mapD1PostsToSocial(d1Rows: Awaited<ReturnType<typeof fetchPostsFromD1>>): SocialPost[] {
+  return d1Rows.map((r) => {
+    let tagged: string[] = [];
+    try {
+      tagged = JSON.parse(r.tagged_markets || "[]");
+    } catch {
+      tagged = [];
+    }
+    return {
+      id: r.id,
+      authorHandle: r.author_handle,
+      authorName: r.author_name,
+      authorTier: "Verified",
+      brierScore: 0.16,
+      body: r.body,
+      taggedMarketIds: tagged,
+      likes: r.likes ?? 0,
+      replies: 0,
+      createdAt: r.created_at,
+    };
+  });
+}
+
+export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Market[]): SocialPost[] {
+  const usedMarketPerSport = new Map<string, number>();
+
+  return news.map((item) => {
+    const marketSport = NEWS_SPORT_TO_MARKET_SPORT[item.sport];
+    const matchingMarkets = markets.filter((m) => m.sport === marketSport && m.status !== "resolved");
+    let attachedIds: string[] = [];
+    if (matchingMarkets.length > 0) {
+      const idx = usedMarketPerSport.get(marketSport) ?? 0;
+      attachedIds = [matchingMarkets[idx % matchingMarkets.length].id];
+      usedMarketPerSport.set(marketSport, idx + 1);
+    }
+
+    return {
+      id: `news-${item.id}`,
+      authorHandle: NEWS_SPORT_HANDLE[item.sport] || "espn_wire",
+      authorName: `ESPN · ${item.sport}`,
+      authorTier: "Partner",
+      brierScore: 0.12,
+      body: item.description ? `${item.headline}\n${item.description}` : item.headline,
+      taggedMarketIds: attachedIds,
+      likes: 0,
+      replies: 0,
+      createdAt: item.publishedAt,
+      newsCard: {
+        sport: item.sport,
+        headline: item.headline,
+        description: item.description,
+        url: item.url,
+        imageUrl: item.imageUrl,
+        source: "ESPN Live Wire",
+      },
+    };
+  });
+}
+
+export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Promise<{
+  orders: OrderReceipt[];
+  positions: Position[];
+}> {
+  const db = getDb();
+  if (!db) return { orders: [], positions: [] };
+
+  try {
+    const rows = await db.all<{
+      id: string;
+      idempotency_key: string;
+      market_id: string;
+      outcome: string;
+      amount_usd: number;
+      shares: number;
+      avg_price: number;
+      creator_handle: string;
+      creator_fee_usd: number;
+      created_at: string;
+    }>(
+      stmt(
+        `SELECT id, idempotency_key, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, created_at
+         FROM sparta_orders
+         ORDER BY created_at DESC
+         LIMIT 40`
+      )
+    );
+
+    const marketMap = new Map(markets.map((m) => [m.id, m]));
+
+    const orders: OrderReceipt[] = rows.map((r) => {
+      const mk = marketMap.get(r.market_id);
+      const outcome: "yes" | "no" = r.outcome === "no" ? "no" : "yes";
+      const notionalUsd = Number(r.amount_usd) || 0;
+      const creatorFeeUsd = Number(r.creator_fee_usd) || 0;
+      return {
+        orderId: r.id,
+        idempotencyKey: r.idempotency_key,
+        marketId: r.market_id,
+        venue: mk?.venue ?? "pm-amm",
+        side: "buy",
+        outcome,
+        status: "filled",
+        shares: Number(r.shares) || 0,
+        averagePrice: Number(r.avg_price) || 0.5,
+        notionalUsd,
+        fees: {
+          takerBps: mk?.takerFeeBps ?? 50,
+          totalUsd: Number(((notionalUsd * (mk?.takerFeeBps ?? 50)) / 10_000).toFixed(4)),
+          creatorBps: mk?.creatorFeeBps ?? 10,
+          creatorUsd: creatorFeeUsd,
+          platformUsd: Number(Math.max(0, (notionalUsd * 0.005) - creatorFeeUsd).toFixed(4)),
+        },
+        creatorHandle: r.creator_handle || mk?.creatorHandle || "world.xyz",
+        mode: "solana-devnet",
+        createdAt: r.created_at,
+      };
+    });
+
+    // Aggregate real D1 orders into live positions
+    const posMap = new Map<string, Position>();
+    for (const r of rows) {
+      const mk = marketMap.get(r.market_id);
+      const outcome: "yes" | "no" = r.outcome === "no" ? "no" : "yes";
+      const key = `${r.market_id}:${outcome}`;
+      const shares = Number(r.shares) || 0;
+      const cost = Number(r.amount_usd) || 0;
+      const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : Number(r.avg_price) || 0.5;
+      const existing = posMap.get(key);
+      if (existing) {
+        const totalShares = existing.shares + shares;
+        const totalCost = existing.costBasisUsd + cost;
+        existing.shares = Number(totalShares.toFixed(3));
+        existing.costBasisUsd = Number(totalCost.toFixed(2));
+        existing.avgEntryPrice = totalShares > 0 ? Number((totalCost / totalShares).toFixed(4)) : existing.avgEntryPrice;
+        existing.currentPrice = currentPrice;
+        existing.marketValueUsd = Number((totalShares * currentPrice).toFixed(2));
+        existing.unrealizedPnlUsd = Number((existing.marketValueUsd - existing.costBasisUsd).toFixed(2));
+        existing.unrealizedPnlPct = Number(
+          ((existing.unrealizedPnlUsd / Math.max(existing.costBasisUsd, 1)) * 100).toFixed(1)
+        );
+      } else {
+        const mv = Number((shares * currentPrice).toFixed(2));
+        const pnl = Number((mv - cost).toFixed(2));
+        posMap.set(key, {
+          id: `pos_${r.id}`,
+          marketId: r.market_id,
+          marketQuestion: mk?.question ?? r.market_id,
+          venue: mk?.venue ?? "pm-amm",
+          outcome,
+          shares: Number(shares.toFixed(3)),
+          avgEntryPrice: Number(r.avg_price) || currentPrice,
+          currentPrice,
+          costBasisUsd: Number(cost.toFixed(2)),
+          marketValueUsd: mv,
+          unrealizedPnlUsd: pnl,
+          unrealizedPnlPct: Number(((pnl / Math.max(cost, 1)) * 100).toFixed(1)),
+          openedAt: r.created_at,
+          mode: "solana-devnet",
+        });
+      }
+    }
+
+    return { orders, positions: Array.from(posMap.values()) };
+  } catch {
+    return { orders: [], positions: [] };
+  }
+}
+
+export async function buildLiveFeedPosts(markets: Market[]): Promise<SocialPost[]> {
+  const [d1Rows, liveNews] = await Promise.all([
+    fetchPostsFromD1(),
+    fetchLiveSportsNews().catch(() => []),
+  ]);
+
+  const userPosts = mapD1PostsToSocial(d1Rows);
+  const newsPosts = mapLiveNewsToFeedPosts(liveNews, markets);
+
+  // Real D1 user posts first (newest first), followed by live breaking ESPN news cards
+  const combined = [...userPosts, ...newsPosts];
+  const seen = new Set<string>();
+  return combined.filter((p) => {
+    if (seen.has(p.id)) return false;
+    seen.add(p.id);
+    return true;
+  });
+}

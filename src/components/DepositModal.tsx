@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { Check, Copy, RefreshCw, Shield, X } from "@/components/icons";
 import { SolIcon, UsdcIcon } from "./BrandIcons";
 import { playClickSound, playFillSound } from "@/lib/sound";
@@ -28,6 +29,29 @@ export function DepositModal({
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open || !walletAddress) {
+      setQrDataUrl(null);
+      return;
+    }
+    let alive = true;
+    QRCode.toDataURL(walletAddress, {
+      width: 180,
+      margin: 1,
+      color: { dark: "#09090b", light: "#ffffff" },
+    })
+      .then((url) => {
+        if (alive) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (alive) setQrDataUrl(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, walletAddress]);
 
   const refreshBalance = useCallback(async () => {
     if (!walletAddress) return;
@@ -125,8 +149,24 @@ export function DepositModal({
               </div>
             </div>
 
-            {/* Deposit Address + Copy */}
+            {/* Scannable QR Code + Deposit Address */}
             <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+              {qrDataUrl && (
+                <div className="mb-3 flex flex-col items-center">
+                  <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5 shadow-xs">
+                    <img
+                      src={qrDataUrl}
+                      alt="Solana Mainnet deposit QR code"
+                      width={168}
+                      height={168}
+                      className="h-[168px] w-[168px] rounded-lg"
+                    />
+                  </div>
+                  <span className="mt-1.5 text-[11px] font-semibold text-[var(--muted)]">
+                    Scan with Phantom, Coinbase, or Binance mobile
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-[11px] font-extrabold text-[var(--muted)]">
                 <span>Your Solana Deposit Address</span>
                 <span className="text-[var(--yes-ink)]">SPL USDC / SOL</span>

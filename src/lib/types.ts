@@ -241,6 +241,15 @@ export interface SocialPost {
   createdAt: string;
   /** Why this post was recommended to this visitor. Absent for people they follow. */
   reason?: string;
+  /** Present when this feed item is a live ESPN breaking sports news card. */
+  newsCard?: {
+    sport: string;
+    headline: string;
+    description: string;
+    url: string;
+    imageUrl?: string;
+    source: string;
+  };
 }
 
 export interface AlertItem {

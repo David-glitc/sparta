@@ -65,6 +65,19 @@ const CreateMarketFlow = dynamic(
   () => import("./CreateMarketFlow").then((m) => m.CreateMarketFlow),
   { ssr: false }
 );
+const OnboardingModal = dynamic(
+  () => import("./OnboardingModal").then((m) => m.OnboardingModal),
+  { ssr: false }
+);
+
+function avatarPackForHandle(handle: string): string {
+  const packs = ["av-1", "av-2", "av-3", "av-4"];
+  let hash = 0;
+  for (let i = 0; i < handle.length; i++) {
+    hash = (hash * 31 + handle.charCodeAt(i)) >>> 0;
+  }
+  return packs[hash % packs.length];
+}
 
 type AppTab = "feed" | "matches" | "leaderboard" | "create" | "portfolio" | "rewards" | "settings";
 type FeedFilter = "for-you" | "hot-takes" | "live";
@@ -140,6 +153,7 @@ export function SpartaApp({
   } = usePrivy();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [payToken, setPayToken] = useState<PayToken>("USDC");
   const [defaultStakeUsd, setDefaultStakeUsd] = useState<number>(25);
   const [slippagePct, setSlippagePct] = useState<number>(1.0);
@@ -159,10 +173,7 @@ export function SpartaApp({
   const [posting, setPosting] = useState(false);
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [repostedIds, setRepostedIds] = useState<Record<string, boolean>>({});
-  const [followedHandles, setFollowedHandles] = useState<Record<string, boolean>>({
-    touchline: true,
-    xg_oracle: true,
-  });
+  const [followedHandles, setFollowedHandles] = useState<Record<string, boolean>>({});
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
   const [shareOpenPostId, setShareOpenPostId] = useState<string | null>(null);
   const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});
@@ -309,6 +320,42 @@ export function SpartaApp({
       localStorage.setItem("sparta_privy_user_v2", JSON.stringify(synced));
     } catch {
       // ignore
+    }
+
+    // Trigger post-Privy-sign-in onboarding ONLY for first-time authenticated users
+    const onboardKey = `sparta_onboarded_${privyUser.id}`;
+    let alreadyOnboarded = false;
+    try {
+      alreadyOnboarded = localStorage.getItem(onboardKey) === "1";
+    } catch {
+      alreadyOnboarded = false;
+    }
+    if (!alreadyOnboarded) {
+      let alive = true;
+      fetch(`/api/profile?handle=${encodeURIComponent(synced.handle)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!alive) return;
+          const p = data?.profile;
+          const hasSavedProfile = Boolean(
+            p && (p.bio || (Array.isArray(p.favoriteClubs) && p.favoriteClubs.length > 0))
+          );
+          if (hasSavedProfile) {
+            try {
+              localStorage.setItem(onboardKey, "1");
+            } catch {
+              // ignore
+            }
+          } else {
+            setOnboardingOpen(true);
+          }
+        })
+        .catch(() => {
+          if (alive) setOnboardingOpen(true);
+        });
+      return () => {
+        alive = false;
+      };
     }
   }, [privyReady, privyAuthenticated, privyUser]);
 
@@ -462,11 +509,21 @@ export function SpartaApp({
   };
 
   /**
-   * True 1-Click Instant Order Execution
+   * True 1-Click Instant Order Execution (Honest Live Balance Check — No Silent Mock Fills!)
    */
   const executeOneClickOrder = async (market: Market, outcome: "yes" | "no") => {
-    if (!user) {
+    if (!privyAuthenticated || !user) {
       privyLogin();
+      return;
+    }
+    if (userBalanceUsd < defaultStakeUsd) {
+      playClickSound();
+      showToast(
+        `Insufficient USDC balance ($${userBalanceUsd.toFixed(2)})`,
+        "Fund your Solana wallet to place live orders",
+        "gold"
+      );
+      setDepositOpen(true);
       return;
     }
     const idemKey = `sparta_1c_${market.id}_${outcome}_${Date.now()}`;
@@ -1016,48 +1073,81 @@ export function SpartaApp({
                 </div>
               </form>
 
-              {/* Flat, Compact X-Style Social Feed Stream (Zero Excessive Nesting!) */}
+              {/* Flat, Compact X-Style Social Feed Stream (Real D1 Posts + Live ESPN News Wire) */}
 <PullToRefresh onRefresh={loadFeed}>
               <div className="-mx-3 divide-y divide-[var(--border)] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:mx-0 sm:rounded-[26px] sm:border sm:shadow-[var(--gloss-shadow)]">
+                {filteredPosts.length === 0 && (
+                  <div className="px-6 py-12 text-center">
+                    <p className="text-sm font-bold text-[var(--ink)]">No matching posts or wire items yet</p>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Drop a live match take above or clear your filter to see breaking ESPN wire updates.
+                    </p>
+                  </div>
+                )}
                 {filteredPosts.map((post) => {
-                  const isHotTakeWithoutMarket = post.taggedMarketIds.length === 0;
+                  const isNewsWire = Boolean(post.newsCard);
+                  const isHotTakeWithoutMarket = !isNewsWire && post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
-                  const postAvatarId =
-                    post.authorHandle === "xg_oracle"
-                      ? "av-1"
-                      : post.authorHandle === "touchline"
-                        ? "av-2"
-                        : post.authorHandle === "courtside_maya"
-                          ? "av-3"
-                          : post.authorHandle === "grid_intel"
-                            ? "av-4"
-                            : "av-5";
+                  const postAvatarId = avatarPackForHandle(post.authorHandle);
 
                   return (
                     <article key={post.id} className="flex gap-2.5 px-3.5 py-3 sm:gap-3 transition hover:bg-[var(--surface-2)]/40 sm:px-5 sm:py-4">
-                      <Link href={`/u/${encodeURIComponent(post.authorHandle)}`} className="shrink-0" aria-label={`@${post.authorHandle}`}>
-                        <PackAvatar packId={postAvatarId} size={40} className="max-sm:!h-8 max-sm:!w-8" />
-                      </Link>
+                      {isNewsWire ? (
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)] max-sm:h-8 max-sm:w-8">
+                          <Radio className="h-4 w-4" />
+                        </div>
+                      ) : (
+                        <Link href={`/u/${encodeURIComponent(post.authorHandle)}`} className="shrink-0" aria-label={`@${post.authorHandle}`}>
+                          <PackAvatar packId={postAvatarId} size={40} className="max-sm:!h-8 max-sm:!w-8" />
+                        </Link>
+                      )}
                       <div className="min-w-0 flex-1">
                       {post.reason && (
                         <p className="mb-0.5 truncate text-[12px] leading-4 text-[var(--muted)]">{post.reason}</p>
                       )}
                       <div className="flex items-start gap-2">
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-[15px] leading-5">
-                          <Link
-                            href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                            className="truncate font-semibold text-[var(--ink)] hover:underline"
-                          >
-                            {post.authorName}
-                          </Link>
-                          {post.authorTier !== "Open" && (
-                            <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-label="Verified" />
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-[15px] leading-5">
+                          {isNewsWire && post.newsCard ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--accent)]">
+                                <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                                {post.newsCard.sport}
+                              </span>
+                              <span className="text-[13px] font-bold text-[var(--ink)]">
+                                {post.newsCard.source}
+                              </span>
+                              <span className="text-[13px] text-[var(--muted)]">
+                                · {timeAgo(post.createdAt)}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Link
+                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                                className="truncate font-semibold text-[var(--ink)] hover:underline"
+                              >
+                                {post.authorName}
+                              </Link>
+                              {post.authorTier !== "Open" && (
+                                <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-label="Verified" />
+                              )}
+                              <span className="truncate text-[var(--muted)]">
+                                @{post.authorHandle} · {timeAgo(post.createdAt)}
+                              </span>
+                            </>
                           )}
-                          <span className="truncate text-[var(--muted)]">
-                            @{post.authorHandle} · {timeAgo(post.createdAt)}
-                          </span>
                         </div>
-                        {post.authorHandle !== user?.handle && (
+                        {isNewsWire && post.newsCard ? (
+                          <a
+                            href={post.newsCard.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                          >
+                            ESPN
+                            <ArrowUpRight className="h-3 w-3" />
+                          </a>
+                        ) : post.authorHandle !== user?.handle ? (
                           <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
@@ -1100,7 +1190,7 @@ export function SpartaApp({
                             )}
                           </button>
                           </div>
-                        )}
+                        ) : null}
                       </div>
 
                       {post.positionBadge && (
@@ -1113,12 +1203,40 @@ export function SpartaApp({
                         </div>
                       )}
 
-                      <Link
-                        href={`/app/post/${encodeURIComponent(post.id)}`}
-                        className="mt-1 block whitespace-pre-line text-[15px] leading-[1.45] text-[var(--ink)]"
-                      >
-                        {post.body}
-                      </Link>
+                      {isNewsWire && post.newsCard ? (
+                        <a
+                          href={post.newsCard.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1.5 block group/news"
+                        >
+                          <div className="text-[15px] font-bold leading-snug text-[var(--ink)] group-hover/news:text-[var(--accent)]">
+                            {post.newsCard.headline}
+                          </div>
+                          {post.newsCard.description && (
+                            <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-[var(--muted)]">
+                              {post.newsCard.description}
+                            </p>
+                          )}
+                          {post.newsCard.imageUrl && (
+                            <div className="mt-2.5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]">
+                              <img
+                                src={post.newsCard.imageUrl}
+                                alt={post.newsCard.headline}
+                                loading="lazy"
+                                className="max-h-56 w-full object-cover transition duration-300 group-hover/news:scale-[1.01]"
+                              />
+                            </div>
+                          )}
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/app/post/${encodeURIComponent(post.id)}`}
+                          className="mt-1 block whitespace-pre-line text-[15px] leading-[1.45] text-[var(--ink)]"
+                        >
+                          {post.body}
+                        </Link>
+                      )}
 
                       {/* Hot Take -> Turn into a Market Suggestion! */}
                       {isHotTakeWithoutMarket && (
@@ -1282,6 +1400,27 @@ export function SpartaApp({
                       )}
 
 
+                      {isNewsWire && post.newsCard ? (
+                        <div className="mt-2.5 flex items-center justify-between text-[12px] text-[var(--muted)]">
+                          <a
+                            href={post.newsCard.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                          >
+                            Read full story on ESPN
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                          <button
+                            type="button"
+                            aria-label="Share news item"
+                            onClick={() => setShareOpenPostId(post.id)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                          >
+                            <Share2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : (
                       <div className="-ml-2 mt-2 flex max-w-[440px] items-center justify-between text-[13px] text-[var(--muted)] tabular-nums">
                         <Link
                           href={`/app/post/${encodeURIComponent(post.id)}`}
@@ -1386,6 +1525,7 @@ export function SpartaApp({
                           </span>
                         </button>
                       </div>
+                      )}
                       </div>
                     </article>
                   );
@@ -2240,9 +2380,40 @@ export function SpartaApp({
         open={depositOpen}
         onClose={() => setDepositOpen(false)}
         walletAddress={user?.walletAddress}
-        onOpenAuth={() => setAuthOpen(true)}
+        onOpenAuth={() => privyLogin()}
         onBalanceSynced={(usdc) => setUserBalanceUsd(usdc)}
       />
+
+      {privyAuthenticated && privyUser && (
+        <OnboardingModal
+          open={onboardingOpen}
+          privyId={privyUser.id}
+          initialDisplayName={user?.displayName || ""}
+          initialHandle={user?.handle || ""}
+          walletAddress={user?.walletAddress}
+          onClose={() => setOnboardingOpen(false)}
+          onComplete={(profile) => {
+            setOnboardingOpen(false);
+            setUser((prev) => {
+              if (!prev) return prev;
+              const updated: AuthUser = {
+                ...prev,
+                handle: profile.handle,
+                displayName: profile.displayName,
+                avatarInitials: profile.displayName.slice(0, 2).toUpperCase(),
+              };
+              try {
+                localStorage.setItem("sparta_privy_user_v2", JSON.stringify(updated));
+              } catch {
+                // ignore
+              }
+              return updated;
+            });
+            showToast(`Welcome @${profile.handle}`, "Your personalized live feed is ready", "yes");
+            void loadFeed();
+          }}
+        />
+      )}
 
       <MatchCentreDrawer
         match={selectedMatch}
