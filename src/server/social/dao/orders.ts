@@ -12,8 +12,8 @@ export function newOrdersDao(db: Db): OrdersDao {
         db,
         stmt(
           `INSERT OR IGNORE INTO sparta_orders
-            (id, idempotency_key, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            (id, idempotency_key, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           o.id,
           o.idempotencyKey,
           o.marketId,
@@ -23,6 +23,7 @@ export function newOrdersDao(db: Db): OrdersDao {
           o.avgPrice,
           o.creatorHandle,
           o.creatorFeeUsd,
+          o.walletAddress ?? null,
           o.createdAt
         ),
         tx

@@ -39,6 +39,7 @@ export async function persistOrderToD1(order: {
   avgPrice: number;
   creatorHandle: string;
   creatorFeeUsd: number;
+  walletAddress?: string;
   createdAt: string;
 }) {
   await bestEffort(undefined, (d) => d.orders.insert(order));

@@ -469,49 +469,9 @@ export function executeOrder(req: OrderRequest): OrderReceipt {
     createdAt: nowIso,
   };
 
-  state.orders.unshift(receipt);
   state.idempotencyMap.set(req.idempotencyKey, receipt);
-
-  // Update or create Position
-  const existingPos = state.positions.find(
-    (p) => p.marketId === market.id && p.outcome === req.outcome
-  );
-  const currentPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
-  if (existingPos) {
-    const newShares = existingPos.shares + shares;
-    const newCost = existingPos.costBasisUsd + req.amountUsd;
-    existingPos.shares = Number(newShares.toFixed(3));
-    existingPos.costBasisUsd = Number(newCost.toFixed(2));
-    existingPos.avgEntryPrice = Number((newCost / newShares).toFixed(4));
-    existingPos.currentPrice = currentPrice;
-    existingPos.marketValueUsd = Number((newShares * currentPrice).toFixed(2));
-    existingPos.unrealizedPnlUsd = Number(
-      (existingPos.marketValueUsd - existingPos.costBasisUsd).toFixed(2)
-    );
-    existingPos.unrealizedPnlPct = Number(
-      ((existingPos.unrealizedPnlUsd / Math.max(existingPos.costBasisUsd, 1)) * 100).toFixed(1)
-    );
-  } else {
-    const mv = Number((shares * currentPrice).toFixed(2));
-    const pnl = Number((mv - req.amountUsd).toFixed(2));
-    state.positions.unshift({
-      id: `pos_${Date.now().toString(36)}`,
-      marketId: market.id,
-      marketQuestion: market.question,
-      venue: market.venue,
-      outcome: req.outcome,
-      shares,
-      avgEntryPrice: execPrice,
-      currentPrice,
-      costBasisUsd: req.amountUsd,
-      marketValueUsd: mv,
-      unrealizedPnlUsd: pnl,
-      unrealizedPnlPct: Number(((pnl / Math.max(req.amountUsd, 1)) * 100).toFixed(1)),
-      openedAt: nowIso,
-      mode: req.mode,
-      txSignature: req.txSignature,
-    });
-  }
+  // Note: Never accumulate cross-user orders or positions into global in-memory state.
+  // Per-user orders and positions are persisted in D1 (sparta_orders) scoped by wallet_address.
 
   // Double-entry ledger (Spec Section 11)
   state.ledger.unshift(

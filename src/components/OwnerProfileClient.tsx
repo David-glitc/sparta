@@ -129,9 +129,21 @@ export function OwnerProfileClient() {
   }, []);
 
   useEffect(() => {
-    if (walletAddress) {
-      void syncLiveBalance(walletAddress);
+    if (!walletAddress) {
+      setUsdcBalance(0);
+      setSolBalance(0);
+      setLiveOrders([]);
+      return;
     }
+    void syncLiveBalance(walletAddress);
+    fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        setLiveOrders(Array.isArray(d?.orders) ? d.orders : []);
+      })
+      .catch(() => {
+        setLiveOrders([]);
+      });
   }, [walletAddress, syncLiveBalance]);
 
   useEffect(() => {
@@ -140,26 +152,27 @@ export function OwnerProfileClient() {
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
         const u = JSON.parse(savedUser);
-        if (u.walletAddress && u.walletAddress !== "7xSP...9kR2") {
-          setWalletAddress((prev) => prev || u.walletAddress);
-        }
-        if (u.handle && u.handle !== "alex_sports") {
-          setHandle((prev) => prev || u.handle);
-        }
-        if (u.displayName && u.displayName !== "Alex Rivera") {
-          setDisplayName((prev) => prev || u.displayName);
+        if (
+          u.walletAddress === "7xSP...9kR2" ||
+          (typeof u.walletAddress === "string" && u.walletAddress.includes("...")) ||
+          u.handle === "alex_sports"
+        ) {
+          localStorage.removeItem("sparta_privy_user_v2");
+        } else {
+          if (u.walletAddress) {
+            setWalletAddress((prev) => prev || u.walletAddress);
+          }
+          if (u.handle) {
+            setHandle((prev) => prev || u.handle);
+          }
+          if (u.displayName && u.displayName !== "Alex Rivera") {
+            setDisplayName((prev) => prev || u.displayName);
+          }
         }
       }
     } catch {
       // ignore
     }
-
-    fetch("/api/orders")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.orders) setLiveOrders(d.orders);
-      })
-      .catch(() => {});
 
     fetch("/api/news")
       .then((r) => (r.ok ? r.json() : null))

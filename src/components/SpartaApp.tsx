@@ -222,7 +222,11 @@ export function SpartaApp({
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
         const parsed = JSON.parse(savedUser) as AuthUser;
-        if (parsed.walletAddress !== "7xSP...9kR2" && parsed.handle !== "alex_sports") {
+        if (
+          parsed.walletAddress !== "7xSP...9kR2" &&
+          !(typeof parsed.walletAddress === "string" && parsed.walletAddress.includes("...")) &&
+          parsed.handle !== "alex_sports"
+        ) {
           setUser(parsed);
         } else {
           localStorage.removeItem("sparta_privy_user_v2");
@@ -265,18 +269,33 @@ export function SpartaApp({
         if (d?.items) setLiveNews(d.items.slice(0, 6));
       })
       .catch(() => {});
+  }, []);
 
-    fetch("/api/orders", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (Array.isArray(d?.orders)) setLiveOrders(d.orders);
-      })
-      .catch(() => {});
+  const refreshUserOrders = useCallback(async (walletAddr?: string) => {
+    if (!walletAddr) {
+      setLiveOrders([]);
+      return;
+    }
+    try {
+      const r = await fetch(`/api/orders?wallet=${encodeURIComponent(walletAddr)}`, {
+        cache: "no-store",
+      });
+      const d = r.ok ? await r.json() : null;
+      setLiveOrders(Array.isArray(d?.orders) ? d.orders : []);
+    } catch {
+      setLiveOrders([]);
+    }
   }, []);
 
   useEffect(() => {
-    if (!user?.walletAddress) return;
-    fetch(`/api/solana?address=${encodeURIComponent(user.walletAddress)}`)
+    if (!user?.walletAddress) {
+      setUserBalanceUsd(0);
+      setUserSolBalance(0);
+      setLiveOrders([]);
+      return;
+    }
+    const addr = user.walletAddress;
+    fetch(`/api/solana?address=${encodeURIComponent(addr)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.ok && d.wallet) {
@@ -285,7 +304,9 @@ export function SpartaApp({
         }
       })
       .catch(() => {});
-  }, [user?.walletAddress]);
+
+    void refreshUserOrders(addr);
+  }, [user?.walletAddress, refreshUserOrders]);
 
   // Auto-sync live Privy session into SPARTA user state
   useEffect(() => {
@@ -464,6 +485,52 @@ export function SpartaApp({
     [feed?.markets]
   );
 
+  // Strictly per-user open positions derived ONLY from the signed-in user's wallet-scoped live orders
+  const userPositions = useMemo<Position[]>(() => {
+    if (!user?.walletAddress || liveOrders.length === 0) return [];
+    const posMap = new Map<string, Position>();
+    for (const o of liveOrders) {
+      const outcome: "yes" | "no" = o.outcome === "no" ? "no" : "yes";
+      const key = `${o.marketId}:${outcome}`;
+      const mk = marketMap.get(o.marketId);
+      const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : o.currentPrice;
+      const existing = posMap.get(key);
+      if (existing) {
+        const totalShares = existing.shares + o.shares;
+        const totalCost = existing.costBasisUsd + o.amountUsd;
+        existing.shares = Number(totalShares.toFixed(3));
+        existing.costBasisUsd = Number(totalCost.toFixed(2));
+        existing.avgEntryPrice = totalShares > 0 ? Number((totalCost / totalShares).toFixed(4)) : existing.avgEntryPrice;
+        existing.currentPrice = currentPrice;
+        existing.marketValueUsd = Number((totalShares * currentPrice).toFixed(2));
+        existing.unrealizedPnlUsd = Number((existing.marketValueUsd - existing.costBasisUsd).toFixed(2));
+        existing.unrealizedPnlPct = Number(
+          ((existing.unrealizedPnlUsd / Math.max(existing.costBasisUsd, 1)) * 100).toFixed(1)
+        );
+      } else {
+        const mv = Number((o.shares * currentPrice).toFixed(2));
+        const pnl = Number((mv - o.amountUsd).toFixed(2));
+        posMap.set(key, {
+          id: `pos_${o.id}`,
+          marketId: o.marketId,
+          marketQuestion: o.marketQuestion,
+          venue: mk?.venue ?? "pm-amm",
+          outcome,
+          shares: Number(o.shares.toFixed(3)),
+          avgEntryPrice: o.avgPrice,
+          currentPrice,
+          costBasisUsd: Number(o.amountUsd.toFixed(2)),
+          marketValueUsd: mv,
+          unrealizedPnlUsd: pnl,
+          unrealizedPnlPct: Number(((pnl / Math.max(o.amountUsd, 1)) * 100).toFixed(1)),
+          openedAt: o.createdAt,
+          mode: "solana-devnet",
+        });
+      }
+    }
+    return Array.from(posMap.values());
+  }, [user?.walletAddress, liveOrders, marketMap]);
+
   const filteredPosts = useMemo(() => {
     let list = feed?.posts ?? [];
     if (feedFilter === "hot-takes") list = list.filter((p) => p.taggedMarketIds.length === 0);
@@ -512,13 +579,14 @@ export function SpartaApp({
           type: "market",
           amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
           maxSlippageBps: Math.round(slippagePct * 100),
-          mode: "simulation",
+          walletAddress: user.walletAddress,
+          mode: user.walletAddress ? "solana-devnet" : "simulation",
           traderHandle: user.handle,
         }),
       });
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
-      setFeed((prev) =>
-        prev ? { ...prev, positions: prev.positions.filter((x) => x.id !== pos.id) } : prev
+      setLiveOrders((prev) =>
+        prev.filter((x) => !(x.marketId === pos.marketId && x.outcome === pos.outcome))
       );
       showToast(
         `Cashed Out · +$${pos.marketValueUsd.toFixed(2)} USDC`,
@@ -600,7 +668,7 @@ export function SpartaApp({
         },
         ...prev,
       ]);
-      await loadFeed();
+      await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
     } catch (err) {
       showToast(
         "Order could not fill",
@@ -641,7 +709,7 @@ export function SpartaApp({
         `99% to creator · 1% daily tip fee · +$${Math.max(0.02, rebateBack).toFixed(2)} rebate`,
         "gold"
       );
-      await loadFeed();
+      await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
     } catch {
       showToast("Tip failed", "Please try again", "gold");
     }
@@ -682,7 +750,7 @@ export function SpartaApp({
       setPostBody("");
       setTaggedMarketId("");
       showToast("Take published", "Live in the SPARTA feed", "accent");
-      await loadFeed();
+      await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
     } finally {
       setPosting(false);
     }
@@ -1800,7 +1868,7 @@ export function SpartaApp({
                     }),
                   });
                   showToast("Market is Live!", "Posted to the feed · You earn 0.1% on every trade", "yes");
-                  await loadFeed();
+                  await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
                   setTab("feed");
                 } finally {
                   setCreatingMarket(false);
@@ -1832,11 +1900,13 @@ export function SpartaApp({
 
               {/* 1. Live Equity Curve (Zero Mock Series) */}
               {(() => {
-                const openPositionsValue = (feed?.positions ?? []).reduce(
+                const openPositionsValue = userPositions.reduce(
                   (s, p) => s + p.marketValueUsd,
                   0
                 );
-                const livePortfolioUsd = Number((userBalanceUsd + openPositionsValue).toFixed(2));
+                const livePortfolioUsd = user?.walletAddress
+                  ? Number((userBalanceUsd + openPositionsValue).toFixed(2))
+                  : 0;
                 return (
                   <EquityCurveChart
                     currentValueUsd={livePortfolioUsd}
@@ -1950,9 +2020,9 @@ export function SpartaApp({
                 </div>
 
                 {portfolioStatusTab === "open" ? (
-                  feed && feed.positions.length > 0 ? (
+                  userPositions.length > 0 ? (
                     <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
-                      {feed.positions.map((p) => (
+                      {userPositions.map((p) => (
                         <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                           <div className="min-w-0 flex-1">
                             <Link

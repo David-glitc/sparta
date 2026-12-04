@@ -3,7 +3,7 @@ import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
 import { NO_INTERESTS, personaliseMarkets } from "@/server/feed";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
-import { buildLiveFeedPosts, fetchLiveOrdersAndPositionsFromD1 } from "@/lib/live-feed-builder";
+import { buildLiveFeedPosts } from "@/lib/live-feed-builder";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +19,10 @@ export default async function AppRoutePage({
     : "feed";
 
   const state = getSpartaState();
-  // Real SSR feed: live ESPN fixtures + real D1 posts + live ESPN breaking news + real D1 positions
-  const [matches, livePosts, d1OrdersData] = await Promise.all([
+  // Real SSR feed: live ESPN fixtures + real D1 posts + live ESPN breaking news (positions are loaded strictly per user wallet)
+  const [matches, livePosts] = await Promise.all([
     fetchLiveSportsMatches(),
     buildLiveFeedPosts(state.markets),
-    fetchLiveOrdersAndPositionsFromD1(state.markets),
   ]);
 
   const rankedMarkets = personaliseMarkets(state.markets, matches, NO_INTERESTS);
@@ -32,7 +31,7 @@ export default async function AppRoutePage({
     matches,
     markets: rankedMarkets,
     posts: livePosts,
-    positions: d1OrdersData.positions,
+    positions: [],
     accruals: state.accruals,
     alerts: state.alerts.slice(0, 20),
     venues: Object.values(VENUE_CAPABILITIES),

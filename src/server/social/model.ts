@@ -43,6 +43,7 @@ export interface NewOrder {
   avgPrice: number;
   creatorHandle: string;
   creatorFeeUsd: number;
+  walletAddress?: string;
   createdAt: string;
 }
 

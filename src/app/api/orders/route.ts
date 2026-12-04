@@ -9,12 +9,47 @@ import { OrderReceipt, OrderRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+function isPlaceholderWallet(w: string): boolean {
+  const trimmed = w.trim();
+  return !trimmed || trimmed === "7xSP...9kR2" || trimmed.includes("...") || trimmed.length < 32;
+}
+
+export async function GET(req: NextRequest) {
   try {
+    const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? "";
+    const rawHandle = req.nextUrl.searchParams.get("handle")?.trim().replace(/^@/, "") ?? "";
+
+    const validWallet = rawWallet && !isPlaceholderWallet(rawWallet) ? rawWallet : "";
+    const validHandle = rawHandle && rawHandle !== "alex_sports" ? rawHandle : "";
+
+    // Strictly per-user: never return global or cross-user orders when neither wallet nor handle is provided
+    if (!validWallet && !validHandle) {
+      return NextResponse.json({ ok: true, count: 0, orders: [] });
+    }
+
     const db = await getDb();
     if (!db) {
-      return NextResponse.json({ ok: true, orders: [] });
+      return NextResponse.json({ ok: true, count: 0, orders: [] });
     }
+
+    const queryStmt = validWallet
+      ? stmt(
+          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+           FROM sparta_orders
+           WHERE wallet_address = ?
+           ORDER BY created_at DESC
+           LIMIT 40`,
+          validWallet
+        )
+      : stmt(
+          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+           FROM sparta_orders
+           WHERE creator_handle = ?
+           ORDER BY created_at DESC
+           LIMIT 40`,
+          validHandle
+        );
+
     const rows = await db.all<{
       id: string;
       market_id: string;
@@ -24,15 +59,9 @@ export async function GET() {
       avg_price: number;
       creator_handle: string;
       creator_fee_usd: number;
+      wallet_address: string | null;
       created_at: string;
-    }>(
-      stmt(
-        `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, created_at
-         FROM sparta_orders
-         ORDER BY created_at DESC
-         LIMIT 40`
-      )
-    );
+    }>(queryStmt);
     const markets = getSpartaState().markets;
     const marketMap = new Map(markets.map((m) => [m.id, m]));
     const orders = rows.map((r) => {
@@ -50,6 +79,7 @@ export async function GET() {
           mk ? (r.outcome === "yes" ? mk.yesPrice : mk.noPrice) : Number(r.avg_price),
         creatorHandle: r.creator_handle,
         creatorFeeUsd: Number(r.creator_fee_usd),
+        walletAddress: r.wallet_address ?? undefined,
         createdAt: r.created_at,
       };
     });
@@ -125,6 +155,7 @@ export async function POST(req: NextRequest) {
       avgPrice: receipt.averagePrice,
       creatorHandle: receipt.creatorHandle,
       creatorFeeUsd: receipt.fees.creatorUsd,
+      walletAddress: body.walletAddress && !isPlaceholderWallet(body.walletAddress) ? body.walletAddress : undefined,
       createdAt: receipt.createdAt,
     });
 
