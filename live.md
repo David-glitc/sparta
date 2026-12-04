@@ -69,3 +69,38 @@ Before touching any file, read `AGENTS.md` at the repo root. In particular:
 
 ### Priority 4: Leaderboard & Copy-Trading Edge Cases
 - **Remaining:** Verify `Leaderboard` and `/api/copy` display clean empty states when D1 has 0 trades/leaders (never falling back to hardcoded mock traders) and accurately rank real D1 traders once trades are executed.
+
+---
+
+## 4. Hackathon Submission Blueprint (Due Tomorrow / This Week)
+
+We are targeting **two Solana hackathons** with SPARTA:
+1. **Solana Perps & Prediction Markets** (`https://hackathons.solana.com/hackathons/perps-and-prediction-markets#rules`) — **Closes Dec 8, 2026** ($50k Main Track + **$1,000 PREDICT Spark `pm-AMM` Bounty** + up to $25k Backable support).
+2. **Long Tail: A CoinGecko API Hackathon on Solana** (`https://superteam.fun/earn/hackathon/long-tail`) — **Closes Dec 15, 2026** ($25k USDC + $84k CoinGecko API plans across 4 tracks / 20 winners).
+
+### Critical Submission Requirements (Must Complete Before Submitting)
+- [ ] **Make GitHub Repo Public (or prepare clean public submission repo)** — Both hackathons explicitly require a **Public GitHub repository**. Double-check `git log` / working tree so zero secrets (`.env.local`, `cf.creds`, API keys) ever exist in git history.
+- [ ] **3-Minute Demo Video (YouTube / Loom / X)** — Show real Privy sign-in, onboarding, Deposit QR, live Polymarket CLOB + Solana `pm-AMM` creator market execution, native news threads, and MCP agent trading. (We already have `SPARTA-Promo-Recreated.mp4` + `SPARTA-Pitch-Deck.pdf` + `SPARTA-PM-AMM-Whitepaper.pdf`.)
+
+### Architecture Updates for Hackathon #1: Perps & Prediction Markets (`pm-AMM` Bounty)
+Judging emphasizes **real on-chain traction (biggest weight)**, **why `pm-AMM` beats CLOB/LMSR/CPMM**, and **core `pm-AMM` integration (not a side feature or mock)**:
+1. **Core On-Chain `pm-AMM` Execution (`EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV`)**:
+   - Keep Polymarket Gamma + CLOB (`src/lib/polymarket-live.ts`) for live global price discovery & deep order books.
+   - Make **SPARTA Creator Markets on `pm-AMM` (Solana)** equally prominent in `/app` ("Create Market" / Forge + `pm-AMM` pools) and wire **real Privy `signAndSendTransaction`** so trades & pool creation execute **on-chain on Solana** (and record verified `txSignature` in `sparta_orders`).
+2. **Live `pm-AMM` Traction Dashboard / Endpoint**:
+   - Surface real D1 + on-chain metrics (active wallets, trades, volume USD, creator fees earned) on `/app` or `/api/venues/health` so judges can verify real usage.
+3. **"Why `pm-AMM`" Narrative (Already Proven in `/whitepaper`)**:
+   - Gaussian `pm-AMM` solves thin liquidity on long-tail sports props/creator markets without needing market makers to babysit an order book, while dynamic $L(t)$ bounds LVR as full-time approaches.
+
+### Architecture Updates for Hackathon #2: Superteam × CoinGecko "Long Tail"
+Mandatory rules: **use CoinGecko API on Solana**, **never expose API keys** (instant DQ), and **display `"Data by CoinGecko API"`** on every screen showing CoinGecko data:
+1. **Server-Side CoinGecko Route (`src/app/api/coingecko/route.ts`)**:
+   - Store `COINGECKO_API_KEY` strictly in `.env.local` and Cloudflare Worker secrets (`wrangler secret put COINGECKO_API_KEY`). **Never** use `NEXT_PUBLIC_COINGECKO_*`.
+   - Fetch:
+     - **Live Solana & Tokenized/Long-Tail Collateral Prices** (`SOL`, `USDC`, `JUP`, `BONK`, `PYTH`, `WIF`) for accurate real-time USD portfolio valuation in `DepositModal`, `OwnerProfileClient`, and `MarketDetailPageClient` (replace static `SOL_PRICE_USD = 185` constant!).
+     - **Sports Fan Tokens Long-Tail Feed** (`chiliz`, `fc-barcelona-fan-token`, `paris-saint-germain-fan-token`, `manchester-city-fan-token`, `arsenal-fan-token`, `ac-milan-fan-token`, `juventus-fan-token`) — correlate live football match odds & breaking news directly with each club's live fan-token price, 24h change, and 24h volume!
+2. **Mandatory UI Attribution**:
+   - Add a clean, subtle `"Data by CoinGecko API"` badge/caption on every component rendering CoinGecko prices or fan-token stats (Wallet/Deposit card, Market Detail SOL/USDC converter, and Club/Fan-Token strip).
+3. **Expose CoinGecko Long-Tail Data in MCP (`/api/mcp`)**:
+   - Add a 13th MCP tool `get_sports_fan_tokens` (sanitized via `mcp-security.ts`) so AI agents can trade sports outcomes alongside live fan-token momentum.
+
