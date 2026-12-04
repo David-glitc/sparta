@@ -139,6 +139,20 @@ export function SpartaApp({
   const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
   const [hideBalance, setHideBalance] = useState(false);
   const [userBalanceUsd, setUserBalanceUsd] = useState<number>(0);
+  const [userSolBalance, setUserSolBalance] = useState<number>(0);
+  const [liveOrders, setLiveOrders] = useState<
+    Array<{
+      id: string;
+      marketId: string;
+      marketQuestion: string;
+      outcome: string;
+      amountUsd: number;
+      shares: number;
+      avgPrice: number;
+      currentPrice: number;
+      createdAt: string;
+    }>
+  >([]);
   const [depositOpen, setDepositOpen] = useState(false);
   const [liveNews, setLiveNews] = useState<
     Array<{ id: string; sport: string; headline: string; publishedAt: string; url: string }>
@@ -251,6 +265,13 @@ export function SpartaApp({
         if (d?.items) setLiveNews(d.items.slice(0, 6));
       })
       .catch(() => {});
+
+    fetch("/api/orders", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.orders)) setLiveOrders(d.orders);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -260,6 +281,7 @@ export function SpartaApp({
       .then((d) => {
         if (d?.ok && d.wallet) {
           setUserBalanceUsd(d.wallet.usdcBalance);
+          setUserSolBalance(d.wallet.solBalance ?? 0);
         }
       })
       .catch(() => {});
@@ -1142,7 +1164,8 @@ export function SpartaApp({
                             href={post.newsCard.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                            title="View original source on ESPN"
+                            className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                           >
                             ESPN
                             <ArrowUpRight className="h-3 w-3" />
@@ -1204,10 +1227,8 @@ export function SpartaApp({
                       )}
 
                       {isNewsWire && post.newsCard ? (
-                        <a
-                          href={post.newsCard.url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <Link
+                          href={`/app/post/${encodeURIComponent(post.id)}`}
                           className="mt-1.5 block group/news"
                         >
                           <div className="text-[15px] font-bold leading-snug text-[var(--ink)] group-hover/news:text-[var(--accent)]">
@@ -1228,7 +1249,7 @@ export function SpartaApp({
                               />
                             </div>
                           )}
-                        </a>
+                        </Link>
                       ) : (
                         <Link
                           href={`/app/post/${encodeURIComponent(post.id)}`}
@@ -1308,12 +1329,20 @@ export function SpartaApp({
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMarketDetail(mk)}
-                                      className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+                                      className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                                       title="Chart"
                                       aria-label="Open price chart"
                                     >
                                       <BarChart3 className="h-3.5 w-3.5" />
                                     </button>
+                                    <Link
+                                      href={`/app/market/${encodeURIComponent(mk.id)}`}
+                                      className="-mr-1.5 flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+                                      title="Open full market"
+                                      aria-label="Open full market"
+                                    >
+                                      <ArrowUpRight className="h-3.5 w-3.5" />
+                                    </Link>
                                   </div>
                                 </div>
 
@@ -1401,16 +1430,30 @@ export function SpartaApp({
 
 
                       {isNewsWire && post.newsCard ? (
-                        <div className="mt-2.5 flex items-center justify-between text-[12px] text-[var(--muted)]">
-                          <a
-                            href={post.newsCard.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] hover:underline"
+                        <div className="-ml-2 mt-2 flex max-w-[360px] items-center justify-between text-[13px] text-[var(--muted)] tabular-nums">
+                          <Link
+                            href={`/app/post/${encodeURIComponent(post.id)}`}
+                            className="group/act inline-flex items-center gap-1 transition hover:text-[var(--accent)]"
                           >
-                            Read full story on ESPN
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </a>
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
+                              <MessageCircle className="h-[18px] w-[18px]" />
+                            </span>
+                            Discuss
+                          </Link>
+                          <button
+                            type="button"
+                            aria-pressed={liked}
+                            onClick={() => {
+                              playClickSound();
+                              setLikedIds((prev) => ({ ...prev, [post.id]: !liked }));
+                            }}
+                            className={`group/act inline-flex items-center gap-1 transition hover:text-[var(--no-ink)] ${liked ? "text-[var(--no-ink)]" : ""}`}
+                          >
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--no-soft)]">
+                              <Heart className={`h-[18px] w-[18px] ${liked ? "fill-current" : ""}`} />
+                            </span>
+                            {post.likes + (liked ? 1 : 0)}
+                          </button>
                           <button
                             type="button"
                             aria-label="Share news item"
@@ -1787,16 +1830,22 @@ export function SpartaApp({
 
               {user && <CopyingPanel followerHandle={user.handle} refreshKey={copyRefresh} />}
 
-              {/* 1. Interactive fomo.family-style Equity & PnL Curve */}
-              <EquityCurveChart
-                currentValueUsd={Number(
-                  (
-                    userBalanceUsd +
-                    (feed?.positions ?? []).reduce((s, p) => s + p.marketValueUsd, 0)
-                  ).toFixed(2)
-                )}
-                subtitle="24h portfolio PnL"
-              />
+              {/* 1. Live Equity Curve (Zero Mock Series) */}
+              {(() => {
+                const openPositionsValue = (feed?.positions ?? []).reduce(
+                  (s, p) => s + p.marketValueUsd,
+                  0
+                );
+                const livePortfolioUsd = Number((userBalanceUsd + openPositionsValue).toFixed(2));
+                return (
+                  <EquityCurveChart
+                    currentValueUsd={livePortfolioUsd}
+                    subtitle={
+                      livePortfolioUsd > 0 ? "Live USDC + open positions" : "Ready to fund"
+                    }
+                  />
+                );
+              })()}
 
               {/* 2. Solid Total Cash & Daily Rebates Card */}
               <div className="rounded-2xl border border-[#E4E7EC] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
@@ -1807,10 +1856,13 @@ export function SpartaApp({
                     </div>
                     <div className="tabular-nums">
                       <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
-                        Total cash
+                        Mainnet USDC Cash
                       </div>
                       <div className="text-xl font-extrabold text-[#0C1220] dark:text-white">
                         ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#6C778C] dark:text-[#7E879E]">
+                        {userSolBalance.toFixed(4)} SOL gas balance
                       </div>
                     </div>
                   </div>
@@ -1865,7 +1917,7 @@ export function SpartaApp({
                     }}
                     className="rounded-lg bg-[#10D87E] px-3.5 py-1.5 text-xs font-extrabold text-[#06150E] transition hover:brightness-110 disabled:opacity-40"
                   >
-                    {claimableRebateUsd > 0 ? "Claim Rebate" : "Claimed ✓"}
+                    {claimableRebateUsd > 0 ? "Claim Rebate" : "No Rebates Yet"}
                   </button>
                 </div>
               </div>
@@ -1957,19 +2009,88 @@ export function SpartaApp({
                         No open positions yet
                       </p>
                       <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
-                        Tap YES or NO on any post in the feed for an instant 1-click fill.
+                        Fund your Solana wallet with USDC or explore live World.xyz &amp; pm-AMM markets.
                       </p>
-                      <button
-                        onClick={() => setTab("feed")}
-                        className="mt-4 rounded-xl bg-[#4F7DF3] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
-                      >
-                        Go to Feed
-                      </button>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            if (!user) {
+                              privyLogin();
+                              return;
+                            }
+                            setDepositOpen(true);
+                          }}
+                          className="rounded-xl bg-[#4F7DF3] px-5 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
+                        >
+                          Fund USDC
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setTab("feed");
+                            setFeedFilter("live");
+                          }}
+                          className="rounded-xl border border-[#E4E7EC] bg-[#F3F5FA] px-5 py-2 text-xs font-extrabold text-[#0C1220] transition hover:bg-[#E4E7EC] dark:border-[#232A3E] dark:bg-[#1A2032] dark:text-white"
+                        >
+                          Explore Live Markets
+                        </button>
+                      </div>
                     </div>
                   )
+                ) : liveOrders.length > 0 ? (
+                  <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
+                    {liveOrders.map((o) => {
+                      const val = o.shares * o.currentPrice;
+                      const pnl = val - o.amountUsd;
+                      return (
+                        <Link
+                          key={o.id}
+                          href={`/app/market/${encodeURIComponent(o.marketId)}`}
+                          className="flex items-center justify-between gap-3 py-3 transition hover:opacity-85"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-extrabold text-[#0C1220] dark:text-white">
+                              {o.marketQuestion}
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-2 text-[11px] font-bold tabular-nums">
+                              <span
+                                className={
+                                  o.outcome === "yes"
+                                    ? "text-[#00B86B] dark:text-[#10D87E]"
+                                    : "text-[#F04438] dark:text-[#FF5A52]"
+                                }
+                              >
+                                {o.outcome.toUpperCase()} · {o.shares.toFixed(1)} sh
+                              </span>
+                              <span className="text-[#6C778C] dark:text-[#7E879E]">
+                                @ {(o.avgPrice * 100).toFixed(0)}¢ → {(o.currentPrice * 100).toFixed(0)}¢
+                              </span>
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <div className="text-xs font-extrabold text-[#0C1220] dark:text-white">
+                              ${val.toFixed(2)}
+                            </div>
+                            <div
+                              className={`text-[11px] font-extrabold ${
+                                pnl >= 0
+                                  ? "text-[#00B86B] dark:text-[#10D87E]"
+                                  : "text-[#F04438] dark:text-[#FF5A52]"
+                              }`}
+                            >
+                              {pnl >= 0 ? "+" : "-"}${Math.abs(pnl).toFixed(2)}
+                            </div>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 ) : (
                   <div className="py-10 text-center text-xs font-semibold text-[#6C778C] dark:text-[#7E879E]">
-                    No settled positions yet.
+                    No settled or closed orders recorded yet.
                   </div>
                 )}
               </div>
@@ -2306,20 +2427,26 @@ export function SpartaApp({
                 </div>
                 <div className="divide-y divide-[var(--border)]">
                   {liveNews.slice(0, 4).map((item) => (
-                    <a
-                      key={item.id}
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block py-2 transition hover:opacity-80"
-                    >
-                      <div className="text-[10px] font-extrabold uppercase text-[var(--accent)]">
-                        {item.sport}
+                    <div key={item.id} className="py-2">
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase text-[var(--accent)]">
+                        <span>{item.sport}</span>
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Open source on ESPN"
+                          className="inline-flex items-center gap-0.5 text-[var(--muted)] hover:text-[var(--accent)]"
+                        >
+                          ESPN <ArrowUpRight className="h-2.5 w-2.5" />
+                        </a>
                       </div>
-                      <div className="mt-0.5 line-clamp-2 text-xs font-bold leading-snug text-[var(--ink)]">
+                      <Link
+                        href={`/app/post/${encodeURIComponent(`news-${item.id}`)}`}
+                        className="mt-0.5 block line-clamp-2 text-xs font-bold leading-snug text-[var(--ink)] transition hover:text-[var(--accent)]"
+                      >
                         {item.headline}
-                      </div>
-                    </a>
+                      </Link>
+                    </div>
                   ))}
                 </div>
               </div>

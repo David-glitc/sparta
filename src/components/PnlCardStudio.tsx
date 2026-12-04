@@ -21,16 +21,20 @@ interface PnlCardProps {
 export function PnlCardStudio({
   handle,
   referralCode,
-  marketQuestion = "Arsenal to advance to the Semi-Finals?",
-  outcome = "YES",
-  entryCents = 48,
-  currentCents = 65,
-  pnlUsd = 142.8,
-  roiPct = 35.4,
+  marketQuestion = "SPARTA Live Portfolio",
+  outcome,
+  entryCents,
+  currentCents,
+  pnlUsd = 0,
+  roiPct = 0,
 }: PnlCardProps) {
   const [style, setStyle] = useState<CardStyle>("obsidian");
   const [hideUsd, setHideUsd] = useState(false);
   const [copied, setCopied] = useState(false);
+  const hasPositionPrice =
+    Boolean(outcome) && typeof entryCents === "number" && typeof currentCents === "number";
+  const roiSign = roiPct > 0 ? "+" : "";
+  const pnlSign = pnlUsd >= 0 ? "+" : "-";
 
   const refUrl = `https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}?ref=${encodeURIComponent(referralCode)}`;
 
@@ -75,20 +79,33 @@ export function PnlCardStudio({
 
     ctx.fillStyle = isLight ? "#475569" : "#94A3B8";
     ctx.font = "700 24px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`@${handle}  ·  ${outcome} ${entryCents}¢ → ${currentCents}¢`, 68, 165);
+    ctx.fillText(
+      hasPositionPrice
+        ? `@${handle}  ·  ${outcome} ${entryCents}¢ → ${currentCents}¢`
+        : `@${handle}  ·  SOLANA MAINNET`,
+      68,
+      165
+    );
 
     ctx.fillStyle = isLight ? "#0C1220" : "#FFFFFF";
     ctx.font = "800 38px -apple-system, BlinkMacSystemFont, sans-serif";
     ctx.fillText(marketQuestion.slice(0, 52), 68, 232);
 
-    ctx.fillStyle = style === "obsidian" ? "#10D87E" : style === "emerald" ? "#34D399" : "#059669";
+    ctx.fillStyle =
+      roiPct < 0
+        ? "#EF4444"
+        : style === "obsidian"
+          ? "#10D87E"
+          : style === "emerald"
+            ? "#34D399"
+            : "#059669";
     ctx.font = "800 124px -apple-system, BlinkMacSystemFont, sans-serif";
-    ctx.fillText(`+${roiPct.toFixed(1)}%`, 68, 410);
+    ctx.fillText(`${roiSign}${roiPct.toFixed(1)}%`, 68, 410);
 
     if (!hideUsd) {
       ctx.fillStyle = isLight ? "#0C1220" : "#E2E8F0";
       ctx.font = "800 44px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.fillText(`+$${pnlUsd.toFixed(2)} USDC`, 68, 476);
+      ctx.fillText(`${pnlSign}$${Math.abs(pnlUsd).toFixed(2)} USDC`, 68, 476);
     }
 
     ctx.fillStyle = isLight ? "#2563EB" : "#60A5FA";
@@ -158,7 +175,9 @@ export function PnlCardStudio({
               style === "ceramic" ? "bg-emerald-600/15 text-emerald-700" : "bg-emerald-500/20 text-emerald-300"
             }`}
           >
-            {outcome} · {entryCents}¢ → {currentCents}¢
+            {hasPositionPrice
+              ? `${outcome} · ${entryCents}¢ → ${currentCents}¢`
+              : "SOLANA MAINNET"}
           </span>
         </div>
 
@@ -172,14 +191,19 @@ export function PnlCardStudio({
         <div className="mt-5 flex flex-wrap items-baseline gap-3 tabular-nums">
           <span
             className={`text-5xl font-extrabold tracking-tight ${
-              style === "ceramic" ? "text-emerald-600" : "text-emerald-400"
+              roiPct < 0
+                ? "text-rose-500"
+                : style === "ceramic"
+                  ? "text-emerald-600"
+                  : "text-emerald-400"
             }`}
           >
-            +{roiPct.toFixed(1)}%
+            {roiSign}
+            {roiPct.toFixed(1)}%
           </span>
           {!hideUsd && (
             <span className={`text-xl font-extrabold ${style === "ceramic" ? "text-slate-800" : "text-slate-200"}`}>
-              +${pnlUsd.toFixed(2)} USDC
+              {pnlSign}${Math.abs(pnlUsd).toFixed(2)} USDC
             </span>
           )}
         </div>

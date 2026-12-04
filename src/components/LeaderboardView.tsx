@@ -2,65 +2,59 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Award as Trophy, UserPlus } from "@/components/icons";
-import { PackAvatar } from "./AvatarPacks";
+import { ArrowUpRight, Award as Trophy, UserPlus, Zap } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
 import type { CreatorAccrual, Market, SocialPost } from "@/lib/types";
 
 interface LiveOrderItem {
   id: string;
   marketId: string;
+  marketQuestion?: string;
   amountUsd: number;
   creatorHandle: string;
   creatorFeeUsd: number;
+  createdAt?: string;
 }
 
 interface LeaderRow {
   handle: string;
   name: string;
-  avatarId: string;
+  tradeCount: number;
+  volumeUsd: number;
+  marketsTouched: Set<string>;
   postsCount: number;
   likes: number;
-  brierScore?: number;
-  creatorVolUsd: number;
   accruedUsd: number;
-  marketsCreated: number;
 }
 
-const AVATAR_IDS = ["av-1", "av-2", "av-3", "av-4", "av-5"];
-
-function avatarForHandle(handle: string): string {
-  let hash = 0;
-  for (let i = 0; i < handle.length; i++) {
-    hash = (hash * 31 + handle.charCodeAt(i)) >>> 0;
-  }
-  return AVATAR_IDS[hash % AVATAR_IDS.length];
+function initialsFor(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "SP";
+  return parts
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 export function LeaderboardView({
   posts: initialPosts = [],
-  markets: initialMarkets = [],
   accruals: initialAccruals = [],
 }: {
   posts?: SocialPost[];
   markets?: Market[];
   accruals?: CreatorAccrual[];
 }) {
-  const [sortBy, setSortBy] = useState<"engagement" | "creators">("creators");
+  const [sortBy, setSortBy] = useState<"volume" | "predictors">("volume");
   const [followed, setFollowed] = useState<Record<string, boolean>>({});
   const [posts, setPosts] = useState<SocialPost[]>(initialPosts);
-  const [markets, setMarkets] = useState<Market[]>(initialMarkets);
   const [accruals, setAccruals] = useState<CreatorAccrual[]>(initialAccruals);
   const [orders, setOrders] = useState<LiveOrderItem[]>([]);
-  const [loading, setLoading] = useState(initialPosts.length === 0 && initialMarkets.length === 0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (initialPosts.length > 0) setPosts(initialPosts);
   }, [initialPosts]);
-
-  useEffect(() => {
-    if (initialMarkets.length > 0) setMarkets(initialMarkets);
-  }, [initialMarkets]);
 
   useEffect(() => {
     if (initialAccruals.length > 0) setAccruals(initialAccruals);
@@ -69,7 +63,7 @@ export function LeaderboardView({
   useEffect(() => {
     let active = true;
     const reqs: Promise<void>[] = [
-      fetch("/api/orders")
+      fetch("/api/orders", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (active && Array.isArray(d?.orders)) setOrders(d.orders);
@@ -77,14 +71,13 @@ export function LeaderboardView({
         .catch(() => {}),
     ];
 
-    if (initialPosts.length === 0 && initialMarkets.length === 0) {
+    if (initialPosts.length === 0) {
       reqs.push(
-        fetch("/api/feed")
+        fetch("/api/feed", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
             if (!active || !d) return;
             if (Array.isArray(d.posts)) setPosts(d.posts);
-            if (Array.isArray(d.markets)) setMarkets(d.markets);
             if (Array.isArray(d.accruals)) setAccruals(d.accruals);
           })
           .catch(() => {})
@@ -98,111 +91,146 @@ export function LeaderboardView({
     return () => {
       active = false;
     };
-  }, [initialPosts.length, initialMarkets.length]);
+  }, [initialPosts.length]);
 
-  const leaders = useMemo<LeaderRow[]>(() => {
+  const leaders = useMemo(() => {
     const map = new Map<string, LeaderRow>();
 
     const ensure = (rawHandle: string, name?: string) => {
-      const handle = rawHandle.replace(/^@/, "").toLowerCase();
+      const handle = rawHandle.replace(/^@/, "").trim().toLowerCase();
       if (!handle) return null;
       let row = map.get(handle);
       if (!row) {
         row = {
           handle,
-          name: name || handle,
-          avatarId: avatarForHandle(handle),
+          name: name?.trim() || handle,
+          tradeCount: 0,
+          volumeUsd: 0,
+          marketsTouched: new Set<string>(),
           postsCount: 0,
           likes: 0,
-          creatorVolUsd: 0,
           accruedUsd: 0,
-          marketsCreated: 0,
         };
         map.set(handle, row);
       } else if (name && row.name === row.handle) {
-        row.name = name;
+        row.name = name.trim();
       }
       return row;
     };
 
+    // Real D1 user posts only (never ESPN wire items)
     for (const post of posts) {
+      if (post.newsCard || post.id.startsWith("news-")) continue;
       const row = ensure(post.authorHandle, post.authorName);
       if (!row) continue;
       row.postsCount += 1;
-      row.likes += post.likes ?? 0;
-      if (typeof post.brierScore === "number") {
-        row.brierScore =
-          row.brierScore === undefined
-            ? post.brierScore
-            : Number(((row.brierScore + post.brierScore) / 2).toFixed(2));
+      row.likes += Number(post.likes) || 0;
+      for (const mid of post.taggedMarketIds ?? []) {
+        row.marketsTouched.add(mid);
       }
     }
 
-    for (const mk of markets) {
-      const row = ensure(mk.creatorHandle);
-      if (!row) continue;
-      row.marketsCreated += 1;
-      row.creatorVolUsd += mk.volume24h ?? 0;
-    }
-
-    for (const acc of accruals) {
-      const row = ensure(acc.creatorHandle);
-      if (!row) continue;
-      row.accruedUsd += acc.accruedUsd ?? 0;
-      row.creatorVolUsd = Math.max(row.creatorVolUsd, acc.takerVolumeUsd ?? 0);
-    }
-
+    // Real D1 orders strictly from /api/orders
     for (const ord of orders) {
       if (!ord.creatorHandle) continue;
       const row = ensure(ord.creatorHandle);
       if (!row) continue;
-      row.creatorVolUsd += ord.amountUsd ?? 0;
-      row.accruedUsd += ord.creatorFeeUsd ?? 0;
+      row.tradeCount += 1;
+      row.volumeUsd = Number((row.volumeUsd + (Number(ord.amountUsd) || 0)).toFixed(2));
+      row.accruedUsd = Number((row.accruedUsd + (Number(ord.creatorFeeUsd) || 0)).toFixed(4));
+      if (ord.marketId) row.marketsTouched.add(ord.marketId);
     }
 
-    return Array.from(map.values()).sort((a, b) =>
-      sortBy === "creators"
-        ? b.creatorVolUsd - a.creatorVolUsd || b.marketsCreated - a.marketsCreated
-        : b.likes - a.likes || b.postsCount - a.postsCount
-    );
-  }, [posts, markets, accruals, orders, sortBy]);
+    // Real creator accruals from D1/live session
+    for (const acc of accruals) {
+      const row = ensure(acc.creatorHandle);
+      if (!row) continue;
+      row.accruedUsd = Number(Math.max(row.accruedUsd, Number(acc.accruedUsd) || 0).toFixed(4));
+      row.volumeUsd = Number(Math.max(row.volumeUsd, Number(acc.takerVolumeUsd) || 0).toFixed(2));
+      if (acc.marketId) row.marketsTouched.add(acc.marketId);
+    }
+
+    return Array.from(map.values())
+      .filter((r) => r.tradeCount > 0 || r.postsCount > 0 || r.volumeUsd > 0)
+      .sort((a, b) =>
+        sortBy === "volume"
+          ? b.volumeUsd - a.volumeUsd || b.tradeCount - a.tradeCount || b.postsCount - a.postsCount
+          : b.postsCount - a.postsCount || b.likes - a.likes || b.tradeCount - a.tradeCount
+      );
+  }, [posts, accruals, orders, sortBy]);
+
+  const totalLiveVolume = useMemo(
+    () => orders.reduce((sum, o) => sum + (Number(o.amountUsd) || 0), 0),
+    [orders]
+  );
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Trophy className="h-5 w-5 text-[var(--gold)]" />
-          <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
-            Leaderboard
-          </h1>
+        <div>
+          <div className="flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[var(--gold)]" />
+            <h1 className="text-2xl font-extrabold tracking-[-0.02em] text-[var(--ink)]">
+              Leaderboard
+            </h1>
+          </div>
+          <p className="mt-0.5 text-xs font-medium text-[var(--muted)] tabular-nums">
+            Live D1 ledger · {orders.length} recorded trade{orders.length === 1 ? "" : "s"} · $
+            {totalLiveVolume.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}{" "}
+            verified volume
+          </p>
         </div>
         <div className="flex rounded-full bg-[var(--surface-2)] p-1 text-xs font-bold">
           <button
             type="button"
             onClick={() => {
               playClickSound();
-              setSortBy("creators");
+              setSortBy("volume");
             }}
             className={`rounded-full px-3.5 py-1.5 transition ${
-              sortBy === "creators" ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
+              sortBy === "volume" ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
             }`}
           >
-            Top Creators
+            By Volume
           </button>
           <button
             type="button"
             onClick={() => {
               playClickSound();
-              setSortBy("engagement");
+              setSortBy("predictors");
             }}
             className={`rounded-full px-3.5 py-1.5 transition ${
-              sortBy === "engagement" ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
+              sortBy === "predictors" ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
             }`}
           >
-            Top Predictors
+            By Activity
           </button>
         </div>
       </div>
+
+      {/* Crisp live-data notice banner when few real trades exist yet */}
+      {!loading && orders.length < 3 && (
+        <div className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/25 bg-[var(--accent-soft)]/45 px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-[var(--ink)]">
+              100% Live Mainnet &amp; D1 Rankings — Zero Synthetic Profiles
+            </div>
+            <p className="mt-0.5 text-[11px] font-medium text-[var(--muted)]">
+              Every row below reflects real recorded D1 orders and published predictor takes. Place a live trade or publish a take to climb the board.
+            </p>
+          </div>
+          <Link
+            href="/app"
+            className="gloss-cta inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            Explore Live Markets
+          </Link>
+        </div>
+      )}
 
       {loading ? (
         <div className="space-y-2.5">
@@ -217,13 +245,35 @@ export function LeaderboardView({
           ))}
         </div>
       ) : leaders.length === 0 ? (
-        <div className="gloss-card squircle-md p-8 text-center text-xs font-semibold text-[var(--muted)]">
-          No live predictor activity recorded yet.
+        <div className="gloss-card squircle-md p-10 text-center">
+          <Trophy className="mx-auto h-8 w-8 text-[var(--gold)] opacity-80" />
+          <h2 className="mt-3 text-base font-extrabold text-[var(--ink)]">
+            No live trades or takes recorded yet
+          </h2>
+          <p className="mx-auto mt-1 max-w-md text-xs font-medium text-[var(--muted)]">
+            SPARTA ranks verified accounts strictly from live Solana Mainnet orders and D1 predictor posts. Be the first on the board.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Link
+              href="/app"
+              className="gloss-cta inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Trade Live Markets
+            </Link>
+            <Link
+              href="/app?tab=create"
+              className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[var(--ink)]"
+            >
+              Launch a Market
+            </Link>
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
           {leaders.map((row, idx) => {
             const isFollowing = Boolean(followed[row.handle]);
+            const marketCount = row.marketsTouched.size;
             return (
               <div
                 key={row.handle}
@@ -239,7 +289,9 @@ export function LeaderboardView({
                   >
                     {idx + 1}
                   </span>
-                  <PackAvatar packId={row.avatarId} size={40} />
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-extrabold text-white">
+                    {initialsFor(row.name)}
+                  </div>
                   <div>
                     <Link
                       href={`/u/${encodeURIComponent(row.handle)}`}
@@ -248,34 +300,38 @@ export function LeaderboardView({
                       {row.name}
                       <ArrowUpRight className="h-3.5 w-3.5 opacity-60" />
                     </Link>
-                    <div className="text-xs font-medium text-[var(--muted)]">
-                      @{row.handle} · {row.postsCount} take{row.postsCount === 1 ? "" : "s"}
-                      {row.brierScore !== undefined ? ` · Brier ${row.brierScore.toFixed(2)}` : ""}
+                    <div className="text-xs font-medium text-[var(--muted)] tabular-nums">
+                      @{row.handle} · {row.tradeCount} trade{row.tradeCount === 1 ? "" : "s"} ·{" "}
+                      {row.postsCount} take{row.postsCount === 1 ? "" : "s"} · {marketCount} market
+                      {marketCount === 1 ? "" : "s"}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-4">
                   <div className="text-right tabular-nums">
-                    {sortBy === "creators" ? (
+                    {sortBy === "volume" ? (
                       <>
-                        <div className="text-sm font-extrabold text-[var(--gold)]">
-                          ${row.creatorVolUsd >= 1000
-                            ? `${(row.creatorVolUsd / 1000).toFixed(1)}k`
-                            : row.creatorVolUsd.toFixed(0)}
+                        <div className="text-sm font-extrabold text-[var(--ink)]">
+                          $
+                          {row.volumeUsd.toLocaleString("en-US", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
                         </div>
                         <div className="text-[10px] font-semibold text-[var(--muted)]">
-                          {row.marketsCreated} market{row.marketsCreated === 1 ? "" : "s"}
+                          {row.tradeCount} fill{row.tradeCount === 1 ? "" : "s"}
                           {row.accruedUsd > 0 ? ` · $${row.accruedUsd.toFixed(2)} fees` : ""}
                         </div>
                       </>
                     ) : (
                       <>
                         <div className="text-sm font-extrabold text-[var(--yes-ink)]">
-                          {row.likes} likes
+                          {row.postsCount} take{row.postsCount === 1 ? "" : "s"}
                         </div>
                         <div className="text-[10px] font-semibold text-[var(--muted)]">
-                          {row.postsCount} live take{row.postsCount === 1 ? "" : "s"}
+                          {row.likes} like{row.likes === 1 ? "" : "s"} · {marketCount} market
+                          {marketCount === 1 ? "" : "s"}
                         </div>
                       </>
                     )}

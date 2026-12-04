@@ -625,11 +625,26 @@ export function OwnerProfileClient() {
                   <div className="py-10 text-center">
                     <p className="text-xs font-bold text-[var(--ink)]">No live orders recorded yet</p>
                     <p className="mt-1 text-[11px] text-[var(--muted)]">
-                      Place a YES or NO order in the feed and it will appear here immediately.
+                      Fund your Solana wallet with USDC or explore live World.xyz &amp; pm-AMM markets.
                     </p>
-                    <Link href="/app" className="gloss-cta mt-3 inline-block rounded-xl px-4 py-2 text-xs font-extrabold">
-                      Trade Live Feed
-                    </Link>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setDepositOpen(true);
+                        }}
+                        className="gloss-cta rounded-xl px-4 py-2 text-xs font-extrabold"
+                      >
+                        Fund USDC
+                      </button>
+                      <Link
+                        href="/app"
+                        className="gloss-surface rounded-xl px-4 py-2 text-xs font-extrabold text-[var(--ink)]"
+                      >
+                        Explore Live Markets
+                      </Link>
+                    </div>
                   </div>
                 )}
               </div>
@@ -639,28 +654,38 @@ export function OwnerProfileClient() {
               <div className="mt-2 divide-y divide-[var(--border)]">
                 {liveNews.length > 0 ? (
                   liveNews.slice(0, 8).map((n) => (
-                    <a
-                      key={n.id}
-                      href={n.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block py-3 transition hover:opacity-85"
-                    >
+                    <div key={n.id} className="py-3">
                       <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase text-[var(--accent)]">
                         <span>{n.sport}</span>
-                        <span className="text-[var(--muted)]">
-                          {new Date(n.publishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[var(--muted)]">
+                            {new Date(n.publishedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                          <a
+                            href={n.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title="Open source on ESPN"
+                            className="inline-flex items-center gap-0.5 text-[var(--muted)] hover:text-[var(--accent)]"
+                          >
+                            ESPN <ArrowUpRight className="h-3 w-3" />
+                          </a>
+                        </div>
                       </div>
-                      <div className="mt-1 text-xs font-extrabold text-[var(--ink)]">
-                        {n.headline}
-                      </div>
-                      {n.description && (
-                        <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--muted)]">
-                          {n.description}
-                        </p>
-                      )}
-                    </a>
+                      <Link
+                        href={`/app/post/${encodeURIComponent(`news-${n.id}`)}`}
+                        className="mt-1 block transition hover:opacity-85"
+                      >
+                        <div className="text-xs font-extrabold text-[var(--ink)] hover:text-[var(--accent)]">
+                          {n.headline}
+                        </div>
+                        {n.description && (
+                          <p className="mt-0.5 line-clamp-2 text-[11px] text-[var(--muted)]">
+                            {n.description}
+                          </p>
+                        )}
+                      </Link>
+                    </div>
                   ))
                 ) : (
                   <div className="py-8 text-center text-xs text-[var(--muted)]">
@@ -696,6 +721,9 @@ export function OwnerProfileClient() {
           <PnlCardStudio
             handle={handle}
             referralCode={referralCode}
+            outcome={liveOrders[0] ? (liveOrders[0].outcome.toUpperCase() === "NO" ? "NO" : "YES") : undefined}
+            entryCents={liveOrders[0] ? Math.round(liveOrders[0].avgPrice * 100) : undefined}
+            currentCents={liveOrders[0] ? Math.round(liveOrders[0].currentPrice * 100) : undefined}
             pnlUsd={Number((positionsValueUsd - totalOrderVolume).toFixed(2))}
             roiPct={totalOrderVolume > 0 ? Number((((positionsValueUsd - totalOrderVolume) / totalOrderVolume) * 100).toFixed(1)) : 0}
             marketQuestion={liveOrders[0]?.marketQuestion || "SPARTA Live Portfolio"}

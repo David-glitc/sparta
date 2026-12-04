@@ -10,44 +10,17 @@ interface CurvePoint {
   value: number;
 }
 
-const DEFAULT_SERIES: Record<TimeframeKey, CurvePoint[]> = {
-  "24H": [
-    { label: "00:00", value: 1120.4 },
-    { label: "03:00", value: 1144.2 },
-    { label: "06:00", value: 1108.8 },
-    { label: "09:00", value: 1168.5 },
-    { label: "12:00", value: 1194.0 },
-    { label: "15:00", value: 1222.4 },
-    { label: "18:00", value: 1196.2 },
-    { label: "21:00", value: 1239.9 },
-    { label: "Now", value: 1248.6 },
-  ],
-  "7D": [
-    { label: "Mon", value: 940.0 },
-    { label: "Tue", value: 988.5 },
-    { label: "Wed", value: 962.2 },
-    { label: "Thu", value: 1052.8 },
-    { label: "Fri", value: 1124.4 },
-    { label: "Sat", value: 1198.0 },
-    { label: "Sun", value: 1248.6 },
-  ],
-  "30D": [
-    { label: "W1", value: 780.0 },
-    { label: "W1+", value: 854.3 },
-    { label: "W2", value: 816.6 },
-    { label: "W2+", value: 928.4 },
-    { label: "W3", value: 1022.0 },
-    { label: "W3+", value: 1104.2 },
-    { label: "W4", value: 1188.8 },
-    { label: "Now", value: 1248.6 },
-  ],
-  ALL: [
-    { label: "Sep", value: 500.0 },
-    { label: "Oct", value: 642.5 },
-    { label: "Nov", value: 858.0 },
-    { label: "Dec", value: 1248.6 },
-  ],
+const TIMEFRAME_LABELS: Record<TimeframeKey, string[]> = {
+  "24H": ["24h ago", "18h ago", "12h ago", "6h ago", "Now"],
+  "7D": ["6d ago", "5d ago", "4d ago", "2d ago", "Now"],
+  "30D": ["30d ago", "21d ago", "14d ago", "7d ago", "Now"],
+  ALL: ["Start", "Mid", "Now"],
 };
+
+function buildFlatSeries(tf: TimeframeKey, value: number): CurvePoint[] {
+  const safeVal = Number.isFinite(value) && value > 0 ? Number(value.toFixed(2)) : 0;
+  return TIMEFRAME_LABELS[tf].map((label) => ({ label, value: safeVal }));
+}
 
 function buildCatmullRom(pts: Array<{ x: number; y: number }>): string {
   if (pts.length < 2) return "";
@@ -82,24 +55,27 @@ export function EquityCurveChart({
   const [tf, setTf] = useState<TimeframeKey>("24H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
+  const safeCurrentUsd =
+    typeof currentValueUsd === "number" && Number.isFinite(currentValueUsd) && currentValueUsd > 0
+      ? Number(currentValueUsd.toFixed(2))
+      : 0;
+
   const activeSeries = useMemo(() => {
-    const base = (series ?? DEFAULT_SERIES)[tf];
-    if (typeof currentValueUsd !== "number" || base.length === 0) return base;
-    const last = base[base.length - 1].value || 1;
-    const scale = currentValueUsd / last;
-    return base.map((pt, i) => ({
-      ...pt,
-      value: i === base.length - 1 ? currentValueUsd : Number((pt.value * scale).toFixed(2)),
-    }));
-  }, [series, tf, currentValueUsd]);
+    const provided = series?.[tf];
+    if (provided && provided.length >= 2 && safeCurrentUsd > 0) {
+      return provided;
+    }
+    return buildFlatSeries(tf, safeCurrentUsd);
+  }, [series, tf, safeCurrentUsd]);
 
   const startVal = activeSeries[0]?.value ?? 0;
   const displayIdx = hoverIdx ?? activeSeries.length - 1;
   const displayPoint = activeSeries[displayIdx] ?? { label: tf.toLowerCase(), value: 0 };
   const deltaUsd = displayPoint.value - startVal;
   const deltaPct = startVal > 0 ? (deltaUsd / startVal) * 100 : 0;
+  const isFlat = Math.abs(deltaUsd) < 0.005;
   const isPositive = deltaUsd >= 0;
-  const strokeColor = isPositive ? "#10D87E" : "#FF5A52";
+  const strokeColor = isFlat ? "#64748B" : isPositive ? "#10D87E" : "#FF5A52";
 
   const width = 480;
   const height = compact ? 148 : 186;
@@ -110,17 +86,20 @@ export function EquityCurveChart({
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
 
-  const { linePath, areaPath, coords, baseY, minV, maxV, midV, highPt, lowPt } = useMemo(() => {
+  const { linePath, areaPath, coords, baseY, minV, maxV, midV, highPt, lowPt, isFlatSeries } = useMemo(() => {
     const vals = activeSeries.map((p) => p.value);
     const minVal = Math.min(...vals);
     const maxVal = Math.max(...vals);
+    const flatSeries = maxVal - minVal < 0.005;
     const span = Math.max(1, maxVal - minVal);
     const pts = activeSeries.map((p, i) => {
       const x =
         activeSeries.length === 1
           ? padL + plotW / 2
           : padL + (i / (activeSeries.length - 1)) * plotW;
-      const y = padT + (1 - (p.value - minVal) / span) * plotH;
+      const y = flatSeries
+        ? padT + plotH * 0.65
+        : padT + (1 - (p.value - minVal) / span) * plotH;
       return { x, y, ...p };
     });
 
@@ -130,7 +109,9 @@ export function EquityCurveChart({
       pts.length > 0
         ? `${d} L ${pts[pts.length - 1].x.toFixed(1)} ${bottomY} L ${pts[0].x.toFixed(1)} ${bottomY} Z`
         : "";
-    const refY = padT + (1 - (startVal - minVal) / span) * plotH;
+    const refY = flatSeries
+      ? padT + plotH * 0.65
+      : padT + (1 - (startVal - minVal) / span) * plotH;
 
     let hi = pts[0];
     let lo = pts[0];
@@ -149,6 +130,7 @@ export function EquityCurveChart({
       midV: (minVal + maxVal) / 2,
       highPt: hi,
       lowPt: lo,
+      isFlatSeries: flatSeries,
     };
   }, [activeSeries, height, plotH, plotW, startVal]);
 
@@ -185,22 +167,39 @@ export function EquityCurveChart({
             </span>
             <span
               className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
-                isPositive
-                  ? "bg-[#E6F7EF] text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]"
-                  : "bg-[#FEECEB] text-[#D92D20] dark:bg-[#2E1418] dark:text-[#FF5A52]"
+                isFlat
+                  ? "bg-[#F1F5F9] text-[#475569] dark:bg-[#1A2032] dark:text-[#94A3B8]"
+                  : isPositive
+                    ? "bg-[#E6F7EF] text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]"
+                    : "bg-[#FEECEB] text-[#D92D20] dark:bg-[#2E1418] dark:text-[#FF5A52]"
               }`}
             >
-              {isPositive ? "+" : ""}
-              {deltaPct.toFixed(1)}%
+              {isFlat ? "0.0%" : `${isPositive ? "+" : ""}${deltaPct.toFixed(1)}%`}
             </span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-xs font-bold">
-            <span className={isPositive ? "text-[#00B86B] dark:text-[#10D87E]" : "text-[#F04438] dark:text-[#FF5A52]"}>
-              {isPositive ? "+" : "-"}${Math.abs(deltaUsd).toFixed(2)}
-            </span>
-            <span className="text-[#6C778C] dark:text-[#7E879E]">
-              {hoverIdx !== null ? `@ ${displayPoint.label}` : subtitle ?? tf.toLowerCase()}
-            </span>
+            {safeCurrentUsd <= 0 ? (
+              <span className="text-[#6C778C] dark:text-[#7E879E]">
+                0.0% · Ready to fund
+              </span>
+            ) : (
+              <>
+                <span
+                  className={
+                    isFlat
+                      ? "text-[#6C778C] dark:text-[#7E879E]"
+                      : isPositive
+                        ? "text-[#00B86B] dark:text-[#10D87E]"
+                        : "text-[#F04438] dark:text-[#FF5A52]"
+                  }
+                >
+                  {isFlat ? "$0.00" : `${isPositive ? "+" : "-"}$${Math.abs(deltaUsd).toFixed(2)}`}
+                </span>
+                <span className="text-[#6C778C] dark:text-[#7E879E]">
+                  {hoverIdx !== null ? `@ ${displayPoint.label}` : subtitle ?? "Live balance"}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
@@ -309,7 +308,7 @@ export function EquityCurveChart({
           />
 
           {/* Peak High & Low Micro-Markers */}
-          {highPt && lowPt && hoverIdx === null && (
+          {!isFlatSeries && highPt && lowPt && hoverIdx === null && (
             <>
               <circle cx={highPt.x} cy={highPt.y} r="2.6" fill={strokeColor} opacity="0.8" />
               <text

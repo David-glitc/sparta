@@ -2,6 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { getSpartaState } from "@/lib/store";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
+import { buildLiveFeedPosts } from "@/lib/live-feed-builder";
 import { PostDetailClient } from "@/components/PostDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +14,17 @@ export default async function PostDetailPage({
 }) {
   const { id } = await params;
   const decodedId = decodeURIComponent(id);
-  const [state, matches] = [getSpartaState(), await fetchLiveSportsMatches()];
-  const post = state.posts.find((p) => p.id === decodedId) ?? state.posts[0];
+  const state = getSpartaState();
+
+  const [livePosts, matches] = await Promise.all([
+    buildLiveFeedPosts(state.markets),
+    fetchLiveSportsMatches(),
+  ]);
+
+  const allPosts = [...livePosts, ...state.posts];
+  const post =
+    allPosts.find((p) => p.id === decodedId || p.id === id) ??
+    allPosts.find((p) => p.id === `news-${decodedId}`);
 
   if (!post) notFound();
 

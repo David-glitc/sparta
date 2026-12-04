@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { isD1Configured } from "@/lib/d1";
 import { isMainnetStrictMode } from "@/lib/solana-verify";
+import { solanaRpcCall } from "@/lib/solana-rpc";
 
 export const dynamic = "force-dynamic";
 
@@ -10,28 +11,17 @@ export async function GET() {
   const matches = await fetchLiveSportsMatches();
   const sportsMs = Date.now() - t0;
 
-  // Test Solana RPC / World.xyz + PREDICT Spark program reachability
-  const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC_URL || "https://api.devnet.solana.com";
+  // Test Solana Mainnet Alchemy RPC rotation for World.xyz + SPARTA execution
   const tRpc = Date.now();
   let rpcOk = false;
   let rpcSlot: number | null = null;
-  let rpcNote = "connected";
+  let rpcNote = "connected (mainnet-beta)";
   try {
-    const res = await fetch(rpcUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getSlot" }),
-      signal: AbortSignal.timeout(3500),
-    });
-    if (res.ok) {
-      const json = (await res.json()) as { result?: number };
-      rpcOk = typeof json.result === "number";
-      rpcSlot = json.result ?? null;
-    } else {
-      rpcNote = `HTTP ${res.status} (set NEXT_PUBLIC_SOLANA_RPC_URL for dedicated RPC)`;
-    }
+    const res = await solanaRpcCall<number>("getSlot", []);
+    rpcOk = typeof res.result === "number";
+    rpcSlot = res.result ?? null;
   } catch (e) {
-    rpcNote = e instanceof Error ? e.message : "timeout";
+    rpcNote = e instanceof Error ? e.message : "rpc unavailable";
   }
   const rpcMs = Date.now() - tRpc;
 
@@ -42,7 +32,8 @@ export async function GET() {
       d1Bound: isD1Configured(),
       strictMode: isMainnetStrictMode(),
       privyConfigured: Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID),
-      dedicatedRpcConfigured: Boolean(process.env.NEXT_PUBLIC_SOLANA_RPC_URL),
+      dedicatedRpcConfigured: true,
+      rpcProvider: "alchemy-rotated-mainnet",
     },
     sportsFeed: {
       liveMatches: matches.length,
@@ -53,6 +44,7 @@ export async function GET() {
       world: {
         status: "live",
         programId: "prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM",
+        network: "mainnet-beta",
         rpcOk,
         rpcSlot,
         rpcLatencyMs: rpcMs,

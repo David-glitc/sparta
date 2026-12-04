@@ -4,6 +4,14 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
+function formatAge(iso: string): string {
+  const secs = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (secs < 60) return "Just now";
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+  if (secs < 86_400) return `${Math.floor(secs / 3600)}h ago`;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const postId = searchParams.get("postId") || "";
@@ -18,8 +26,8 @@ export async function GET(req: Request) {
       authorHandle: r.author_handle,
       verified: true,
       body: r.body,
-      likes: 1,
-      createdAtLabel: "Just now",
+      likes: 0,
+      createdAtLabel: formatAge(r.created_at),
     })),
   });
 }
@@ -45,8 +53,8 @@ export async function POST(req: Request) {
     const comment = {
       id: `cmt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       postId,
-      authorName: String(body.authorName || "Alex Rivera").slice(0, 40),
-      authorHandle: String(body.authorHandle || "alex_sports").replace(/^@/, "").slice(0, 28),
+      authorName: String(body.authorName || "Spartan").slice(0, 40),
+      authorHandle: String(body.authorHandle || "spartan").replace(/^@/, "").slice(0, 28),
       body: text,
       createdAt: new Date().toISOString(),
     };
