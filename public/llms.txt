@@ -8,10 +8,28 @@
 - Brand Kit: https://sparta.kierkegaard.space/app?tab=brand
 - Launch Video Studio (1080p 60fps WebM): https://sparta.kierkegaard.space/sparta-launch-studio.html
 
+## Model Context Protocol (MCP) Server for AI Agents
+- **Live Streamable HTTP JSON-RPC 2.0 Endpoint:** `https://sparta.kierkegaard.space/api/mcp`
+- **Discovery Manifest (`GET`):** `GET https://sparta.kierkegaard.space/api/mcp`
+- **Protocol Version:** `2024-11-05` (`sparta-sports-mcp` v1.0.0)
+- **Available MCP Tools (8):**
+  1. `list_markets` — Active SPARTA sports markets, YES/NO prices, volume, liquidity, resolution rules, and sharp-book consensus bias (`sport` filter optional).
+  2. `get_live_odds_consensus` — Live Polymarket Gamma + sharp-book consensus implied probabilities and edge bps vs SPARTA pools.
+  3. `get_live_fixtures` — Real-time ESPN & D1 live, upcoming, and recent sports fixtures (`sport` filter optional).
+  4. `get_sports_news` — Live ESPN breaking sports headlines across Football, NBA, Formula 1, Tennis, and UFC (`sport`, `limit` optional).
+  5. `search_teams_and_athletes` — Search SPARTA's D1 & curated sports directory for clubs and athletes (`query`).
+  6. `get_wallet_balance` — Live Solana Mainnet USDC & SOL balances + recent signatures via rotated Alchemy RPC (`walletAddress`).
+  7. `get_user_orders` — Live D1 order history strictly scoped to a wallet from `sparta_orders` (`walletAddress`).
+  8. `register_market_maker` — Self-serve Market Maker registration for **0% maker fees** returning an active `sparta_mm_*` API key (`firmName`, `solanaPubkey`, `contactEmail`).
+
 ## Public Machine-Readable APIs
+- `POST /api/mcp` / `GET /api/mcp` — Standard MCP Streamable HTTP JSON-RPC 2.0 server & discovery manifest for AI agents.
 - `GET /api/feed` — Ranked sports markets, live fixtures across Top 5 sports (Football, NBA, ATP Tennis, Formula 1, UFC), social posts, alerts, and active venue registry.
-- `GET /api/solana` — Live on-chain verification for World (`prediCtPZCttYMvm2W3PtxmMxLmT1dtN7riU6Cxh6tM`) and PREDICT Spark pm-AMM (`EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV`).
-- `POST /api/orders` — Execute an order (`Idempotency-Key` supported, USDC/SOL, 0.1% creator reward carve-out).
+- `GET /api/odds` — Live external Polymarket Gamma + sharp-book consensus probabilities.
+- `GET /api/news` — Live ESPN breaking sports news feed.
+- `GET /api/solana` — Live Solana Mainnet USDC/SOL wallet balances and on-chain verification.
+- `GET /api/orders` & `POST /api/orders` — Per-wallet D1 order history and order execution (`Idempotency-Key` supported, USDC/SOL, 0.1% creator reward carve-out).
+- `POST /api/mm/register` — Register a Market Maker desk for 0% maker fees.
 - `POST /api/forge` — Launch a new Creator Market (Instant Market or Community Launch).
 - `POST /api/posts` — Publish a take with optional attached market IDs.
 - `POST /api/tips` — Tip a creator directly from the feed in USDC or SOL.
@@ -24,5 +42,6 @@
 
 ## Business Model & Viability
 - 0.50% taker fee split: 0.40% SPARTA platform + 0.10% paid weekly in USDC to the market creator.
+- 0% maker fees for registered Market Makers (`register_market_maker`).
 - Promoted Creator Market Boosts + SPARTA Pro real-time xG & sharp-money feeds.
 - Addresses the $147B/month prediction market boom (~70% driven by live sports) with instant full-time payouts vs. 9-month Fantasy Football lockups.
