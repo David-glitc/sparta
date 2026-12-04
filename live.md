@@ -1,0 +1,71 @@
+# SPARTA — Live Production Handoff (`live.md`)
+
+**Last Updated:** 2026-12-04  
+**Production URL:** `https://sparta.kierkegaard.space`  
+**Git Branch / HEAD:** `main` (`2ee8752` — all prior `origin/*` feature branches merged)  
+**Cloudflare Worker Version:** `740694b1-c97f-4127-9724-c73e421032fc`  
+**D1 Database:** `sparta-db` (`21af545e-a52e-47a0-ad4b-f532e539752c`)  
+**MCP Endpoint:** `https://sparta.kierkegaard.space/api/mcp` (`v1.1.0`, 12 tools)
+
+---
+
+## 1. Non-Negotiable Rules (Read `AGENTS.md` First)
+
+Before touching any file, read `AGENTS.md` at the repo root. In particular:
+1. **Do NOT overwrite our `AppShell.tsx` or `globals.css`**:
+   - Desktop (`lg+`): Sticky collapsible sidebar (`244px` / `68px`).
+   - Mobile (`<lg`): Floating dynamic islands at top + 3 floating glass orbs bottom-right. Never replace with a full-width top bar or bottom tab bar.
+   - Crisp shadcn/Tailwind Light Mode (`#fafafa` canvas, `#ffffff` cards, `#e4e4e7` borders, `#09090b` ink, `#2563eb` cobalt accent), `Onest` font, `.tabular-nums` on numbers, `overscroll-behavior-y: none`.
+2. **Zero Hardcoded Mock Data**:
+   - No fake users (`@touchline`, `@xg_oracle`, `@alex_sports`, etc.), no fake wallets (`7xSP...9kR2`), no fake order books, no fake tape fills, no fake portfolio balances.
+   - Unscoped `GET /api/orders` MUST return `[]` (strictly scoped to `?wallet=`, `?handle=`, or `?marketId=`).
+3. **Icons & Typecheck & CPU Hygiene**:
+   - Use `react-feather` strictly via `src/components/icons.tsx` (never import `lucide-react`).
+   - Run `npx tsgo --noEmit` before building.
+   - Check `pgrep -f "next build|opennextjs"` before running `npm run cf:build`; never run two builds concurrently.
+   - Never print or commit `.env.local` or `cf.creds`. Always revoke ephemeral Cloudflare deploy tokens immediately.
+
+---
+
+## 2. What Is Already Live & Verified
+
+- **Auth & Solana Mainnet RPC**:
+  - Privy (`@privy-io/react-auth`, App ID `cmx7t625m00mf0glecnsk4dq2`) with Google, X, and embedded Solana wallets.
+  - Post-Privy 3-step `OnboardingModal.tsx` (name/handle, custom/studio avatar, searchable teams & players index, deposit QR).
+  - Alchemy Solana Mainnet RPC rotation (`src/lib/solana-rpc.ts`, `GET /api/solana`).
+  - Scannable QR deposit modal (`src/components/DepositModal.tsx`).
+- **Live Markets, Order Books & Feed**:
+  - Live Polymarket sports markets via `gamma-api.polymarket.com` (`src/lib/polymarket-live.ts`, 18 active markets).
+  - Real live CLOB order books via `clob.polymarket.com/book?token_id=...` rendered in `MarketDetailPageClient.tsx` (no synthetic/fake order book or fake tape).
+  - Live ESPN breaking sports news (`src/lib/live-news.ts`) + native detail threads `/app/post/[id]` with D1 comments (`sparta_comments`) + live D1 user posts (`sparta_posts`).
+- **Secure 12-Tool MCP Server (`/api/mcp`, `public/llms.txt`)**:
+  - Prompt-injection sanitization (`src/lib/mcp-security.ts`, `trustBoundary: "external-data-only"`).
+  - 2-step limit order flow (`prepare_limit_order` → `PENDING_APPROVAL` in D1 `sparta_order_intents` → `approve_limit_order`).
+  - Agent user registration (`register_agent_user` → D1 `sparta_profiles`) and single-call full market context (`get_market_full_context`).
+- **Hosted Submission Assets**:
+  - Pitch Deck: `https://sparta.kierkegaard.space/deck`
+  - PM-AMM Whitepaper: `https://sparta.kierkegaard.space/whitepaper`
+
+---
+
+## 3. Remaining Work for Thrila's Agent
+
+### Priority 1: Client-Side Privy Transaction Signing (`signAndSendTransaction`)
+- **Current state:** `POST /api/orders` checks live Solana Mainnet USDC balance and records orders in D1 `sparta_orders`. When `SOLANA_MAINNET_STRICT=1` is enabled (`src/lib/solana-verify.ts`), it requires a real on-chain `txSignature`.
+- **Remaining:** Wire Privy's Solana `signAndSendTransaction` in `SpartaApp.tsx` (`executeOneClickOrder`) and `MarketDetailPageClient.tsx` (`handlePlaceOrder`) so that placing a live trade builds & signs an actual Solana USDC transfer / settlement transaction and passes `txSignature` to `POST /api/orders`.
+
+### Priority 2: Scheduled Sports Index Ingestion (Cron Workaround)
+- **Current state:** `[triggers] crons` in `wrangler.toml` is commented out because the Cloudflare account is on the Free plan (5-cron limit, `code: 10072`).
+- **Remaining:** Add a lightweight GitHub Actions scheduled workflow (`.github/workflows/sports-ingest.yml`) running every 10 minutes to `POST https://sparta.kierkegaard.space/api/sports/ingest` with `Authorization: Bearer ${{ secrets.SPORTS_INGEST_SECRET }}` so D1 sports fixtures and standings stay continuously fresh.
+
+### Priority 3: End-to-End Authenticated Browser QA (Mobile PWA + Desktop)
+- **Remaining:** Test the full authenticated user journey on `https://sparta.kierkegaard.space/app`:
+  1. Sign in via Privy (Google / X) and verify embedded Solana wallet creation.
+  2. Complete 3-step `OnboardingModal` (upload/select PFP, pick teams & players from searchable index, verify QR code).
+  3. Open `DepositModal` and confirm QR + live USDC/SOL balance refresh.
+  4. Scroll mobile PWA feed rapidly up/down to confirm zero mid-scroll pull-to-refresh triggers.
+  5. Open a live Polymarket market (`/app/market/pm-*`), inspect live CLOB bids/asks, and test order placement + Portfolio + Leaderboard updates.
+  6. Open an ESPN news card (`/app/post/news-*`), post a D1 comment, and verify external source link.
+
+### Priority 4: Leaderboard & Copy-Trading Edge Cases
+- **Remaining:** Verify `Leaderboard` and `/api/copy` display clean empty states when D1 has 0 trades/leaders (never falling back to hardcoded mock traders) and accurately rank real D1 traders once trades are executed.
