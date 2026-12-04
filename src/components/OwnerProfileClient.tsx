@@ -56,12 +56,12 @@ interface LiveNewsRow {
 
 export function OwnerProfileClient() {
   const { ready, authenticated, user: privyUser, login } = usePrivy();
-  const [handle, setHandle] = useState("alex_sports");
-  const [displayName, setDisplayName] = useState("Alex Rivera");
-  const [bio, setBio] = useState("Match-day sports predictor trading live on SPARTA.");
+  const [handle, setHandle] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("/avatars/av-1.jpg");
-  const [favoriteClubs, setFavoriteClubs] = useState<string[]>(["Arsenal", "Boston Celtics"]);
-  const [favoritePlayers, setFavoritePlayers] = useState<string[]>(["Bukayo Saka", "Jayson Tatum"]);
+  const [favoriteClubs, setFavoriteClubs] = useState<string[]>([]);
+  const [favoritePlayers, setFavoritePlayers] = useState<string[]>([]);
   const [muted, setMuted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
@@ -92,6 +92,24 @@ export function OwnerProfileClient() {
       (solAcc && "address" in solAcc ? solAcc.address : undefined) ||
       privyUser.wallet?.address;
     if (addr) setWalletAddress(addr);
+
+    const email = privyUser.email?.address || privyUser.google?.email;
+    const twitterHandle = privyUser.twitter?.username;
+    const nextDisplay =
+      privyUser.google?.name ||
+      privyUser.twitter?.name ||
+      (email ? email.split("@")[0] : undefined) ||
+      (addr ? `Player ${addr.slice(0, 4)}` : "Spartan");
+    const nextHandle = (
+      twitterHandle ||
+      (email ? email.split("@")[0] : undefined) ||
+      (addr ? `sol_${addr.slice(0, 6).toLowerCase()}` : "spartan")
+    )
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .slice(0, 18);
+
+    setHandle((prev) => prev || nextHandle || "spartan");
+    setDisplayName((prev) => prev || nextDisplay);
   }, [ready, authenticated, privyUser]);
 
   const syncLiveBalance = useCallback(async (addr: string) => {
@@ -118,43 +136,23 @@ export function OwnerProfileClient() {
 
   useEffect(() => {
     setMuted(isSoundMuted());
-    let localHandle = "alex_sports";
     try {
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
         const u = JSON.parse(savedUser);
-        if (u.walletAddress) setWalletAddress((prev) => prev || u.walletAddress);
-        if (u.handle) {
-          setHandle(u.handle);
-          localHandle = u.handle;
+        if (u.walletAddress && u.walletAddress !== "7xSP...9kR2") {
+          setWalletAddress((prev) => prev || u.walletAddress);
         }
-        if (u.displayName) setDisplayName(u.displayName);
-      }
-      const savedFull = localStorage.getItem("sparta_owner_profile_v1");
-      if (savedFull) {
-        const f = JSON.parse(savedFull);
-        if (f.displayName) setDisplayName(f.displayName);
-        if (f.bio) setBio(f.bio);
-        if (f.avatarUrl) setAvatarUrl(f.avatarUrl);
-        if (Array.isArray(f.favoriteClubs)) setFavoriteClubs(f.favoriteClubs);
-        if (Array.isArray(f.favoritePlayers)) setFavoritePlayers(f.favoritePlayers);
+        if (u.handle && u.handle !== "alex_sports") {
+          setHandle((prev) => prev || u.handle);
+        }
+        if (u.displayName && u.displayName !== "Alex Rivera") {
+          setDisplayName((prev) => prev || u.displayName);
+        }
       }
     } catch {
       // ignore
     }
-
-    fetch(`/api/profile?handle=${encodeURIComponent(localHandle)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.profile) {
-          if (data.profile.displayName) setDisplayName(data.profile.displayName);
-          if (data.profile.bio) setBio(data.profile.bio);
-          if (data.profile.avatarUrl) setAvatarUrl(data.profile.avatarUrl);
-          if (data.profile.favoriteClubs?.length) setFavoriteClubs(data.profile.favoriteClubs);
-          if (data.profile.favoritePlayers?.length) setFavoritePlayers(data.profile.favoritePlayers);
-        }
-      })
-      .catch(() => {});
 
     fetch("/api/orders")
       .then((r) => (r.ok ? r.json() : null))
@@ -170,6 +168,22 @@ export function OwnerProfileClient() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!handle) return;
+    fetch(`/api/profile?handle=${encodeURIComponent(handle)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.profile) {
+          if (data.profile.displayName) setDisplayName(data.profile.displayName);
+          if (data.profile.bio) setBio(data.profile.bio);
+          if (data.profile.avatarUrl) setAvatarUrl(data.profile.avatarUrl);
+          if (data.profile.favoriteClubs?.length) setFavoriteClubs(data.profile.favoriteClubs);
+          if (data.profile.favoritePlayers?.length) setFavoritePlayers(data.profile.favoritePlayers);
+        }
+      })
+      .catch(() => {});
+  }, [handle]);
 
   const referralCode = `SPARTA-${handle.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 8) || "PRO"}`;
   const positionsValueUsd = liveOrders.reduce(
@@ -244,6 +258,45 @@ export function OwnerProfileClient() {
     setSoundMuted(next);
     if (!next) playClickSound();
   };
+
+  if (ready && !authenticated && !walletAddress) {
+    return (
+      <div className="mx-auto max-w-[1200px] space-y-4 pb-24 lg:pb-12">
+        <div className="flex items-center gap-2">
+          <Link
+            href="/app"
+            prefetch
+            className="gloss-surface inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold text-[var(--ink)]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Feed
+          </Link>
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+            Live Portfolio &amp; Profile
+          </span>
+        </div>
+
+        <section className="gloss-card squircle-lg mx-auto max-w-lg p-8 text-center">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
+            Sign in with Privy to view your Portfolio &amp; Profile
+          </h1>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Connect Google, X, Email, or an embedded Solana wallet to track live USDC balances, open positions, rebates, and your public predictor profile.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              login();
+            }}
+            className="gloss-cta mt-6 inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-extrabold"
+          >
+            Sign In with Privy
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-[1200px] space-y-4 pb-24 lg:pb-12">

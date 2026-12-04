@@ -4,8 +4,8 @@ import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { DEMO_HANDLE } from "@/lib/session";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { usePrivy } from "@privy-io/react-auth";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -31,7 +31,6 @@ import { OutcomeButton } from "./OutcomeButton";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
-import { ONBOARDED_EVENT, onboardedUser, type OnboardingProfile } from "./OnboardingModal";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -132,7 +131,13 @@ export function SpartaApp({
     Array<{ id: string; sport: string; headline: string; publishedAt: string; url: string }>
   >([]);
 
-  // User & Settings
+  // User & Settings (Live Privy Auth)
+  const {
+    ready: privyReady,
+    authenticated: privyAuthenticated,
+    user: privyUser,
+    login: privyLogin,
+  } = usePrivy();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [payToken, setPayToken] = useState<PayToken>("USDC");
@@ -161,7 +166,7 @@ export function SpartaApp({
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
   const [shareOpenPostId, setShareOpenPostId] = useState<string | null>(null);
   const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});
-  const [claimableRebateUsd, setClaimableRebateUsd] = useState(14.85);
+  const [claimableRebateUsd, setClaimableRebateUsd] = useState(0);
   const [portfolioStatusTab, setPortfolioStatusTab] = useState<"open" | "closed">("open");
   const [selectedSeason, setSelectedSeason] = useState<SeasonBanner | null>(null);
   const [copyLeader, setCopyLeader] = useState<string | null>(null);
@@ -190,7 +195,14 @@ export function SpartaApp({
       const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
       if (savedCollapsed === "1") setSidebarCollapsed(true);
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
-      if (savedUser) setUser(JSON.parse(savedUser));
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser) as AuthUser;
+        if (parsed.walletAddress !== "7xSP...9kR2" && parsed.handle !== "alex_sports") {
+          setUser(parsed);
+        } else {
+          localStorage.removeItem("sparta_privy_user_v2");
+        }
+      }
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
       if (savedPrefs) {
         const p = JSON.parse(savedPrefs);
@@ -241,6 +253,64 @@ export function SpartaApp({
       })
       .catch(() => {});
   }, [user?.walletAddress]);
+
+  // Auto-sync live Privy session into SPARTA user state
+  useEffect(() => {
+    if (!privyReady) return;
+    if (!privyAuthenticated || !privyUser) {
+      setUser((prev) => (prev?.privyId ? null : prev));
+      return;
+    }
+
+    const solWallet =
+      privyUser.linkedAccounts?.find(
+        (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
+      ) || privyUser.linkedAccounts?.find((a) => a.type === "wallet");
+
+    const walletAddress =
+      (solWallet && "address" in solWallet ? solWallet.address : undefined) ||
+      privyUser.wallet?.address;
+
+    const email = privyUser.email?.address || privyUser.google?.email;
+    const twitterHandle = privyUser.twitter?.username;
+    const displayName =
+      privyUser.google?.name ||
+      privyUser.twitter?.name ||
+      (email ? email.split("@")[0] : undefined) ||
+      (walletAddress ? `Player ${walletAddress.slice(0, 4)}` : "Spartan");
+
+    const cleanHandle = (
+      twitterHandle ||
+      (email ? email.split("@")[0] : undefined) ||
+      (walletAddress ? `sol_${walletAddress.slice(0, 6).toLowerCase()}` : "spartan")
+    )
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .slice(0, 18);
+
+    const initials = displayName
+      .split(/\s+/)
+      .map((s) => s[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+
+    const synced: AuthUser = {
+      handle: cleanHandle || "spartan",
+      displayName,
+      avatarInitials: initials || "SP",
+      authMethod: walletAddress && !email ? "wallet" : "google",
+      email,
+      walletAddress,
+      privyId: privyUser.id,
+    };
+
+    setUser(synced);
+    try {
+      localStorage.setItem("sparta_privy_user_v2", JSON.stringify(synced));
+    } catch {
+      // ignore
+    }
+  }, [privyReady, privyAuthenticated, privyUser]);
 
   const handleSignIn = (u: AuthUser) => {
     setUser(u);
@@ -356,6 +426,10 @@ export function SpartaApp({
   }, [feed?.posts, feedFilter, sportFilter, searchQuery, marketMap]);
 
   const handleCashOutPosition = async (pos: Position) => {
+    if (!user) {
+      privyLogin();
+      return;
+    }
     const idemKey = `sparta_sell_${pos.id}_${Date.now()}`;
     try {
       await fetch("/api/orders", {
@@ -370,7 +444,7 @@ export function SpartaApp({
           amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
           maxSlippageBps: Math.round(slippagePct * 100),
           mode: "simulation",
-          traderHandle: user?.handle || DEMO_HANDLE,
+          traderHandle: user.handle,
         }),
       });
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
@@ -391,6 +465,10 @@ export function SpartaApp({
    * True 1-Click Instant Order Execution
    */
   const executeOneClickOrder = async (market: Market, outcome: "yes" | "no") => {
+    if (!user) {
+      privyLogin();
+      return;
+    }
     const idemKey = `sparta_1c_${market.id}_${outcome}_${Date.now()}`;
     try {
       const res = await fetch("/api/orders", {
@@ -407,9 +485,9 @@ export function SpartaApp({
           type: "market",
           amountUsd: defaultStakeUsd,
           maxSlippageBps: Math.round(slippagePct * 100),
-          walletAddress: user?.walletAddress,
-          mode: user?.walletAddress ? "solana-devnet" : "simulation",
-          traderHandle: user?.handle || DEMO_HANDLE,
+          walletAddress: user.walletAddress,
+          mode: user.walletAddress ? "solana-devnet" : "simulation",
+          traderHandle: user.handle,
         }),
       });
       const data = await res.json();
@@ -457,6 +535,11 @@ export function SpartaApp({
    * Send Tip directly from the Feed in USDC or SOL (1% cumulative daily tip fee + rebates)
    */
   const sendTip = async (toHandle: string, amountUsd: number, postId?: string) => {
+    if (!user) {
+      setTipOpenPostId(null);
+      privyLogin();
+      return;
+    }
     const amount = payToken === "SOL" ? Number((amountUsd / SOL_PRICE_USD).toFixed(3)) : amountUsd;
     setTipOpenPostId(null);
     if (postId) {
@@ -501,14 +584,18 @@ export function SpartaApp({
   const handlePublishPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!postBody.trim()) return;
+    if (!user) {
+      privyLogin();
+      return;
+    }
     setPosting(true);
     try {
       await fetch("/api/posts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          authorHandle: user?.handle || "alex_sports",
-          authorName: user?.displayName || "Alex Rivera",
+          authorHandle: user.handle,
+          authorName: user.displayName,
           body: postBody,
           taggedMarketIds: taggedMarketId ? [taggedMarketId] : [],
         }),
@@ -528,6 +615,10 @@ export function SpartaApp({
     amount: number,
     launchNow: boolean = false
   ) => {
+    if (!user) {
+      privyLogin();
+      return;
+    }
     await fetch("/api/forge", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -579,42 +670,34 @@ export function SpartaApp({
     );
   };
 
-  // AppShell owns the onboarding modal and announces completion; the feed signs the user in.
-  useEffect(() => {
-    const onOnboarded = (e: Event) => {
-      const profile = (e as CustomEvent<OnboardingProfile>).detail;
-      const signedInUser = onboardedUser(profile);
-      const cleanHandle = signedInUser.handle;
-      setUser(signedInUser);
-      setUserBalanceUsd((b) => Math.max(b, 1250));
-      setLocalAlerts((prev) => [
-        {
-          id: `welcome_${Date.now()}`,
-          type: "fill",
-          title: `Welcome @${cleanHandle}!`,
-          body: "$1,250 practice USDC + 15% daily fee rebates active.",
-          priority: "normal",
-          createdAt: new Date().toISOString(),
-          read: false,
-        },
-        ...prev,
-      ]);
-      playFillSound();
-      showToast(
-        `Welcome @${cleanHandle}`,
-        `Full experience unlocked · $1,250 USDC ready for 1-click fills`,
-        "yes"
-      );
-    };
-    window.addEventListener(ONBOARDED_EVENT, onOnboarded);
-    return () => window.removeEventListener(ONBOARDED_EVENT, onOnboarded);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   return (
     <div className="flex items-start gap-6">
         {/* CENTER COLUMN — Default X-Like Social Feed & Active Views */}
         <main className="relative z-10 min-w-0 flex-1 space-y-4 pb-28 lg:pb-12">
+          {/* Live Privy Sign-In CTA Banner when signed out */}
+          {privyReady && !privyAuthenticated && !user && (
+            <div className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold text-[var(--ink)]">
+                  Sign in with Privy to Trade &amp; Post
+                </div>
+                <div className="text-xs text-[var(--muted)]">
+                  Connect Google, X, Email, or Solana for 1-click USDC trades, tipping &amp; creator markets.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  privyLogin();
+                }}
+                className="gloss-cta inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
+              >
+                <Zap className="h-3.5 w-3.5" />
+                Sign in with Privy
+              </button>
+            </div>
+          )}
           {loading && !feed ? (
             <div className="space-y-4">
               {[1, 2, 3].map((n) => (
@@ -634,7 +717,7 @@ export function SpartaApp({
           ) : tab === "feed" ? (
             <>
               {/* X-Style Sticky Feed Tabs + Quick 1-Click Bar */}
-              <div className="sticky-under-chrome sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-3 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl sm:mx-0 sm:rounded-[20px] sm:border sm:pr-3 lg:top-4">
+              <div className="sticky top-16 z-30 -mx-3 flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)]/90 backdrop-blur-xl sm:mx-0 sm:rounded-[20px] sm:border sm:pr-3 lg:top-4">
                 <div role="tablist" aria-label="Feed" className="flex flex-1 items-stretch sm:flex-none">
                   {(
                     [
@@ -880,7 +963,7 @@ export function SpartaApp({
               <form onSubmit={handlePublishPost} className="group/composer gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
-                    {user ? user.avatarInitials : "AR"}
+                    {user ? user.avatarInitials : <User className="h-4 w-4" />}
                   </div>
                   <div className="min-w-0 flex-1">
                     <textarea
@@ -974,11 +1057,17 @@ export function SpartaApp({
                             @{post.authorHandle} · {timeAgo(post.createdAt)}
                           </span>
                         </div>
-                        {post.authorHandle !== (user?.handle || DEMO_HANDLE) && (
+                        {post.authorHandle !== user?.handle && (
                           <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setCopyLeader(post.authorHandle)}
+                            onClick={() => {
+                              if (!user) {
+                                privyLogin();
+                                return;
+                              }
+                              setCopyLeader(post.authorHandle);
+                            }}
                             aria-label={`Copy @${post.authorHandle}'s picks`}
                             title="Copy picks"
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
@@ -1243,20 +1332,20 @@ export function SpartaApp({
                         </button>
 
                         {(() => {
-                          const totalTippedUsd = Math.max(12, Math.round(post.likes * 0.65)) + (postTipBoostUsd[post.id] ?? 0);
+                          const totalTippedUsd = postTipBoostUsd[post.id] ?? 0;
                           return (
                             <div className="relative">
                               <button
                                 type="button"
                                 aria-expanded={tipOpenPostId === post.id}
-                                aria-label={`Tip @${post.authorHandle}, $${totalTippedUsd} tipped so far`}
+                                aria-label={`Tip @${post.authorHandle}`}
                                 onClick={() => setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)}
                                 className="group/act inline-flex items-center gap-1 transition hover:text-[var(--gold)]"
                               >
                                 <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--gold-soft)]">
                                   <Coins className="h-[18px] w-[18px]" />
                                 </span>
-                                ${totalTippedUsd}
+                                {totalTippedUsd > 0 ? `$${totalTippedUsd}` : "Tip"}
                               </button>
 
                               {tipOpenPostId === post.id && (
@@ -1314,7 +1403,11 @@ export function SpartaApp({
 </PullToRefresh>
             </>
           ) : tab === "leaderboard" ? (
-            <LeaderboardView />
+            <LeaderboardView
+              posts={feed?.posts ?? []}
+              markets={feed?.markets ?? []}
+              accruals={feed?.accruals ?? []}
+            />
           ) : tab === "matches" ? (
             <div className="space-y-4">
               {/* Live Matches Sport Filter Bar */}
@@ -1485,9 +1578,13 @@ export function SpartaApp({
             <CreateMarketFlow
               initialQuestion={createQuestion}
               initialRule={createRule}
-              creatorHandle={user?.handle || "alex_sports"}
+              creatorHandle={user?.handle || ""}
               submitting={creatingMarket}
               onPublish={async (payload) => {
+                if (!user) {
+                  privyLogin();
+                  return;
+                }
                 setCreatingMarket(true);
                 try {
                   const res = await fetch("/api/forge", {
@@ -1502,7 +1599,7 @@ export function SpartaApp({
                           : payload.league.toLowerCase().includes("formula")
                             ? "motorsport"
                             : "football",
-                      creatorHandle: user?.handle || "alex_sports",
+                      creatorHandle: user.handle,
                       isDynamic: true,
                       commitDurationHours: 2,
                     }),
@@ -1513,8 +1610,8 @@ export function SpartaApp({
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                      authorHandle: user?.handle || "alex_sports",
-                      authorName: user?.displayName || "Alex Rivera",
+                      authorHandle: user.handle,
+                      authorName: user.displayName,
                       body: `Just launched a live market: "${created.question}" — back YES or NO in 1 click.`,
                       taggedMarketIds: [created.id],
                     }),
@@ -1548,7 +1645,7 @@ export function SpartaApp({
                 </Link>
               </div>
 
-              <CopyingPanel followerHandle={user?.handle || DEMO_HANDLE} refreshKey={copyRefresh} />
+              {user && <CopyingPanel followerHandle={user.handle} refreshKey={copyRefresh} />}
 
               {/* 1. Interactive fomo.family-style Equity & PnL Curve */}
               <EquityCurveChart
@@ -1592,6 +1689,10 @@ export function SpartaApp({
                       type="button"
                       onClick={() => {
                         playClickSound();
+                        if (!user) {
+                          privyLogin();
+                          return;
+                        }
                         setDepositOpen(true);
                       }}
                       className="rounded-xl bg-[#4F7DF3] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6]"
@@ -1727,21 +1828,8 @@ export function SpartaApp({
                     </div>
                   )
                 ) : (
-                  <div className="divide-y divide-[#E4E7EC] dark:divide-[#1A1F2E]">
-                    <div className="flex items-center justify-between gap-3 py-3.5">
-                      <div>
-                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">
-                          Real Madrid Over 1.5 Team Goals
-                        </div>
-                        <div className="mt-0.5 text-xs font-bold text-[#00B86B] dark:text-[#10D87E] tabular-nums">
-                          YES · Settled at 100¢ · 210 shares
-                        </div>
-                      </div>
-                      <div className="text-right tabular-nums">
-                        <div className="text-sm font-extrabold text-[#0C1220] dark:text-white">$210.00</div>
-                        <div className="text-xs font-extrabold text-[#00B86B] dark:text-[#10D87E]">+$79.80</div>
-                      </div>
-                    </div>
+                  <div className="py-10 text-center text-xs font-semibold text-[#6C778C] dark:text-[#7E879E]">
+                    No settled positions yet.
                   </div>
                 )}
               </div>
@@ -2099,10 +2187,10 @@ export function SpartaApp({
           </div>
         </aside>
 
-      {copyLeader && (
+      {copyLeader && user && (
         <CopySheet
           leaderHandle={copyLeader}
-          followerHandle={user?.handle || DEMO_HANDLE}
+          followerHandle={user.handle}
           onClose={() => setCopyLeader(null)}
           onSaved={(summary) => {
             showToast(`Copying @${copyLeader}`, summary, "accent");
