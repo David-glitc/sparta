@@ -601,11 +601,16 @@ export function MarketDetailPageClient({
                   <div className="space-y-3 tabular-nums">
                     {(
                       [
-                        { label: "Possession", home: match.stats.homePossession ?? 54, away: match.stats.awayPossession ?? 46, fmt: (v: number) => `${v}%` },
-                        { label: "Expected goals", home: match.stats.homeXg ?? 2.14, away: match.stats.awayXg ?? 1.18, fmt: (v: number) => v.toFixed(2) },
-                        { label: "Shots on target", home: match.stats.homeShotsOnTarget ?? 7, away: match.stats.awayShotsOnTarget ?? 3, fmt: (v: number) => String(v) },
+                        { label: "Possession", home: match.stats.homePossession, away: match.stats.awayPossession, fmt: (v: number) => `${v}%` },
+                        { label: "Expected goals", home: match.stats.homeXg, away: match.stats.awayXg, fmt: (v: number) => v.toFixed(2) },
+                        { label: "Shots on target", home: match.stats.homeShotsOnTarget, away: match.stats.awayShotsOnTarget, fmt: (v: number) => String(v) },
                       ]
-                    ).map((st) => {
+                    )
+                      // Only real numbers: a stat the feed did not send is left out, never filled with a made-up value.
+                      .filter((st): st is { label: string; home: number; away: number; fmt: (v: number) => string } =>
+                        typeof st.home === "number" && typeof st.away === "number"
+                      )
+                      .map((st) => {
                       const total = st.home + st.away || 1;
                       return (
                         <div key={st.label}>
