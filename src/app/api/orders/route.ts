@@ -37,13 +37,15 @@ export async function GET(req: NextRequest) {
 
     // SELECT * rather than naming side: a database without d1/orders-side.sql has no side column,
     // and naming it would fail the query and hide every position. A missing side reads as a buy.
+    // The app nets a wallet's positions from these rows, so the wallet query has to reach back to
+    // its oldest open buy; 40 rows dropped older buys and understated what an active trader holds.
     const queryStmt = validWallet
       ? stmt(
           `SELECT *
            FROM sparta_orders
            WHERE wallet_address = ?
            ORDER BY created_at DESC
-           LIMIT 40`,
+           LIMIT 1000`,
           validWallet
         )
       : validMarketId
