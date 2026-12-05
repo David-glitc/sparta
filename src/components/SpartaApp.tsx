@@ -577,7 +577,7 @@ export function SpartaApp({
     }
     const idemKey = `sparta_sell_${pos.id}_${Date.now()}`;
     try {
-      await fetch("/api/orders", {
+      const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idemKey },
         body: JSON.stringify({
@@ -593,6 +593,9 @@ export function SpartaApp({
           traderHandle: user.handle,
         }),
       });
+      const data = await res.json().catch(() => ({}));
+      // fetch only throws on a network failure: a refused sell (400, 429) must not look cashed out.
+      if (!res.ok) throw new Error(data.error || "Cash out failed");
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
       setLiveOrders((prev) =>
         prev.filter((x) => !(x.marketId === pos.marketId && x.outcome === pos.outcome))
@@ -602,8 +605,8 @@ export function SpartaApp({
         `Closed ${pos.outcome.toUpperCase()} (${pos.shares.toFixed(1)} shares) at market`,
         "yes"
       );
-    } catch {
-      showToast("Cash out failed", "Please try again", "gold");
+    } catch (err) {
+      showToast("Cash out failed", err instanceof Error ? err.message : "Please try again", "gold");
     }
   };
 
