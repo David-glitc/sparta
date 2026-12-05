@@ -1,5 +1,6 @@
 import { getDb } from "@/server/db";
 import { socialDaos, type SocialDaos } from "@/server/social";
+import { isMissingSideColumn } from "@/server/social/dao/orders";
 import type { CommentRow, PostRow, ProfileRow } from "@/server/social/model";
 
 /**
@@ -40,9 +41,18 @@ export async function persistOrderToD1(order: {
   creatorHandle: string;
   creatorFeeUsd: number;
   walletAddress?: string;
+  side: "buy" | "sell";
   createdAt: string;
 }) {
-  await bestEffort(undefined, (d) => d.orders.insert(order));
+  await bestEffort(undefined, async (d) => {
+    try {
+      await d.orders.insert(order);
+    } catch (err) {
+      // Deployed before d1/orders-side.sql ran: keep the order rather than lose it.
+      if (!isMissingSideColumn(err)) throw err;
+      await d.orders.insertWithoutSide(order);
+    }
+  });
 }
 
 export async function persistPostToD1(post: {

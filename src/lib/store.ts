@@ -403,8 +403,20 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
   let execPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
   let shares = req.amountUsd / Math.max(execPrice, 0.01);
   let totalFeeUsd = (req.amountUsd * market.takerFeeBps) / 10_000;
+  const selling = req.side === "sell";
 
-  if (market.venue === "pm-amm" && market.pmAmm) {
+  if (selling) {
+    // A sell of amountUsd worth of shares at the current price. Shares are counted at the price
+    // the seller saw, so cashing out a whole position closes it exactly; the fee comes out of the
+    // proceeds. The sale pushes this outcome's price down. pm-AMM quotes are buy-only, so a pm-AMM
+    // sell takes this path too and leaves the pool reserves alone.
+    shares = Number((req.amountUsd / Math.max(execPrice, 0.01)).toFixed(3));
+    const impact = Math.min(0.02, (req.amountUsd / Math.max(market.liquidity, 10_000)) * 0.12);
+    const delta = req.outcome === "yes" ? -impact : impact;
+    market.yesPrice = Number(Math.min(0.99, Math.max(0.01, market.yesPrice + delta)).toFixed(2));
+    market.noPrice = Number((1 - market.yesPrice).toFixed(2));
+    market.sparkline = [...market.sparkline.slice(-8), market.yesPrice];
+  } else if (market.venue === "pm-amm" && market.pmAmm) {
     const q = quotePmAmmTrade({
       outcome: req.outcome,
       collateralIn: req.amountUsd,
@@ -438,7 +450,9 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
 
   market.volume24h = Number((market.volume24h + req.amountUsd).toFixed(2));
   market.totalVolume = Number((market.totalVolume + req.amountUsd).toFixed(2));
-  market.openInterest = Number((market.openInterest + req.amountUsd * 0.7).toFixed(2));
+  // Selling closes shares, so open interest falls by what a buy would have added.
+  const oiDelta = req.amountUsd * 0.7 * (selling ? -1 : 1);
+  market.openInterest = Number(Math.max(0, market.openInterest + oiDelta).toFixed(2));
 
   const creatorFeeUsd = Number(((req.amountUsd * market.creatorFeeBps) / 10_000).toFixed(4));
   const platformFeeUsd = Number(Math.max(totalFeeUsd - creatorFeeUsd, 0).toFixed(4));

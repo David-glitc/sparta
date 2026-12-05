@@ -146,6 +146,7 @@ export function SpartaApp({
       marketId: string;
       marketQuestion: string;
       outcome: string;
+      side?: "buy" | "sell";
       amountUsd: number;
       shares: number;
       avgPrice: number;
@@ -488,47 +489,55 @@ export function SpartaApp({
   // Strictly per-user open positions derived ONLY from the signed-in user's wallet-scoped live orders
   const userPositions = useMemo<Position[]>(() => {
     if (!user?.walletAddress || liveOrders.length === 0) return [];
-    const posMap = new Map<string, Position>();
+    // Net each market and outcome: shares bought minus shares sold, costed at the average buy
+    // price. Totals don't depend on row order, and /api/orders returns newest first.
+    const totals = new Map<
+      string,
+      { first: (typeof liveOrders)[number]; outcome: "yes" | "no"; boughtShares: number; boughtUsd: number; soldShares: number; openedAt: string }
+    >();
     for (const o of liveOrders) {
       const outcome: "yes" | "no" = o.outcome === "no" ? "no" : "yes";
       const key = `${o.marketId}:${outcome}`;
-      const mk = marketMap.get(o.marketId);
-      const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : o.currentPrice;
-      const existing = posMap.get(key);
-      if (existing) {
-        const totalShares = existing.shares + o.shares;
-        const totalCost = existing.costBasisUsd + o.amountUsd;
-        existing.shares = Number(totalShares.toFixed(3));
-        existing.costBasisUsd = Number(totalCost.toFixed(2));
-        existing.avgEntryPrice = totalShares > 0 ? Number((totalCost / totalShares).toFixed(4)) : existing.avgEntryPrice;
-        existing.currentPrice = currentPrice;
-        existing.marketValueUsd = Number((totalShares * currentPrice).toFixed(2));
-        existing.unrealizedPnlUsd = Number((existing.marketValueUsd - existing.costBasisUsd).toFixed(2));
-        existing.unrealizedPnlPct = Number(
-          ((existing.unrealizedPnlUsd / Math.max(existing.costBasisUsd, 1)) * 100).toFixed(1)
-        );
+      const t = totals.get(key) ?? { first: o, outcome, boughtShares: 0, boughtUsd: 0, soldShares: 0, openedAt: o.createdAt };
+      if (o.side === "sell") {
+        t.soldShares += o.shares;
       } else {
-        const mv = Number((o.shares * currentPrice).toFixed(2));
-        const pnl = Number((mv - o.amountUsd).toFixed(2));
-        posMap.set(key, {
-          id: `pos_${o.id}`,
-          marketId: o.marketId,
-          marketQuestion: o.marketQuestion,
-          venue: mk?.venue ?? "pm-amm",
-          outcome,
-          shares: Number(o.shares.toFixed(3)),
-          avgEntryPrice: o.avgPrice,
-          currentPrice,
-          costBasisUsd: Number(o.amountUsd.toFixed(2)),
-          marketValueUsd: mv,
-          unrealizedPnlUsd: pnl,
-          unrealizedPnlPct: Number(((pnl / Math.max(o.amountUsd, 1)) * 100).toFixed(1)),
-          openedAt: o.createdAt,
-          mode: "solana-devnet",
-        });
+        t.boughtShares += o.shares;
+        t.boughtUsd += o.amountUsd;
+        if (o.createdAt < t.openedAt) t.openedAt = o.createdAt;
       }
+      totals.set(key, t);
     }
-    return Array.from(posMap.values());
+
+    const positions: Position[] = [];
+    for (const t of totals.values()) {
+      const shares = t.boughtShares - t.soldShares;
+      if (shares <= 0.001 || t.boughtShares <= 0) continue;
+      const o = t.first;
+      const mk = marketMap.get(o.marketId);
+      const currentPrice = mk ? (t.outcome === "yes" ? mk.yesPrice : mk.noPrice) : o.currentPrice;
+      const avgEntryPrice = t.boughtUsd / t.boughtShares;
+      const costBasisUsd = Number((shares * avgEntryPrice).toFixed(2));
+      const marketValueUsd = Number((shares * currentPrice).toFixed(2));
+      const unrealizedPnlUsd = Number((marketValueUsd - costBasisUsd).toFixed(2));
+      positions.push({
+        id: `pos_${o.marketId}_${t.outcome}`,
+        marketId: o.marketId,
+        marketQuestion: o.marketQuestion,
+        venue: mk?.venue ?? "pm-amm",
+        outcome: t.outcome,
+        shares: Number(shares.toFixed(3)),
+        avgEntryPrice: Number(avgEntryPrice.toFixed(4)),
+        currentPrice,
+        costBasisUsd,
+        marketValueUsd,
+        unrealizedPnlUsd,
+        unrealizedPnlPct: Number(((unrealizedPnlUsd / Math.max(costBasisUsd, 1)) * 100).toFixed(1)),
+        openedAt: t.openedAt,
+        mode: "solana-devnet",
+      });
+    }
+    return positions;
   }, [user?.walletAddress, liveOrders, marketMap]);
 
   const filteredPosts = useMemo(() => {

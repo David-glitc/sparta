@@ -44,6 +44,7 @@ export interface NewOrder {
   creatorHandle: string;
   creatorFeeUsd: number;
   walletAddress?: string;
+  side: "buy" | "sell";
   createdAt: string;
 }
 

@@ -35,9 +35,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: true, count: 0, orders: [] });
     }
 
+    // SELECT * rather than naming side: a database without d1/orders-side.sql has no side column,
+    // and naming it would fail the query and hide every position. A missing side reads as a buy.
     const queryStmt = validWallet
       ? stmt(
-          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+          `SELECT *
            FROM sparta_orders
            WHERE wallet_address = ?
            ORDER BY created_at DESC
@@ -46,7 +48,7 @@ export async function GET(req: NextRequest) {
         )
       : validMarketId
         ? stmt(
-            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+            `SELECT *
              FROM sparta_orders
              WHERE market_id = ?
              ORDER BY created_at DESC
@@ -54,7 +56,7 @@ export async function GET(req: NextRequest) {
             validMarketId
           )
         : stmt(
-            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+            `SELECT *
              FROM sparta_orders
              WHERE creator_handle = ?
              ORDER BY created_at DESC
@@ -72,6 +74,7 @@ export async function GET(req: NextRequest) {
       creator_handle: string;
       creator_fee_usd: number;
       wallet_address: string | null;
+      side?: string | null;
       created_at: string;
     }>(queryStmt);
     const markets = await getAllLiveMarkets();
@@ -84,6 +87,7 @@ export async function GET(req: NextRequest) {
         marketQuestion: mk?.question ?? r.market_id,
         sport: mk?.sport ?? "football",
         outcome: r.outcome,
+        side: r.side === "sell" ? ("sell" as const) : ("buy" as const),
         amountUsd: Number(r.amount_usd),
         shares: Number(r.shares),
         avgPrice: Number(r.avg_price),
@@ -148,7 +152,7 @@ export async function POST(req: NextRequest) {
       {
         idempotencyKey,
         marketId: body.marketId,
-        side: body.side ?? "buy",
+        side: body.side === "sell" ? "sell" : "buy",
         outcome: body.outcome,
         type: body.type ?? "market",
         amountUsd: Number(body.amountUsd),
@@ -172,6 +176,7 @@ export async function POST(req: NextRequest) {
       creatorHandle: receipt.creatorHandle,
       creatorFeeUsd: receipt.fees.creatorUsd,
       walletAddress: body.walletAddress && !isPlaceholderWallet(body.walletAddress) ? body.walletAddress : undefined,
+      side: receipt.side,
       createdAt: receipt.createdAt,
     });
 

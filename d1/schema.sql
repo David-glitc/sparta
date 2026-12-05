@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS sparta_orders (
   avg_price REAL NOT NULL,
   creator_handle TEXT NOT NULL,
   creator_fee_usd REAL NOT NULL,
+  wallet_address TEXT,
+  side TEXT NOT NULL DEFAULT 'buy' CHECK (side IN ('buy', 'sell')),
   created_at TEXT NOT NULL
 );
 
