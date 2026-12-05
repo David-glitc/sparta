@@ -1401,10 +1401,18 @@ export function SpartaApp({
                                     <span className="inline-flex items-center gap-1">
                                       {mk.venue === "world" ? (
                                         <WorldIcon size={12} className="text-[var(--muted)]" />
+                                      ) : mk.venue === "polymarket" ? (
+                                        <PolymarketIcon size={12} className="text-[var(--muted)]" />
                                       ) : (
                                         <Flame className="h-3 w-3 text-[var(--gold)]" />
                                       )}
-                                      {mk.venue === "world" ? "World" : "Creator"}
+                                      {mk.venue === "world"
+                                        ? "World"
+                                        : mk.venue === "polymarket"
+                                          ? "Polymarket"
+                                          : mk.venue === "pm-amm"
+                                            ? "pm-AMM"
+                                            : "Creator"}
                                     </span>
                                     <button
                                       type="button"
@@ -2091,7 +2099,7 @@ export function SpartaApp({
                         No open positions yet
                       </p>
                       <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
-                        Fund your Solana wallet with USDC or explore live World.xyz &amp; pm-AMM markets.
+                        Fund your Solana wallet with USDC or explore live World, Polymarket &amp; pm-AMM markets.
                       </p>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         <button
@@ -2470,7 +2478,7 @@ export function SpartaApp({
               <div className="mt-3 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-[var(--ink)]">
                   <span className="inline-flex items-center gap-2">
-                    <WorldIcon size={18} /> World.xyz
+                    <WorldIcon size={18} /> World
                   </span>
                   <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
                     LIVE
@@ -2480,8 +2488,8 @@ export function SpartaApp({
                   <span className="inline-flex items-center gap-2 font-semibold">
                     <PolymarketIcon size={18} /> Polymarket
                   </span>
-                  <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
-                    Soon
+                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
+                    LIVE
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[var(--ink-2)]">

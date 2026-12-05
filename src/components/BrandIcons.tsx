@@ -43,7 +43,7 @@ export function WorldIcon({ size = 18, className = "" }: { size?: number; classN
   return (
     <img
       src="/brand/world-logo-white.png"
-      alt="World.xyz"
+      alt="World"
       style={{ height: Math.max(13, Math.round(size * 0.88)), width: "auto" }}
       className={`inline-block shrink-0 object-contain invert dark:invert-0 ${className}`}
     />
