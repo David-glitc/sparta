@@ -5,6 +5,7 @@ import {
   fetchLiveOrderBookForMarket,
   findLiveMarketById,
   getAllLiveMarkets,
+  matchMarketToFixture,
 } from "@/lib/polymarket-live";
 import { MarketDetailPageClient } from "@/components/MarketDetailPageClient";
 
@@ -26,9 +27,7 @@ export default async function MarketDetailPage({
 
   if (!market) notFound();
 
-  const match = market.matchId
-    ? matches.find((m) => m.id === market.matchId)
-    : undefined;
+  const match = matchMarketToFixture(market, matches);
 
   const orderBook = await fetchLiveOrderBookForMarket(market);
 

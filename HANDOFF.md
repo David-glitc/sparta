@@ -65,6 +65,16 @@ We tested both World proxy endpoints directly:
    - Update `usdcBalance` and `heldShares` immediately after a successful buy/sell.
 5. **Privy `signAndSendTransaction` Execution**:
    - Wire Privy's Solana `signAndSendTransaction` in `SpartaApp.tsx` (`executeOneClickOrder`, `handleCashOutPosition`) and `MarketDetailPageClient.tsx` (`handlePlaceOrder`) so live trades sign an on-chain Solana transaction (USDC transfer / `pm-AMM` swap / World settlement) and pass `txSignature` to `POST /api/orders` (verified by `verifySolanaTxSignature` in `src/lib/solana-verify.ts`).
+> **Status: COMPLETE** (2026-12-05) — P0 Buy & Sell Shares fully implemented and typechecked (`tsgo --noEmit` exit 0).
+> - `d1/schema.sql` updated with `side`, `order_type`, `limit_price`, `mode`, `tx_signature` columns; migration at `d1/orders-side-tx.sql`.
+> - `executeOrder` handles `sell` (decrements OI) and `limit` pricing; returns `side`/`mode`/`txSignature`.
+> - `GET /api/orders` returns `side`, `orderType`, `limitPrice`, `mode`, `txSignature`.
+> - `userPositions` replays oldest→newest, subtracts on sell, filters `shares <= 0.001`.
+> - Sell enforces held-shares ownership; `heldShares` + `usdcBalance` update immediately post-fill.
+> - Venue pills succinct (`World`, `Polymarket`, `pm-AMM`) across `venues.ts`, `BrandIcons`, `SpartaApp`, `MarketDetailPageClient`.
+> - **NEW** `src/lib/solana-tx.ts`: builds signable `Transaction` per venue (`buy_outcome_tokens` ix for pm-AMM; USDC SPL transfer for World via `NEXT_PUBLIC_WORLD_SETTLEMENT_RECIPIENT`; no-op transfer for others) and signs via Privy `signAndSendTransaction`, returning base58 `txSignature`.
+> - Privy signing wired into `handlePlaceOrder`, `executeOneClickOrder`, `handleCashOutPosition`; `txSignature` passed to `POST /api/orders`.
+> - Sports feed expanded (Serie A, Bundesliga, Ligue 1, ATP, F1, UFC) + ESPN stats parsing; `matchMarketToFixture` helper; full-width Match Centre section added.
 
 ---
 

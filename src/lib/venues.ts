@@ -33,7 +33,7 @@ export const VENUE_CAPABILITIES: Record<VenueId, VenueCapabilities> = {
   },
   world: {
     id: "world",
-    name: "World (world.xyz)",
+    name: "World",
     shortName: "World",
     chain: "solana",
     network: "Solana Mainnet",

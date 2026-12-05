@@ -3,6 +3,7 @@ import { Match, SportKey } from "./types";
 interface EspnCompetitor {
   homeAway: "home" | "away";
   score?: string;
+  statistics?: Array<{ name?: string; displayValue?: string; label?: string }>;
   team: {
     id: string;
     displayName: string;
@@ -60,10 +61,46 @@ const ESPN_LEAGUES: Array<{
     url: "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard",
   },
   {
+    sport: "football",
+    league: "Serie A",
+    slug: "ita.1",
+    url: "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard",
+  },
+  {
+    sport: "football",
+    league: "Bundesliga",
+    slug: "ger.1",
+    url: "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard",
+  },
+  {
+    sport: "football",
+    league: "Ligue 1",
+    slug: "fra.1",
+    url: "https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1/scoreboard",
+  },
+  {
     sport: "basketball",
     league: "NBA",
     slug: "nba",
     url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+  },
+  {
+    sport: "tennis",
+    league: "ATP Tour",
+    slug: "atp",
+    url: "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/scoreboard",
+  },
+  {
+    sport: "motorsport",
+    league: "Formula 1",
+    slug: "f1",
+    url: "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard",
+  },
+  {
+    sport: "esports",
+    league: "UFC",
+    slug: "ufc",
+    url: "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard",
   },
 ];
 
@@ -306,6 +343,26 @@ function mapEspnEvent(
     };
   });
 
+  const statNum = (c: EspnCompetitor, names: string[]): number | undefined => {
+    const found = c.statistics?.find((s) =>
+      names.includes((s.name || "").toLowerCase())
+    );
+    if (!found?.displayValue) return undefined;
+    const n = Number(found.displayValue.replace(/[^0-9.]/g, ""));
+    return Number.isFinite(n) ? n : undefined;
+  };
+
+  const homePoss = statNum(homeC, ["possessionpct", "possession"]);
+  const awayPoss = statNum(awayC, ["possessionpct", "possession"]);
+  const homeShots = statNum(homeC, ["totalshots", "shots"]);
+  const awayShots = statNum(awayC, ["totalshots", "shots"]);
+  const homeSot = statNum(homeC, ["shotsontarget", "shotsongoal"]);
+  const awaySot = statNum(awayC, ["shotsontarget", "shotsongoal"]);
+  const hasStats =
+    homePoss !== undefined ||
+    homeShots !== undefined ||
+    homeSot !== undefined;
+
   return {
     id: `espn-${leagueSlug}-${ev.id}`,
     providerId: ev.id,
@@ -333,6 +390,18 @@ function mapEspnEvent(
       logo: awayC.team.logo,
     },
     events,
+    ...(hasStats
+      ? {
+          stats: {
+            homePossession: homePoss,
+            awayPossession: awayPoss,
+            homeShots,
+            awayShots,
+            homeShotsOnTarget: homeSot,
+            awayShotsOnTarget: awaySot,
+          },
+        }
+      : {}),
     source: "espn-live",
   };
 }

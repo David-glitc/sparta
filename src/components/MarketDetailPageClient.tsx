@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
+import { PublicKey } from "@solana/web3.js";
+import { buildTradeTransaction, signAndSendTradeTxFromWallet } from "@/lib/solana-tx";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { DepositModal } from "./DepositModal";
@@ -92,10 +94,12 @@ export function MarketDetailPageClient({
   orderBook: OrderBook;
 }) {
   const { authenticated: privyAuthenticated, user: privyUser, login: privyLogin } = usePrivy();
+  const { wallets: privyWallets } = useWallets();
   const [market, setMarket] = useState<Market>(initialMarket);
   const [usdcBalance, setUsdcBalance] = useState<number>(0);
+  const [heldShares, setHeldShares] = useState<{ yes: number; no: number }>({ yes: 0, no: 0 });
   const [depositOpen, setDepositOpen] = useState(false);
-
+  const [signing, setSigning] = useState(false);
   const solAcc =
     privyUser?.linkedAccounts?.find(
       (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
@@ -106,6 +110,7 @@ export function MarketDetailPageClient({
   useEffect(() => {
     if (!privyAuthenticated || !walletAddress) {
       setUsdcBalance(0);
+      setHeldShares({ yes: 0, no: 0 });
       return;
     }
     fetch(`/api/solana?address=${encodeURIComponent(walletAddress)}`)
@@ -116,7 +121,23 @@ export function MarketDetailPageClient({
         }
       })
       .catch(() => {});
-  }, [privyAuthenticated, walletAddress]);
+
+    fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.ok || !Array.isArray(d.orders)) return;
+        let yes = 0;
+        let no = 0;
+        for (const o of d.orders as Array<{ marketId: string; outcome: string; side?: string; shares: number }>) {
+          if (o.marketId !== initialMarket.id) continue;
+          const delta = o.side === "sell" ? -Number(o.shares || 0) : Number(o.shares || 0);
+          if (o.outcome === "no") no += delta;
+          else yes += delta;
+        }
+        setHeldShares({ yes: Math.max(0, Number(yes.toFixed(3))), no: Math.max(0, Number(no.toFixed(3))) });
+      })
+      .catch(() => {});
+  }, [privyAuthenticated, walletAddress, initialMarket.id]);
   const [timeframe, setTimeframe] = useState<"1H" | "6H" | "24H" | "ALL">("6H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
@@ -226,13 +247,35 @@ export function MarketDetailPageClient({
       setToast(
         `Insufficient USDC balance ($${usdcBalance.toFixed(2)}) — Fund your Solana wallet to place live orders`
       );
-      setTimeout(() => setToast(null), 4200);
       setDepositOpen(true);
       return;
     }
     setSubmitting(true);
     const idemKey = `sparta_mkt_${market.id}_${tradeSide}_${outcome}_${Date.now()}`;
     try {
+      // --- Live Privy Solana signing ---
+      let txSignature: string | undefined;
+      if (walletAddress) {
+        setSigning(true);
+        try {
+          const connectedWallet = privyWallets.find((w) => w.address === walletAddress);
+          if (!connectedWallet) {
+            throw new Error("No connected Privy Solana wallet to sign with");
+          }
+          const tx = await buildTradeTransaction({
+            wallet: new PublicKey(walletAddress),
+            market,
+            side: tradeSide,
+            outcome,
+            amountUsd: stakeUsd,
+            slippageBps: 100,
+          });
+          const signed = await signAndSendTradeTxFromWallet(tx, connectedWallet as never);
+          txSignature = signed.signature;
+        } finally {
+          setSigning(false);
+        }
+      }
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idemKey },
@@ -247,6 +290,7 @@ export function MarketDetailPageClient({
           maxSlippageBps: 100,
           walletAddress,
           mode: walletAddress ? "solana-devnet" : "simulation",
+          txSignature,
           traderHandle: currentHandle(),
         }),
       });
@@ -254,6 +298,17 @@ export function MarketDetailPageClient({
       if (!res.ok) throw new Error(data.error || "Order failed");
       playFillSound();
       const filledCents = Math.round(data.averagePrice * 100);
+      const filledShares = Number(data.shares) || estShares;
+      setUsdcBalance((b) =>
+        Number((tradeSide === "buy" ? Math.max(0, b - stakeUsd) : b + stakeUsd).toFixed(2))
+      );
+      setHeldShares((prev) => ({
+        ...prev,
+        [outcome]: Math.max(
+          0,
+          Number((prev[outcome] + (tradeSide === "buy" ? filledShares : -filledShares)).toFixed(3))
+        ),
+      }));
       setMarket((prev) => ({
         ...prev,
         yesPrice:
@@ -307,8 +362,20 @@ export function MarketDetailPageClient({
           <span className="truncate text-[13px] text-[var(--muted)]">{market.league}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-[var(--yes-ink)]">
-          <WorldIcon size={16} />
-          <span className="hidden sm:inline">Live Liquidity</span>
+          {market.venue === "world" ? (
+            <WorldIcon size={16} />
+          ) : market.venue === "polymarket" ? (
+            <PolymarketIcon size={16} />
+          ) : (
+            <Zap className="h-4 w-4 text-[var(--gold)]" />
+          )}
+          <span>
+            {market.venue === "world"
+              ? "World"
+              : market.venue === "polymarket"
+                ? "Polymarket"
+                : "pm-AMM"}
+          </span>
         </div>
       </div>
 
@@ -397,6 +464,8 @@ export function MarketDetailPageClient({
               estProfit={estProfit}
               submitting={submitting}
               handlePlaceOrder={handlePlaceOrder}
+              venue={market.venue}
+              heldShares={heldShares}
             />
           </div>
 
@@ -774,9 +843,194 @@ export function MarketDetailPageClient({
             estProfit={estProfit}
             submitting={submitting}
             handlePlaceOrder={handlePlaceOrder}
+            venue={market.venue}
+            heldShares={heldShares}
           />
         </aside>
       </div>
+
+      {/* FULL-WIDTH DETAILED MATCH CENTRE & SPARTA INTELLIGENCE (Not buried in a sidebar!) */}
+      <section className="gloss-card squircle-lg space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)]">
+              Match Centre &amp; Sports Intelligence
+            </div>
+            <h2 className="mt-0.5 text-lg font-extrabold tracking-tight text-[var(--ink)]">
+              {match
+                ? `${match.home.name} vs ${match.away.name}`
+                : market.question}
+            </h2>
+          </div>
+          {match && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
+              <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 font-semibold text-[var(--ink)]">
+                {match.league}
+              </span>
+              <span className="rounded-full bg-[var(--yes-soft)] px-3 py-1 font-bold text-[var(--yes-ink)] tabular-nums">
+                {match.clock}
+              </span>
+              {match.venueName && (
+                <span className="rounded-full border border-[var(--border)] px-3 py-1">
+                  {match.venueName}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* 4-Column Probability & Pricing Architecture Strip */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+            <div className="text-[11px] font-semibold text-[var(--muted)]">SPARTA Fair Forecast</div>
+            <div className="mt-1 text-xl font-extrabold text-[var(--accent)] tabular-nums">
+              {Math.round(signal.modelYesProb * 100)}% YES
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+            <div className="text-[11px] font-semibold text-[var(--muted)]">Market Midpoint</div>
+            <div className="mt-1 text-xl font-extrabold text-[var(--ink)] tabular-nums">
+              {yesPct}¢ YES
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+            <div className="text-[11px] font-semibold text-[var(--muted)]">Model Deviation</div>
+            <div
+              className={`mt-1 text-xl font-extrabold tabular-nums ${
+                signal.edgePct >= 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"
+              }`}
+            >
+              {signal.edgePct >= 0 ? "+" : ""}
+              {signal.edgePct}%
+            </div>
+          </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+            <div className="text-[11px] font-semibold text-[var(--muted)]">Executable Quote</div>
+            <div className="mt-1 text-sm font-bold text-[var(--ink)] tabular-nums">
+              Buy {yesPct}¢ · Sell {noPct}¢
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Live Stats & Play-by-Play Timeline when fixture is matched */}
+        {match ? (
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+                <span>{match.home.shortName}</span>
+                <span>Live Match Stats</span>
+                <span>{match.away.shortName}</span>
+              </div>
+              {match.stats &&
+              (match.stats.homePossession !== undefined ||
+                match.stats.homeShots !== undefined ||
+                match.stats.homeShotsOnTarget !== undefined ||
+                match.stats.homeXg !== undefined) ? (
+                <div className="space-y-3 tabular-nums">
+                  {[
+                    match.stats.homePossession !== undefined && match.stats.awayPossession !== undefined
+                      ? {
+                          label: "Possession",
+                          home: match.stats.homePossession,
+                          away: match.stats.awayPossession,
+                          fmt: (v: number) => `${v}%`,
+                        }
+                      : null,
+                    match.stats.homeXg !== undefined && match.stats.awayXg !== undefined
+                      ? {
+                          label: "Expected Goals (xG)",
+                          home: match.stats.homeXg,
+                          away: match.stats.awayXg,
+                          fmt: (v: number) => v.toFixed(2),
+                        }
+                      : null,
+                    match.stats.homeShots !== undefined && match.stats.awayShots !== undefined
+                      ? {
+                          label: "Total Shots",
+                          home: match.stats.homeShots,
+                          away: match.stats.awayShots,
+                          fmt: (v: number) => String(v),
+                        }
+                      : null,
+                    match.stats.homeShotsOnTarget !== undefined && match.stats.awayShotsOnTarget !== undefined
+                      ? {
+                          label: "Shots on Target",
+                          home: match.stats.homeShotsOnTarget,
+                          away: match.stats.awayShotsOnTarget,
+                          fmt: (v: number) => String(v),
+                        }
+                      : null,
+                  ]
+                    .filter((x): x is NonNullable<typeof x> => x !== null)
+                    .map((st) => {
+                      const total = st.home + st.away || 1;
+                      return (
+                        <div key={st.label}>
+                          <div className="flex items-baseline justify-between text-sm">
+                            <span className="font-bold text-[var(--ink)]">{st.fmt(st.home)}</span>
+                            <span className="text-xs text-[var(--muted)]">{st.label}</span>
+                            <span className="font-bold text-[var(--ink)]">{st.fmt(st.away)}</span>
+                          </div>
+                          <div className="mt-1.5 flex h-1.5 gap-1">
+                            <div className="flex flex-1 justify-end overflow-hidden rounded-full bg-[var(--surface-3)]">
+                              <div className="h-full rounded-full bg-[var(--ink)]" style={{ width: `${(st.home / total) * 100}%` }} />
+                            </div>
+                            <div className="flex-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
+                              <div className="h-full rounded-full bg-[var(--muted)]" style={{ width: `${(st.away / total) * 100}%` }} />
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-xs text-[var(--muted)]">
+                  Live match box-score statistics appear once the fixture kicks off.
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+              <div className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+                Key Match Events &amp; Timeline
+              </div>
+              {match.events.length > 0 ? (
+                <ul className="divide-y divide-[var(--border)]">
+                  {match.events.slice(0, 8).map((ev) => (
+                    <li key={ev.id} className="flex items-start gap-3 py-2 text-[13px]">
+                      <span className="w-10 shrink-0 font-semibold text-[var(--muted)] tabular-nums">
+                        {ev.minute || "—"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="font-medium text-[var(--ink)]">{ev.headline}</div>
+                        {ev.detail && <div className="text-xs text-[var(--muted)]">{ev.detail}</div>}
+                      </div>
+                      {ev.impactBps ? (
+                        <span
+                          className={`shrink-0 font-semibold tabular-nums ${
+                            ev.impactBps > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"
+                          }`}
+                        >
+                          {ev.impactBps > 0 ? "▲" : "▼"}
+                          {Math.abs(ev.impactBps / 100).toFixed(1)}¢
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="py-6 text-center text-xs text-[var(--muted)]">
+                  No key match events recorded yet.
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-[13px] leading-relaxed text-[var(--ink-2)]">
+            {signal.summary}
+          </div>
+        )}
+      </section>
 
       {toast && (
         <div className="animate-fill-pop fixed right-4 bottom-6 z-50">
@@ -817,6 +1071,8 @@ function TradeTicketCard({
   estProfit,
   submitting,
   handlePlaceOrder,
+  venue,
+  heldShares,
 }: {
   tradeSide: "buy" | "sell";
   setTradeSide: (v: "buy" | "sell") => void;
@@ -836,6 +1092,8 @@ function TradeTicketCard({
   estProfit: number;
   submitting: boolean;
   handlePlaceOrder: () => void;
+  venue: string;
+  heldShares: { yes: number; no: number };
 }) {
   return (
     <section className="gloss-card squircle-lg space-y-4 p-4 sm:p-5">
@@ -1002,12 +1260,30 @@ function TradeTicketCard({
             )}
           </span>
         </div>
+        {heldShares && (heldShares.yes > 0 || heldShares.no > 0) && (
+          <div className="flex justify-between gap-2">
+            <span className="text-[var(--muted)]">Held shares</span>
+            <span className="font-semibold text-[var(--ink)]">
+              {heldShares.yes.toFixed(1)} Yes · {heldShares.no.toFixed(1)} No
+            </span>
+          </div>
+        )}
         <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
           <span>Routed via</span>
-          <span className="inline-flex items-center gap-2">
-            <WorldIcon size={14} />
-            <PolymarketIcon size={14} className="opacity-50" />
-            <KalshiIcon size={14} className="opacity-50" />
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+            {venue === "world" ? (
+              <>
+                <WorldIcon size={14} /> World
+              </>
+            ) : venue === "polymarket" ? (
+              <>
+                <PolymarketIcon size={14} /> Polymarket
+              </>
+            ) : (
+              <>
+                <Zap className="h-3.5 w-3.5 text-[var(--gold)]" /> pm-AMM
+              </>
+            )}
           </span>
         </div>
       </div>

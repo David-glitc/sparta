@@ -15,11 +15,17 @@ CREATE TABLE IF NOT EXISTS sparta_orders (
   idempotency_key TEXT UNIQUE,
   market_id TEXT NOT NULL,
   outcome TEXT NOT NULL,
+  side TEXT NOT NULL DEFAULT 'buy',
+  order_type TEXT NOT NULL DEFAULT 'market',
+  limit_price REAL,
   amount_usd REAL NOT NULL,
   shares REAL NOT NULL,
   avg_price REAL NOT NULL,
   creator_handle TEXT NOT NULL,
   creator_fee_usd REAL NOT NULL,
+  wallet_address TEXT,
+  mode TEXT NOT NULL DEFAULT 'solana-devnet',
+  tx_signature TEXT,
   created_at TEXT NOT NULL
 );
 

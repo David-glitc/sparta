@@ -4,7 +4,7 @@ import { applyTheme } from "@/lib/theme";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivy, useWallets } from "@privy-io/react-auth";
 import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
 import {
   AlertItem,
@@ -15,6 +15,8 @@ import {
   SocialPost,
   VenueCapabilities,
 } from "@/lib/types";
+import { PublicKey } from "@solana/web3.js";
+import { buildTradeTransaction, signAndSendTradeTxFromWallet } from "@/lib/solana-tx";
 import { SpartaLogo } from "./SpartaLogo";
 import {
   KalshiIcon,
@@ -146,6 +148,7 @@ export function SpartaApp({
       marketId: string;
       marketQuestion: string;
       outcome: string;
+      side?: "buy" | "sell";
       amountUsd: number;
       shares: number;
       avgPrice: number;
@@ -167,9 +170,11 @@ export function SpartaApp({
   } = usePrivy();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const { wallets: spartaWallets } = useWallets();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [payToken, setPayToken] = useState<PayToken>("USDC");
   const [defaultStakeUsd, setDefaultStakeUsd] = useState<number>(25);
+  const [signing, setSigning] = useState(false);
   const [slippagePct, setSlippagePct] = useState<number>(1.0);
   const [oneClickEnabled, setOneClickEnabled] = useState<boolean>(true);
   const [liveAlertsEnabled, setLiveAlertsEnabled] = useState<boolean>(true);
@@ -489,25 +494,35 @@ export function SpartaApp({
   const userPositions = useMemo<Position[]>(() => {
     if (!user?.walletAddress || liveOrders.length === 0) return [];
     const posMap = new Map<string, Position>();
-    for (const o of liveOrders) {
+    // Replay oldest -> newest so buys open/add and sells reduce/close positions accurately
+    const chronological = [...liveOrders].reverse();
+    for (const o of chronological) {
       const outcome: "yes" | "no" = o.outcome === "no" ? "no" : "yes";
+      const isSell = o.side === "sell";
       const key = `${o.marketId}:${outcome}`;
       const mk = marketMap.get(o.marketId);
       const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : o.currentPrice;
       const existing = posMap.get(key);
       if (existing) {
-        const totalShares = existing.shares + o.shares;
-        const totalCost = existing.costBasisUsd + o.amountUsd;
-        existing.shares = Number(totalShares.toFixed(3));
-        existing.costBasisUsd = Number(totalCost.toFixed(2));
-        existing.avgEntryPrice = totalShares > 0 ? Number((totalCost / totalShares).toFixed(4)) : existing.avgEntryPrice;
+        if (isSell) {
+          const remainingShares = Math.max(0, existing.shares - o.shares);
+          const ratio = existing.shares > 0 ? remainingShares / existing.shares : 0;
+          existing.shares = Number(remainingShares.toFixed(3));
+          existing.costBasisUsd = Number((existing.costBasisUsd * ratio).toFixed(2));
+        } else {
+          const totalShares = existing.shares + o.shares;
+          const totalCost = existing.costBasisUsd + o.amountUsd;
+          existing.shares = Number(totalShares.toFixed(3));
+          existing.costBasisUsd = Number(totalCost.toFixed(2));
+          existing.avgEntryPrice = totalShares > 0 ? Number((totalCost / totalShares).toFixed(4)) : existing.avgEntryPrice;
+        }
         existing.currentPrice = currentPrice;
-        existing.marketValueUsd = Number((totalShares * currentPrice).toFixed(2));
+        existing.marketValueUsd = Number((existing.shares * currentPrice).toFixed(2));
         existing.unrealizedPnlUsd = Number((existing.marketValueUsd - existing.costBasisUsd).toFixed(2));
         existing.unrealizedPnlPct = Number(
           ((existing.unrealizedPnlUsd / Math.max(existing.costBasisUsd, 1)) * 100).toFixed(1)
         );
-      } else {
+      } else if (!isSell) {
         const mv = Number((o.shares * currentPrice).toFixed(2));
         const pnl = Number((mv - o.amountUsd).toFixed(2));
         posMap.set(key, {
@@ -528,7 +543,7 @@ export function SpartaApp({
         });
       }
     }
-    return Array.from(posMap.values());
+    return Array.from(posMap.values()).filter((p) => p.shares > 0.001);
   }, [user?.walletAddress, liveOrders, marketMap]);
 
   const filteredPosts = useMemo(() => {
@@ -568,7 +583,39 @@ export function SpartaApp({
     }
     const idemKey = `sparta_sell_${pos.id}_${Date.now()}`;
     try {
-      await fetch("/api/orders", {
+      // --- Live Privy Solana signing ---
+      let txSignature: string | undefined;
+      if (user.walletAddress) {
+        setSigning(true);
+        try {
+          const connectedWallet = spartaWallets.find(
+            (w) => w.address === user.walletAddress
+          );
+          const market = marketMap.get(pos.marketId);
+          if (!connectedWallet) {
+            throw new Error("No connected Privy Solana wallet to sign with");
+          }
+          if (!market) {
+            throw new Error("Market not found for position");
+          }
+          const tx = await buildTradeTransaction({
+            wallet: new PublicKey(user.walletAddress),
+            market,
+            side: "sell",
+            outcome: pos.outcome,
+            amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
+            slippageBps: Math.round(slippagePct * 100),
+          });
+          const signed = await signAndSendTradeTxFromWallet(
+            tx,
+            connectedWallet as never
+          );
+          txSignature = signed.signature;
+        } finally {
+          setSigning(false);
+        }
+      }
+      const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": idemKey },
         body: JSON.stringify({
@@ -581,13 +628,31 @@ export function SpartaApp({
           maxSlippageBps: Math.round(slippagePct * 100),
           walletAddress: user.walletAddress,
           mode: user.walletAddress ? "solana-devnet" : "simulation",
+          txSignature,
           traderHandle: user.handle,
         }),
       });
+      const data = (await res.json()) as { error?: string; orderId?: string };
+      if (!res.ok) {
+        showToast("Cash out failed", data.error || "Please try again", "gold");
+        return;
+      }
       setUserBalanceUsd((b) => Number((b + pos.marketValueUsd).toFixed(2)));
-      setLiveOrders((prev) =>
-        prev.filter((x) => !(x.marketId === pos.marketId && x.outcome === pos.outcome))
-      );
+      setLiveOrders((prev) => [
+        {
+          id: data.orderId || idemKey,
+          marketId: pos.marketId,
+          marketQuestion: pos.marketQuestion,
+          outcome: pos.outcome,
+          side: "sell",
+          amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
+          shares: pos.shares,
+          avgPrice: pos.currentPrice,
+          currentPrice: pos.currentPrice,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
       showToast(
         `Cashed Out · +$${pos.marketValueUsd.toFixed(2)} USDC`,
         `Closed ${pos.outcome.toUpperCase()} (${pos.shares.toFixed(1)} shares) at market`,
@@ -618,6 +683,34 @@ export function SpartaApp({
     }
     const idemKey = `sparta_1c_${market.id}_${outcome}_${Date.now()}`;
     try {
+      // --- Live Privy Solana signing ---
+      let txSignature: string | undefined;
+      if (user.walletAddress) {
+        setSigning(true);
+        try {
+          const connectedWallet = spartaWallets.find(
+            (w) => w.address === user.walletAddress
+          );
+          if (!connectedWallet) {
+            throw new Error("No connected Privy Solana wallet to sign with");
+          }
+          const tx = await buildTradeTransaction({
+            wallet: new PublicKey(user.walletAddress),
+            market,
+            side: "buy",
+            outcome,
+            amountUsd: defaultStakeUsd,
+            slippageBps: Math.round(slippagePct * 100),
+          });
+          const signed = await signAndSendTradeTxFromWallet(
+            tx,
+            connectedWallet as never
+          );
+          txSignature = signed.signature;
+        } finally {
+          setSigning(false);
+        }
+      }
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: {
@@ -634,6 +727,7 @@ export function SpartaApp({
           maxSlippageBps: Math.round(slippagePct * 100),
           walletAddress: user.walletAddress,
           mode: user.walletAddress ? "solana-devnet" : "simulation",
+          txSignature,
           traderHandle: user.handle,
         }),
       });
@@ -1389,10 +1483,16 @@ export function SpartaApp({
                                     <span className="inline-flex items-center gap-1">
                                       {mk.venue === "world" ? (
                                         <WorldIcon size={12} className="text-[var(--muted)]" />
+                                      ) : mk.venue === "polymarket" ? (
+                                        <PolymarketIcon size={12} className="text-[var(--muted)]" />
                                       ) : (
                                         <Flame className="h-3 w-3 text-[var(--gold)]" />
                                       )}
-                                      {mk.venue === "world" ? "World" : "Creator"}
+                                      {mk.venue === "world"
+                                        ? "World"
+                                        : mk.venue === "polymarket"
+                                          ? "Polymarket"
+                                          : "pm-AMM"}
                                     </span>
                                     <button
                                       type="button"
@@ -2458,18 +2558,18 @@ export function SpartaApp({
               <div className="mt-3 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between font-bold text-[var(--ink)]">
                   <span className="inline-flex items-center gap-2">
-                    <WorldIcon size={18} /> World.xyz
+                    <WorldIcon size={18} /> World
                   </span>
                   <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
                     LIVE
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[var(--ink-2)]">
-                  <span className="inline-flex items-center gap-2 font-semibold">
+                <div className="flex items-center justify-between font-bold text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-2">
                     <PolymarketIcon size={18} /> Polymarket
                   </span>
-                  <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
-                    Soon
+                  <span className="rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--yes-ink)]">
+                    LIVE
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[var(--ink-2)]">
@@ -2478,6 +2578,14 @@ export function SpartaApp({
                   </span>
                   <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                     Soon
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[var(--ink-2)]">
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <Flame className="h-4 w-4 text-[var(--gold)]" /> Sports Perps
+                  </span>
+                  <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                    Coming Soon
                   </span>
                 </div>
               </div>

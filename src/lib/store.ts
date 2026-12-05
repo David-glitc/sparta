@@ -400,11 +400,28 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
     throw new Error("Order size must be between $1.00 and $25,000.00 (Spec Section 03).");
   }
 
-  let execPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
+  const side: "buy" | "sell" = req.side === "sell" ? "sell" : "buy";
+  const isLimit = req.type === "limit" && typeof req.limitPrice === "number" && req.limitPrice > 0 && req.limitPrice < 1;
+
+  let execPrice = isLimit
+    ? Number(req.limitPrice!.toFixed(2))
+    : req.outcome === "yes"
+      ? market.yesPrice
+      : market.noPrice;
   let shares = req.amountUsd / Math.max(execPrice, 0.01);
   let totalFeeUsd = (req.amountUsd * market.takerFeeBps) / 10_000;
 
-  if (market.venue === "pm-amm" && market.pmAmm) {
+  if (side === "sell") {
+    const impact = Math.min(0.02, (req.amountUsd / Math.max(market.liquidity, 10_000)) * 0.12);
+    const delta = req.outcome === "yes" ? -impact : impact;
+    if (!isLimit) {
+      market.yesPrice = Number(Math.min(0.99, Math.max(0.01, market.yesPrice + delta)).toFixed(2));
+      market.noPrice = Number((1 - market.yesPrice).toFixed(2));
+      market.sparkline = [...market.sparkline.slice(-8), market.yesPrice];
+      execPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
+    }
+    shares = Number((req.amountUsd / Math.max(execPrice, 0.01)).toFixed(3));
+  } else if (market.venue === "pm-amm" && market.pmAmm && !isLimit) {
     const q = quotePmAmmTrade({
       outcome: req.outcome,
       collateralIn: req.amountUsd,
@@ -426,19 +443,22 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
     );
     market.sparkline = [...market.sparkline.slice(-8), market.yesPrice];
   } else {
-    // World RFQ fill simulation / on-chain mirror
-    const impact = Math.min(0.02, (req.amountUsd / Math.max(market.liquidity, 10_000)) * 0.12);
-    const delta = req.outcome === "yes" ? impact : -impact;
-    market.yesPrice = Number(Math.min(0.99, Math.max(0.01, market.yesPrice + delta)).toFixed(2));
-    market.noPrice = Number((1 - market.yesPrice).toFixed(2));
-    market.sparkline = [...market.sparkline.slice(-8), market.yesPrice];
-    execPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
+    if (!isLimit) {
+      const impact = Math.min(0.02, (req.amountUsd / Math.max(market.liquidity, 10_000)) * 0.12);
+      const delta = req.outcome === "yes" ? impact : -impact;
+      market.yesPrice = Number(Math.min(0.99, Math.max(0.01, market.yesPrice + delta)).toFixed(2));
+      market.noPrice = Number((1 - market.yesPrice).toFixed(2));
+      market.sparkline = [...market.sparkline.slice(-8), market.yesPrice];
+      execPrice = req.outcome === "yes" ? market.yesPrice : market.noPrice;
+    }
     shares = Number(((req.amountUsd - totalFeeUsd) / Math.max(execPrice, 0.01)).toFixed(3));
   }
 
   market.volume24h = Number((market.volume24h + req.amountUsd).toFixed(2));
   market.totalVolume = Number((market.totalVolume + req.amountUsd).toFixed(2));
-  market.openInterest = Number((market.openInterest + req.amountUsd * 0.7).toFixed(2));
+  market.openInterest = Number(
+    Math.max(0, market.openInterest + (side === "sell" ? -req.amountUsd * 0.7 : req.amountUsd * 0.7)).toFixed(2)
+  );
 
   const creatorFeeUsd = Number(((req.amountUsd * market.creatorFeeBps) / 10_000).toFixed(4));
   const platformFeeUsd = Number(Math.max(totalFeeUsd - creatorFeeUsd, 0).toFixed(4));

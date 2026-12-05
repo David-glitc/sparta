@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
 
     const queryStmt = validWallet
       ? stmt(
-          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+          `SELECT id, market_id, outcome, side, order_type, limit_price, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, mode, tx_signature, created_at
            FROM sparta_orders
            WHERE wallet_address = ?
            ORDER BY created_at DESC
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
         )
       : validMarketId
         ? stmt(
-            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+            `SELECT id, market_id, outcome, side, order_type, limit_price, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, mode, tx_signature, created_at
              FROM sparta_orders
              WHERE market_id = ?
              ORDER BY created_at DESC
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
             validMarketId
           )
         : stmt(
-            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+            `SELECT id, market_id, outcome, side, order_type, limit_price, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, mode, tx_signature, created_at
              FROM sparta_orders
              WHERE creator_handle = ?
              ORDER BY created_at DESC
@@ -66,12 +66,17 @@ export async function GET(req: NextRequest) {
       id: string;
       market_id: string;
       outcome: string;
+      side: string | null;
+      order_type: string | null;
+      limit_price: number | null;
       amount_usd: number;
       shares: number;
       avg_price: number;
       creator_handle: string;
       creator_fee_usd: number;
       wallet_address: string | null;
+      mode: string | null;
+      tx_signature: string | null;
       created_at: string;
     }>(queryStmt);
     const markets = await getAllLiveMarkets();
@@ -84,6 +89,9 @@ export async function GET(req: NextRequest) {
         marketQuestion: mk?.question ?? r.market_id,
         sport: mk?.sport ?? "football",
         outcome: r.outcome,
+        side: r.side === "sell" ? "sell" : "buy",
+        orderType: r.order_type === "limit" ? "limit" : "market",
+        limitPrice: r.limit_price != null ? Number(r.limit_price) : undefined,
         amountUsd: Number(r.amount_usd),
         shares: Number(r.shares),
         avgPrice: Number(r.avg_price),
@@ -92,6 +100,8 @@ export async function GET(req: NextRequest) {
         creatorHandle: r.creator_handle,
         creatorFeeUsd: Number(r.creator_fee_usd),
         walletAddress: r.wallet_address ?? undefined,
+        mode: r.mode ?? "solana-devnet",
+        txSignature: r.tx_signature ?? undefined,
         createdAt: r.created_at,
       };
     });
@@ -166,12 +176,17 @@ export async function POST(req: NextRequest) {
       idempotencyKey: receipt.idempotencyKey,
       marketId: receipt.marketId,
       outcome: receipt.outcome,
+      side: receipt.side,
+      orderType: body.type === "limit" ? "limit" : "market",
+      limitPrice: body.limitPrice,
       amountUsd: receipt.notionalUsd,
       shares: receipt.shares,
       avgPrice: receipt.averagePrice,
       creatorHandle: receipt.creatorHandle,
       creatorFeeUsd: receipt.fees.creatorUsd,
       walletAddress: body.walletAddress && !isPlaceholderWallet(body.walletAddress) ? body.walletAddress : undefined,
+      mode: receipt.mode,
+      txSignature: receipt.txSignature,
       createdAt: receipt.createdAt,
     });
 

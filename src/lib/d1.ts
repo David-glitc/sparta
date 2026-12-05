@@ -34,12 +34,17 @@ export async function persistOrderToD1(order: {
   idempotencyKey: string;
   marketId: string;
   outcome: string;
+  side?: "buy" | "sell";
+  orderType?: "market" | "limit";
+  limitPrice?: number;
   amountUsd: number;
   shares: number;
   avgPrice: number;
   creatorHandle: string;
   creatorFeeUsd: number;
   walletAddress?: string;
+  mode?: string;
+  txSignature?: string;
   createdAt: string;
 }) {
   await bestEffort(undefined, (d) => d.orders.insert(order));

@@ -1,5 +1,5 @@
 import { getSpartaState } from "@/lib/store";
-import type { Market, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
+import type { Market, Match, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
 
 interface GammaMarket {
   id: string;
@@ -333,4 +333,21 @@ export async function fetchLiveOrderBookForMarket(market: Market): Promise<Order
       tokenId: market.clobTokenId,
     };
   }
+}
+
+export function matchMarketToFixture(market: Market, matches: Match[]): Match | undefined {
+  if (market.matchId) {
+    const exact = matches.find((m) => m.id === market.matchId);
+    if (exact) return exact;
+  }
+  const q = market.question.toLowerCase();
+  return matches.find((m) => {
+    const homeTerms = [m.home.name, m.home.shortName]
+      .filter((t) => t && t.length >= 4)
+      .map((t) => t.toLowerCase());
+    const awayTerms = [m.away.name, m.away.shortName]
+      .filter((t) => t && t.length >= 4)
+      .map((t) => t.toLowerCase());
+    return homeTerms.some((t) => q.includes(t)) || awayTerms.some((t) => q.includes(t));
+  });
 }
