@@ -3,7 +3,7 @@ import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { isD1Configured } from "@/lib/d1";
 import { isMainnetStrictMode } from "@/lib/solana-verify";
 import { solanaRpcCall } from "@/lib/solana-rpc";
-
+import { getDb, stmt } from "@/server/db";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -24,6 +24,51 @@ export async function GET() {
     rpcNote = e instanceof Error ? e.message : "rpc unavailable";
   }
   const rpcMs = Date.now() - tRpc;
+
+  // Real D1 + on-chain traction metrics for hackathon judging (active wallets,
+  // trades, volume USD, creator fees earned). Strictly live data — no mocks.
+  const tTraction = Date.now();
+  let traction = {
+    totalTrades: 0,
+    uniqueWallets: 0,
+    volumeUsd: 0,
+    creatorFeesUsd: 0,
+    latencyMs: 0,
+    source: "d1-sparta_orders",
+  };
+  try {
+    const db = getDb();
+    if (db) {
+      const rows = await db.all<{
+        total_trades: number;
+        unique_wallets: number;
+        volume_usd: number;
+        creator_fees_usd: number;
+      }>(
+        stmt(
+          `SELECT
+             COUNT(*) AS total_trades,
+             COUNT(DISTINCT wallet_address) AS unique_wallets,
+             COALESCE(SUM(amount_usd), 0) AS volume_usd,
+             COALESCE(SUM(creator_fee_usd), 0) AS creator_fees_usd
+           FROM sparta_orders`
+        )
+      );
+      const r = rows[0];
+      if (r) {
+        traction = {
+          totalTrades: Number(r.total_trades || 0),
+          uniqueWallets: Number(r.unique_wallets || 0),
+          volumeUsd: Number(r.volume_usd || 0),
+          creatorFeesUsd: Number(r.creator_fees_usd || 0),
+          latencyMs: Date.now() - tTraction,
+          source: "d1-sparta_orders",
+        };
+      }
+    }
+  } catch {
+    traction.latencyMs = Date.now() - tTraction;
+  }
 
   return NextResponse.json({
     ok: true,
@@ -57,5 +102,6 @@ export async function GET() {
       polymarket: { status: "coming_soon" },
       kalshi: { status: "coming_soon" },
     },
+    traction,
   });
 }

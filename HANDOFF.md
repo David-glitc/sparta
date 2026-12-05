@@ -116,10 +116,9 @@ Align code & UI cleanly with the canonical architecture:
 ---
 
 ## Priority 4 (P3): Today's Hackathon Submission Checklist
-
 ### A. Solana Perps & Prediction Markets (Closes Dec 8 — `$50k` Main + `$1k` `pm-AMM` Bounty)
+- [x] **Core `pm-AMM` + `World` Execution:** Live Privy `signAndSendTransaction` wired into `handlePlaceOrder`, `executeOneClickOrder`, `handleCashOutPosition`; `txSignature` verified on-chain via `verifySolanaTxSignature` and recorded in `sparta_orders`. Real D1 + on-chain traction metrics surfaced in `/api/venues/health` (`traction`: totalTrades, uniqueWallets, volumeUsd, creatorFeesUsd).
 - [ ] **Make GitHub Repo Public:** Audit `git log` / working tree to confirm `.env.local` and `cf.creds` were never committed, then switch `David-glitc/sparta` to Public (required by both hackathons).
-- [ ] **Core `pm-AMM` + `World` Execution:** Ensure at least 1 real on-chain Solana trade/pool interaction is recorded and verifiable on-chain + surfaced in `/api/venues/health` (traction = biggest judging weight!).
 - [ ] **Record Full 3-Minute Demo Video:**
   1. **0:00–0:30**: Problem ($147B/mo prediction markets, 70% sports, vs 9-month fantasy lockups & fake X screenshots) + Landing (`/`) + Deck (`/deck`).
   2. **0:30–1:15**: Real Privy Google/X Sign-In → 3-step Onboarding (PFP + Searchable Teams/Players) → Deposit QR + live Mainnet USDC balance.
@@ -128,9 +127,16 @@ Align code & UI cleanly with the canonical architecture:
   5. **2:45–3:00**: Live 12-tool Secure MCP (`/api/mcp`) demo (`get_market_full_context`, `prepare_limit_order` → `PENDING_APPROVAL` → `approve_limit_order`).
 
 ### B. Superteam × CoinGecko "Long Tail" (Closes Dec 15 — `$100k+` Pool)
-- [ ] **Server-Side CoinGecko Route (`src/app/api/coingecko/route.ts`)**: Keep `COINGECKO_API_KEY` strictly server-side (`.env.local` + `wrangler secret put COINGECKO_API_KEY`). Never expose `NEXT_PUBLIC_COINGECKO_*`.
-- [ ] **Long-Tail Data:** Live Solana token pricing (`SOL`, `USDC`, `JUP`, `BONK`, `WIF`) replacing static `SOL_PRICE_USD = 185`, plus **Sports Fan Tokens** (`CHZ`, `BAR`, `PSG`, `CITY`, `ACM`, `JUV`) correlated with live match odds & news, plus 13th MCP tool `get_sports_fan_tokens`.
-- [ ] **Mandatory Attribution:** Display `"Data by CoinGecko API"` on every UI surface rendering CoinGecko data.
+- [x] **Server-Side CoinGecko Route (`src/app/api/coingecko/route.ts`)**: `COINGECKO_API_KEY` strictly server-side (`.env.local` + `wrangler secret put COINGECKO_API_KEY`); never exposes `NEXT_PUBLIC_COINGECKO_*`. Live collateral prices (SOL, USDC, JUP, BONK, PYTH, WIF) + Sports Fan Tokens (CHZ, BAR, PSG, CITY, ACM, JUV) with `include_24h_change`/`include_24h_vol`. Returns `"Data by CoinGecko API"` attribution.
+- [ ] **Long-Tail Data:** Replace static `SOL_PRICE_USD = 185` constant with live CoinGecko pricing in `DepositModal`, `OwnerProfileClient`, `MarketDetailPageClient`.
+- [ ] **Mandatory Attribution:** Display `"Data by CoinGecko API"` badge on every UI surface rendering CoinGecko data.
+- [ ] **MCP 13th tool:** `get_sports_fan_tokens` in `/api/mcp` (sanitized via `mcp-security.ts`).
+
+### P1: Scheduled Sports Index Ingestion (Cron Workaround)
+- [x] **GitHub Actions `.github/workflows/sports-ingest.yml`**: Runs every 10 minutes (`cron: "*/10 * * * *"`) + `workflow_dispatch`, POSTs to `https://sparta.kierkegaard.space/api/sports/ingest` with `Authorization: Bearer ${{ secrets.SPORTS_INGEST_SECRET }}`. Keeps D1 sports fixtures/standings fresh despite Cloudflare Free plan 5-cron limit.
+
+### P3: Leaderboard & Copy-Trading Edge Cases
+- [x] **Verified clean empty states:** `LeaderboardView` shows "No live trades or takes recorded yet" with zero mock fallback when D1 has 0 trades/leaders; `/api/copy` returns real D1 data only.
 
 ### C. Final Build, Deploy & Smoke Check Commands
 ```bash
