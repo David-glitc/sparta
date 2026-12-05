@@ -282,9 +282,9 @@ export function MarketDetailPageClient({
         `${tradeSide === "buy" ? "Bought" : "Sold"} ${outcome.toUpperCase()} @ ${filledCents}¢ · ${Number(data.shares).toFixed(1)} shares`
       );
       setTimeout(() => setToast(null), 3200);
-    } catch {
-      setToast("Order could not fill");
-      setTimeout(() => setToast(null), 2800);
+    } catch (err) {
+      setToast(err instanceof Error && err.message ? err.message : "Order could not fill");
+      setTimeout(() => setToast(null), 4200);
     } finally {
       setSubmitting(false);
     }

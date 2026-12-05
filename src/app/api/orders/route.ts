@@ -147,12 +147,24 @@ export async function POST(req: NextRequest) {
       onChainVerified = check.verified;
     }
 
+    const side = body.side === "sell" ? "sell" : "buy";
     const liveMarket = await findLiveMarketById(body.marketId);
+    if (side === "sell") {
+      const refusal = await refuseUncoveredSell({
+        walletAddress: body.walletAddress,
+        marketId: body.marketId,
+        outcome: body.outcome,
+        amountUsd: Number(body.amountUsd),
+        price: liveMarket ? (body.outcome === "no" ? liveMarket.noPrice : liveMarket.yesPrice) : undefined,
+      });
+      if (refusal) return NextResponse.json({ error: refusal }, { status: 400 });
+    }
+
     const receipt = executeOrder(
       {
         idempotencyKey,
         marketId: body.marketId,
-        side: body.side === "sell" ? "sell" : "buy",
+        side,
         outcome: body.outcome,
         type: body.type ?? "market",
         amountUsd: Number(body.amountUsd),
@@ -187,6 +199,43 @@ export async function POST(req: NextRequest) {
     const message = err instanceof Error ? err.message : "Order failed";
     return NextResponse.json({ error: message }, { status: 400 });
   }
+}
+
+// A sell may only close shares the wallet holds: bought minus already sold, per market and
+// outcome. Returns why the sell is refused, or null when it is covered. With no database (local
+// dev without D1) nothing was ever stored, so there is nothing to check against and it passes.
+async function refuseUncoveredSell(o: {
+  walletAddress?: string;
+  marketId: string;
+  outcome: string;
+  amountUsd: number;
+  price?: number;
+}): Promise<string | null> {
+  if (!o.walletAddress || isPlaceholderWallet(o.walletAddress)) {
+    return "Sign in with your Solana wallet to sell shares.";
+  }
+  const db = getDb();
+  if (!db) return null;
+
+  // SELECT * so a database without d1/orders-side.sql still answers; rows without side are buys.
+  const rows = await db.all<{ shares: number; side?: string | null }>(
+    stmt(
+      `SELECT * FROM sparta_orders WHERE wallet_address = ? AND market_id = ? AND outcome = ?`,
+      o.walletAddress,
+      o.marketId,
+      o.outcome
+    )
+  );
+  const held = rows.reduce((sum, r) => sum + (r.side === "sell" ? -1 : 1) * Number(r.shares), 0);
+  const wanted = o.amountUsd / Math.max(o.price ?? 0.5, 0.01);
+  // 1% slack for the price moving between the quote the user saw and this check.
+  if (wanted > held + 0.01 * Math.max(held, 1)) {
+    return held <= 0.001
+      ? `You hold no ${o.outcome.toUpperCase()} shares in this market to sell.`
+      : `You hold ${held.toFixed(2)} ${o.outcome.toUpperCase()} shares; this sell needs ${wanted.toFixed(2)}.`;
+  }
+
+  return null;
 }
 
 // Copying is a side effect of the leader's order: if it fails, the leader's fill still stands.
