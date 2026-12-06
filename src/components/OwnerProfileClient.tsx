@@ -502,6 +502,9 @@ export function OwnerProfileClient() {
                     {solBalance.toFixed(4)} SOL gas balance
                   </div>
                 </div>
+                <span className="text-[9px] text-[var(--muted)] block mt-0.5">
+                  Data by CoinGecko API
+                </span>
               </div>
 
               <div className="flex items-center gap-2">

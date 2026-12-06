@@ -128,8 +128,7 @@ Align code & UI cleanly with the canonical architecture:
 
 ### B. Superteam × CoinGecko "Long Tail" (Closes Dec 15 — `$100k+` Pool)
 - [x] **Long-Tail Data:** Replaced static `SOL_PRICE_USD = 185` constant with live CoinGecko pricing via `/api/coingecko` (60s cached, fallback 185) in `SpartaApp.tsx` and `MarketDetailPageClient.tsx`.
-- [x] **Mandatory Attribution:** Added `"Data by CoinGecko API"` badge on SOL-stake surfaces in `SpartaApp.tsx`; route returns `attribution: "Data by CoinGecko API"` on every response.
-- [x] **MCP 13th tool:** `get_sports_fan_tokens` added to `/api/mcp` (CHZ, BAR, PSG, CITY, ACM, JUV; `x-cg-pro-api-key` server-side only; sanitized via `mcp-security.ts`).
+- [x] **Mandatory Attribution:** Added `"Data by CoinGecko API"` badge on SOL-stake chip in `SpartaApp.tsx`, SOL balance cards in `DepositModal.tsx`, `OwnerProfileClient.tsx`, and the user portfolio card; route returns `attribution: "Data by CoinGecko API"` on every response.
 
 ### P1: Scheduled Sports Index Ingestion (Cron Workaround)
 - [x] **GitHub Actions `.github/workflows/sports-ingest.yml`**: Runs every 10 minutes (`cron: "*/10 * * * *"`) + `workflow_dispatch`, POSTs to `https://sparta.kierkegaard.space/api/sports/ingest` with `Authorization: Bearer ${{ secrets.SPORTS_INGEST_SECRET }}`. Keeps D1 sports fixtures/standings fresh despite Cloudflare Free plan 5-cron limit.

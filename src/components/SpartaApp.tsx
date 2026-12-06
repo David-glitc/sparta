@@ -2051,6 +2051,9 @@ export function SpartaApp({
                         {userSolBalance.toFixed(4)} SOL gas balance
                       </div>
                     </div>
+                      <span className="text-[9px] text-[#6C778C] dark:text-[#7E879E] block mt-0.5">
+                        Data by CoinGecko API
+                      </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <button

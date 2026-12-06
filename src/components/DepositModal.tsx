@@ -146,6 +146,9 @@ export function DepositModal({
                 <div className="mt-1 text-xl font-extrabold text-[var(--ink)]">
                   {sol !== null ? `${sol.toFixed(4)} SOL` : "—"}
                 </div>
+                <span className="text-[9px] text-[var(--muted)] block mt-0.5">
+                  Data by CoinGecko API
+                </span>
               </div>
             </div>
 
