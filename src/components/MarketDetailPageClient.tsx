@@ -25,8 +25,18 @@ interface TapeEvent {
   ago: string;
 }
 
-const SOL_PRICE_USD = 185;
-
+const SOL_PRICE_FALLBACK = 185;
+const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
+useEffect(() => {
+  let active = true;
+  (async () => {
+    const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
+    if (active) setSolPriceUsd(price);
+  })();
+  return () => {
+    active = false;
+  };
+}, []);
 function buildSeries(market: Market, timeframe: "1H" | "6H" | "24H" | "ALL"): number[] {
   const base =
     market.sparkline.length > 3 ? market.sparkline : [0.44, 0.48, 0.51, 0.55, market.yesPrice];
@@ -785,7 +795,7 @@ export function MarketDetailPageClient({
                         {ev.type} {ev.outcome === "yes" ? "Yes" : "No"} {ev.priceCents}¢
                       </span>
                       <span className="font-medium text-[var(--ink)]">
-                        {ev.token === "SOL" ? `${(ev.sizeUsd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${ev.sizeUsd}`}
+                        {ev.token === "SOL" ? `${(ev.sizeUsd / solPriceUsd).toFixed(2)} SOL` : `$${ev.sizeUsd}`}
                       </span>
                       <span className="text-[12px] text-[var(--muted)]">{ev.ago}</span>
                     </div>
@@ -1299,7 +1309,7 @@ function TradeTicketCard({
         {submitting
           ? "Filling..."
           : `${tradeSide === "buy" ? "Buy" : "Sell"} ${outcome === "yes" ? "Yes" : "No"} · ${
-              payToken === "SOL" ? `${(stakeUsd / SOL_PRICE_USD).toFixed(3)} SOL` : `$${stakeUsd}`
+              payToken === "SOL" ? `${(stakeUsd / solPriceUsd).toFixed(3)} SOL` : `$${stakeUsd}`
             }`}
       </button>
     </section>

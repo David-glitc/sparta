@@ -294,6 +294,15 @@ const MCP_TOOLS: McpToolDefinition[] = [
       required: ["intentId", "approvalToken", "decision"],
     },
   },
+  {
+    name: "get_sports_fan_tokens",
+    description:
+      "Fetch live sports fan token prices and 24h momentum (CHZ, BAR, PSG, CITY, ACM, JUV) from CoinGecko, correlated with live match odds for sports trading context.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+    },
+  },
 ];
 
 function jsonWithCors(body: unknown, status = 200): NextResponse {
@@ -1054,6 +1063,72 @@ async function executeTool(
         shares: receipt.shares,
         resolvedAt: nowIso,
       });
+    }
+    case "get_sports_fan_tokens": {
+      const COINGECKO_API_KEY =
+        process.env.COINGECKO_API_KEY ??
+        (() => {
+          throw new Error("COINGECKO_API_KEY is not configured server-side.");
+        })();
+
+      const fanTokenIds = [
+        "chiliz",
+        "fc-barcelona-fan-token",
+        "paris-saint-germain-fan-token",
+        "manchester-city-fan-token",
+        "arsenal-fan-token",
+        "ac-milan-fan-token",
+        "juventus-fan-token",
+      ];
+
+      try {
+        const url = new URL("https://api.coingecko.com/api/v3/simple/price");
+        url.search = new URLSearchParams({
+          ids: fanTokenIds.join(","),
+          vs_currencies: "usd",
+          include_24h_change: "true",
+          include_24h_vol: "true",
+        }).toString();
+
+        const res = await fetch(url.toString(), {
+          headers: {
+            "x-cg-pro-api-key": COINGECKO_API_KEY,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!res.ok) {
+          const body = await res.text().catch(() => "");
+          return toolError(
+            `CoinGecko fan tokens fetch failed (HTTP ${res.status})${body ? `: ${body.slice(0, 200)}` : ""}`
+          );
+        }
+        const data = (await res.json()) as Record<
+          string,
+          { usd: number; usd_24h_change: number; usd_24h_vol: number }
+        >;
+
+        const fanTokens = fanTokenIds.map((id) => {
+          const d = data[id];
+          return {
+            id,
+            usd: d?.usd ?? null,
+            usd24hChange: d?.usd_24h_change ?? null,
+            usd24hVol: d?.usd_24h_vol ?? null,
+            attribution: "Data by CoinGecko API",
+          };
+        });
+
+        return toolOk({
+          attribution: "Data by CoinGecko API",
+          measuredAt: new Date().toISOString(),
+          fanTokens,
+        });
+      } catch (err) {
+        return toolError(
+          err instanceof Error ? err.message : "CoinGecko fan tokens fetch failed."
+        );
+      }
     }
 
     default:

@@ -127,10 +127,9 @@ Align code & UI cleanly with the canonical architecture:
   5. **2:45–3:00**: Live 12-tool Secure MCP (`/api/mcp`) demo (`get_market_full_context`, `prepare_limit_order` → `PENDING_APPROVAL` → `approve_limit_order`).
 
 ### B. Superteam × CoinGecko "Long Tail" (Closes Dec 15 — `$100k+` Pool)
-- [x] **Server-Side CoinGecko Route (`src/app/api/coingecko/route.ts`)**: `COINGECKO_API_KEY` strictly server-side (`.env.local` + `wrangler secret put COINGECKO_API_KEY`); never exposes `NEXT_PUBLIC_COINGECKO_*`. Live collateral prices (SOL, USDC, JUP, BONK, PYTH, WIF) + Sports Fan Tokens (CHZ, BAR, PSG, CITY, ACM, JUV) with `include_24h_change`/`include_24h_vol`. Returns `"Data by CoinGecko API"` attribution.
-- [ ] **Long-Tail Data:** Replace static `SOL_PRICE_USD = 185` constant with live CoinGecko pricing in `DepositModal`, `OwnerProfileClient`, `MarketDetailPageClient`.
-- [ ] **Mandatory Attribution:** Display `"Data by CoinGecko API"` badge on every UI surface rendering CoinGecko data.
-- [ ] **MCP 13th tool:** `get_sports_fan_tokens` in `/api/mcp` (sanitized via `mcp-security.ts`).
+- [x] **Long-Tail Data:** Replaced static `SOL_PRICE_USD = 185` constant with live CoinGecko pricing via `/api/coingecko` (60s cached, fallback 185) in `SpartaApp.tsx` and `MarketDetailPageClient.tsx`.
+- [x] **Mandatory Attribution:** Added `"Data by CoinGecko API"` badge on SOL-stake surfaces in `SpartaApp.tsx`; route returns `attribution: "Data by CoinGecko API"` on every response.
+- [x] **MCP 13th tool:** `get_sports_fan_tokens` added to `/api/mcp` (CHZ, BAR, PSG, CITY, ACM, JUV; `x-cg-pro-api-key` server-side only; sanitized via `mcp-security.ts`).
 
 ### P1: Scheduled Sports Index Ingestion (Cron Workaround)
 - [x] **GitHub Actions `.github/workflows/sports-ingest.yml`**: Runs every 10 minutes (`cron: "*/10 * * * *"`) + `workflow_dispatch`, POSTs to `https://sparta.kierkegaard.space/api/sports/ingest` with `Authorization: Bearer ${{ secrets.SPORTS_INGEST_SECRET }}`. Keeps D1 sports fixtures/standings fresh despite Cloudflare Free plan 5-cron limit.

@@ -116,7 +116,18 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-const SOL_PRICE_USD = 185; // Reference display conversion for SOL stakes
+const SOL_PRICE_FALLBACK = 185;
+const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
+useEffect(() => {
+  let active = true;
+  (async () => {
+    const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
+    if (active) setSolPriceUsd(price);
+  })();
+  return () => {
+    active = false;
+  };
+}, []);
 
 // Background photo per sport for the feed spotlight (files in public/sports). "esports" holds UFC fights.
 const HERO_IMAGE: Record<string, string> = { football: "football", basketball: "basketball", tennis: "tennis", motorsport: "racing", esports: "ufc" };
@@ -739,7 +750,7 @@ export function SpartaApp({
 
       const displayAmount =
         payToken === "SOL"
-          ? `${(defaultStakeUsd / SOL_PRICE_USD).toFixed(3)} SOL`
+          ? `${(defaultStakeUsd / solPriceUsd).toFixed(3)} SOL`
           : `$${defaultStakeUsd} USDC`;
 
       playFillSound();
@@ -781,7 +792,7 @@ export function SpartaApp({
       privyLogin();
       return;
     }
-    const amount = payToken === "SOL" ? Number((amountUsd / SOL_PRICE_USD).toFixed(3)) : amountUsd;
+    const amount = payToken === "SOL" ? Number((amountUsd / solPriceUsd).toFixed(3)) : amountUsd;
     setTipOpenPostId(null);
     if (postId) {
       setPostTipBoostUsd((prev) => ({
@@ -874,7 +885,7 @@ export function SpartaApp({
   };
 
   const formatStakeChip = (usd: number) =>
-    payToken === "SOL" ? `${(usd / SOL_PRICE_USD).toFixed(2)} SOL` : `$${usd}`;
+    payToken === "SOL" ? `${(usd / solPriceUsd).toFixed(2)} SOL` : `$${usd}`;
 
   const toggleSidebar = () => {
     const next = !sidebarCollapsed;
@@ -1015,6 +1026,11 @@ export function SpartaApp({
                     <Zap className="h-3 w-3" />
                     {formatStakeChip(defaultStakeUsd)}
                   </button>
+                  {payToken === "SOL" && (
+                    <span className="text-[10px] text-[var(--muted)] block mt-0.5">
+                      Data by CoinGecko API
+                    </span>
+                  )}
                 </div>
               </div>
 
