@@ -84,6 +84,16 @@ export function OnboardingModal({
   const [faucetLoading, setFaucetLoading] = useState(false);
   const [faucetClaimed, setFaucetClaimed] = useState(false);
 
+  useEffect(() => {
+    if (!open || !walletAddress) return;
+    fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.claimed) setFaucetClaimed(true);
+      })
+      .catch(() => {});
+  }, [open, walletAddress]);
+
   const handleClaimDevnetFaucet = async () => {
     if (!walletAddress || faucetLoading || faucetClaimed) return;
     setFaucetLoading(true);
@@ -690,10 +700,10 @@ export function OnboardingModal({
                     }`}
                   >
                     {faucetClaimed
-                      ? "Claimed 0.2 Devnet SOL + $1,000 Beta USDC"
+                      ? "Starter Funds Claimed (0.2 Devnet SOL + $1,000 Beta USDC)"
                       : faucetLoading
-                        ? "Dripping Devnet Beta Funds..."
-                        : "Claim 0.2 Devnet SOL + $1,000 Beta USDC (pm-AMM Beta)"}
+                        ? "Sending Starter Funds..."
+                        : "Claim Starter Funds · 0.2 Devnet SOL + $1,000 Beta USDC (1× per account)"}
                   </button>
                 </div>
               ) : (

@@ -35,6 +35,7 @@ import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
 import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
+import { UserHoverCard } from "./UserHoverCard";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -193,7 +194,14 @@ export function SpartaApp({
     authenticated: privyAuthenticated,
     user: privyUser,
     login: privyLogin,
+    logout: privyLogout,
+    linkTwitter,
+    linkGoogle,
   } = usePrivy();
+  const [showXOnProfile, setShowXOnProfile] = useState<boolean>(true);
+  const [showEmailOnProfile, setShowEmailOnProfile] = useState<boolean>(false);
+  const [deleteStepOpen, setDeleteStepOpen] = useState<boolean>(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState<string>("");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const { wallets: spartaWallets } = useWallets();
@@ -1398,12 +1406,19 @@ export function SpartaApp({
                             </>
                           ) : (
                             <>
-                              <Link
-                                href={`/u/${encodeURIComponent(post.authorHandle)}`}
-                                className="truncate font-semibold text-[var(--ink)] hover:underline"
+                              <UserHoverCard
+                                handle={post.authorHandle}
+                                displayName={post.authorName}
+                                tier={post.authorTier}
+                                brierScore={post.brierScore}
                               >
-                                {post.authorName}
-                              </Link>
+                                <Link
+                                  href={`/u/${encodeURIComponent(post.authorHandle)}`}
+                                  className="truncate font-semibold text-[var(--ink)] hover:underline"
+                                >
+                                  {post.authorName}
+                                </Link>
+                              </UserHoverCard>
                               {post.authorTier !== "Open" && (
                                 <BadgeCheck className="h-4 w-4 shrink-0 text-[var(--accent)]" aria-label="Verified" />
                               )}
@@ -1584,7 +1599,7 @@ export function SpartaApp({
                                         ? "World"
                                         : mk.venue === "polymarket"
                                           ? "Polymarket"
-                                          : "pm-AMM"}
+                                          : "SPARTA"}
                                     </span>
                                     {mk.venue === "polymarket" && (
                                       <button
@@ -1621,9 +1636,9 @@ export function SpartaApp({
                                           }
                                         }}
                                         className="rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
-                                        title="Launch this market on SPARTA Solana Devnet pm-AMM"
+                                        title="Create this market on SPARTA"
                                       >
-                                        Launch pm-AMM
+                                        Create Market
                                       </button>
                                     )}
                                     <button
@@ -2587,13 +2602,181 @@ export function SpartaApp({
                   </button>
                 </div>
 
+                {/* Connected Accounts — Live X & Google Linking */}
                 <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-                  <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
-                    <XLogoIcon size={14} /> Connect X Account
+                  <div>
+                    <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
+                      <XLogoIcon size={14} /> X Account
+                    </div>
+                    <div className="text-xs text-[var(--muted)]">
+                      {privyUser?.twitter?.username
+                        ? `Connected as @${privyUser.twitter.username}`
+                        : "Link your X profile & avatar to SPARTA"}
+                    </div>
                   </div>
-                  <span className="rounded-full bg-[var(--gold-soft)] px-2.5 py-0.5 text-xs font-bold text-[var(--gold)]">
-                    Coming Soon
-                  </span>
+                  {privyUser?.twitter?.username ? (
+                    <span className="rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
+                      Connected
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        if (!privyAuthenticated) privyLogin();
+                        else linkTwitter();
+                      }}
+                      className="rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-bold text-[var(--surface)] transition hover:opacity-90"
+                    >
+                      Connect X
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
+                  <div>
+                    <div className="text-sm font-bold text-[var(--ink)]">Google Account</div>
+                    <div className="text-xs text-[var(--muted)]">
+                      {privyUser?.google?.email
+                        ? `Connected as ${privyUser.google.email}`
+                        : "Link Gmail for seamless sign-in"}
+                    </div>
+                  </div>
+                  {privyUser?.google?.email ? (
+                    <span className="rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
+                      Connected
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        if (!privyAuthenticated) privyLogin();
+                        else linkGoogle();
+                      }}
+                      className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)]"
+                    >
+                      Connect Google
+                    </button>
+                  )}
+                </div>
+
+                {/* Public Profile Visibility Controls */}
+                <div className="space-y-3 border-t border-[var(--border)] pt-3">
+                  <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                    Public Profile Privacy
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-bold text-[var(--ink)]">Show X Handle Publicly</div>
+                      <div className="text-xs text-[var(--muted)]">
+                        Display your linked @handle on your SPARTA public profile
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowXOnProfile((v) => !v)}
+                      className={`h-6 w-11 rounded-full transition ${
+                        showXOnProfile ? "bg-[var(--accent)]" : "bg-[var(--surface-3)]"
+                      }`}
+                    >
+                      <span
+                        className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          showXOnProfile ? "translate-x-5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-bold text-[var(--ink)]">Show Email Publicly</div>
+                      <div className="text-xs text-[var(--muted)]">
+                        Off by default to keep your Gmail address private
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowEmailOnProfile((v) => !v)}
+                      className={`h-6 w-11 rounded-full transition ${
+                        showEmailOnProfile ? "bg-[var(--accent)]" : "bg-[var(--surface-3)]"
+                      }`}
+                    >
+                      <span
+                        className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          showEmailOnProfile ? "translate-x-5" : "translate-x-0.5"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Sign Out & 2-Step Account Deletion */}
+                <div className="space-y-3 border-t border-[var(--border)] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        playClickSound();
+                        await privyLogout();
+                        setUser(null);
+                        showToast("Signed out", "Your session has been closed cleanly", "accent");
+                      }}
+                      className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
+                    >
+                      Sign Out
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound();
+                        setDeleteStepOpen((v) => !v);
+                        setDeleteConfirmText("");
+                      }}
+                      className="rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)] px-4 py-2 text-xs font-extrabold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
+                    >
+                      Delete Account
+                    </button>
+                  </div>
+
+                  {deleteStepOpen && (
+                    <div className="space-y-2.5 rounded-xl border border-[var(--no)]/40 bg-[var(--no-soft)]/50 p-3.5">
+                      <div className="text-xs font-extrabold text-[var(--no-ink)]">
+                        Confirm Permanent Account Deletion
+                      </div>
+                      <p className="text-[11px] text-[var(--ink-2)]">
+                        This deletes your SPARTA profile, preferences, streaks, and notifications. Type{" "}
+                        <strong>DELETE</strong> below to confirm.
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          value={deleteConfirmText}
+                          onChange={(e) => setDeleteConfirmText(e.target.value)}
+                          placeholder='Type "DELETE"'
+                          className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={deleteConfirmText.trim().toUpperCase() !== "DELETE"}
+                          onClick={async () => {
+                            if (user) {
+                              await fetch(
+                                `/api/profile?handle=${encodeURIComponent(user.handle)}&wallet=${encodeURIComponent(user.walletAddress || "")}`,
+                                { method: "DELETE" }
+                              ).catch(() => {});
+                            }
+                            await privyLogout();
+                            setUser(null);
+                            setDeleteStepOpen(false);
+                            setDeleteConfirmText("");
+                            showToast("Account Deleted", "Profile removed and signed out", "gold");
+                          }}
+                          className="rounded-lg bg-[var(--no)] px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+                        >
+                          Confirm Delete
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

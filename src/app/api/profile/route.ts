@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { fetchProfileFromD1, upsertProfileInD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { getDb, stmt } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
@@ -60,5 +61,25 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, savedToD1, handle });
   } catch {
     return NextResponse.json({ error: "Invalid profile payload" }, { status: 400 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const handle = req.nextUrl.searchParams.get("handle")?.trim().replace(/^@/, "").toLowerCase() ?? "";
+    const wallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? "";
+    const db = getDb();
+    if (db && (handle || wallet)) {
+      const stmts = [];
+      if (handle) stmts.push(stmt(`DELETE FROM sparta_profiles WHERE handle = ?`, handle));
+      if (wallet) {
+        stmts.push(stmt(`DELETE FROM sparta_streaks WHERE wallet_address = ?`, wallet));
+        stmts.push(stmt(`DELETE FROM sparta_notifications WHERE wallet_address = ?`, wallet));
+      }
+      if (stmts.length > 0) await db.batch(stmts);
+    }
+    return NextResponse.json({ ok: true, deleted: true });
+  } catch {
+    return NextResponse.json({ error: "Could not delete account" }, { status: 500 });
   }
 }

@@ -39,6 +39,23 @@ export function DepositModal({
     note?: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (!open || !walletAddress) return;
+    fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && d.claimed) {
+          setFaucetStatus({
+            claimed: true,
+            betaUsdcBalance: Number(d.betaUsdcBalance || 1000),
+            solDripped: Number(d.solDripped || 0.2),
+            devnetTxSig: d.devnetTxSig ?? null,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [open, walletAddress]);
+
   const claimDevnetFaucet = async () => {
     if (!walletAddress) return;
     setFaucetLoading(true);
@@ -250,10 +267,10 @@ export function DepositModal({
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--accent)]">
-                    Solana Devnet · pm-AMM Beta Faucet
+                    Solana Devnet · Starter Faucet (Once per account)
                   </div>
                   <p className="mt-0.5 text-[11px] text-[var(--ink-2)]">
-                    Instant 0.2 Devnet SOL + $1,000 Beta USDC to launch &amp; trade SPARTA pm-AMM pools.
+                    Claim 0.2 Devnet SOL + $1,000 Beta USDC once to create &amp; trade SPARTA markets.
                   </p>
                 </div>
               </div>

@@ -409,7 +409,7 @@ export function MarketDetailPageClient({
               className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-[12px] font-bold text-white transition hover:brightness-110"
             >
               <Zap className="h-3.5 w-3.5" />
-              Launch on pm-AMM
+              Create on SPARTA
             </button>
           )}
           {market.venue === "world" ? (
@@ -424,7 +424,7 @@ export function MarketDetailPageClient({
               ? "World"
               : market.venue === "polymarket"
                 ? "Polymarket"
-                : "pm-AMM"}
+                : "SPARTA"}
           </span>
         </div>
       </div>
@@ -1340,7 +1340,7 @@ function TradeTicketCard({
               </>
             ) : (
               <>
-                <Zap className="h-3.5 w-3.5 text-[var(--gold)]" /> pm-AMM
+                <Zap className="h-3.5 w-3.5 text-[var(--gold)]" /> SPARTA
               </>
             )}
           </span>

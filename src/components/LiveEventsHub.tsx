@@ -95,7 +95,7 @@ export function LiveEventsHub({
             [
               { id: "all", label: `All (${filteredMarkets.length})` },
               { id: "live", label: `In-Play (${liveMatches.length})` },
-              { id: "pmamm", label: `On-Chain pm-AMM (${pmAmmMarkets.length})` },
+              { id: "pmamm", label: `SPARTA Markets (${pmAmmMarkets.length})` },
             ] as const
           ).map((mode) => (
             <button
@@ -193,7 +193,7 @@ export function LiveEventsHub({
           <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
             <span className="inline-flex items-center gap-1.5 text-[var(--ink)]">
               <Zap className="h-3.5 w-3.5 text-[var(--accent)]" />
-              On-Chain Solana Devnet pm-AMM ({pmAmmMarkets.length})
+              SPARTA Live Markets ({pmAmmMarkets.length})
             </span>
             <span className="text-[11px] font-semibold normal-case text-[var(--yes-ink)]">
               Instant Buy/Sell · 0.1% Creator Fee
@@ -274,7 +274,7 @@ export function LiveEventsHub({
               Global Sports Markets · Polymarket CLOB ({externalMarkets.length})
             </span>
             <span className="text-[11px] font-semibold normal-case">
-              Launch any market onto SPARTA pm-AMM
+              Create any market on SPARTA in 1 click
             </span>
           </div>
 
@@ -322,7 +322,7 @@ export function LiveEventsHub({
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-xs font-extrabold text-white transition hover:brightness-110 disabled:opacity-50"
                     >
                       <Flame className="h-3.5 w-3.5" />
-                      {launchingId === mk.id ? "Launching..." : "Launch pm-AMM"}
+                      {launchingId === mk.id ? "Creating..." : "Create Market"}
                     </button>
                   </div>
                 </div>

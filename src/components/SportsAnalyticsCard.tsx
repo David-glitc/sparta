@@ -61,7 +61,7 @@ export function SportsAnalyticsCard({
                         : "bg-[var(--surface)] text-[var(--ink-2)]"
                     }`}
                   >
-                    {isPmAmm ? "SPARTA pm-AMM · LIVE" : mk.venue === "world" ? "World · Soon" : "Polymarket"}
+                    {isPmAmm ? "SPARTA · LIVE" : mk.venue === "world" ? "World · Soon" : "Polymarket"}
                   </span>
                 </div>
                 <a
@@ -109,7 +109,7 @@ export function SportsAnalyticsCard({
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[10px] font-bold text-white transition hover:brightness-110"
                   >
                     <Zap className="h-3 w-3" />
-                    Launch pm-AMM
+                    Create Market
                   </button>
                 ) : (
                   <a
