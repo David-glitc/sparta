@@ -10,7 +10,7 @@ export const SPARTA_DEVNET_USDC_MINT =
   process.env.NEXT_PUBLIC_SPARTA_DEVNET_USDC_MINT ||
   "FTLkSVfSJoon2tYyCym7ejUNEHw7yceySJm2rD77haEP";
 
-function getDevnetRpcEndpoints(): string[] {
+export function getDevnetRpcEndpoints(): string[] {
   const derived: string[] = [];
   if (process.env.SOLANA_DEVNET_RPC?.trim()) {
     derived.push(process.env.SOLANA_DEVNET_RPC.trim());
@@ -24,7 +24,7 @@ function getDevnetRpcEndpoints(): string[] {
   return derived;
 }
 
-async function devnetRpcCall<T = unknown>(
+export async function devnetRpcCall<T = unknown>(
   method: string,
   params: unknown[]
 ): Promise<T | null> {

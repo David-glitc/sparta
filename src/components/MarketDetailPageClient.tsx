@@ -1,13 +1,22 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { usePrivy, useWallets } from "@privy-io/react-auth";
+import { usePrivy } from "@privy-io/react-auth";
+import {
+  useWallets as useSolanaWallets,
+  useSignAndSendTransaction,
+} from "@privy-io/react-auth/solana";
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
 import { Market, Match, OrderBook } from "@/lib/types";
 import { PublicKey } from "@solana/web3.js";
-import { buildTradeTransaction, signAndSendTradeTxFromWallet } from "@/lib/solana-tx";
+import {
+  SOLANA_CHAIN,
+  b58Encode,
+  buildTradeTransaction,
+  serializeUnsignedTx,
+} from "@/lib/solana-tx";
 import { KalshiIcon, PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { DepositModal } from "./DepositModal";
@@ -93,7 +102,8 @@ export function MarketDetailPageClient({
   orderBook: OrderBook;
 }) {
   const { authenticated: privyAuthenticated, user: privyUser, login: privyLogin } = usePrivy();
-  const { wallets: privyWallets } = useWallets();
+  const { wallets: privyWallets } = useSolanaWallets();
+  const { signAndSendTransaction: signAndSendSolanaTx } = useSignAndSendTransaction();
   const [market, setMarket] = useState<Market>(initialMarket);
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
@@ -377,20 +387,25 @@ export function MarketDetailPageClient({
       if (walletAddress) {
         setSigning(true);
         try {
-          const connectedWallet = privyWallets.find((w) => w.address === walletAddress);
+          const connectedWallet =
+            privyWallets.find((w) => w.address === walletAddress) ?? privyWallets[0];
           if (!connectedWallet) {
-            throw new Error("No connected Privy Solana wallet to sign with");
+            throw new Error("Solana wallet still initializing — please retry in a moment.");
           }
           const tx = await buildTradeTransaction({
-            wallet: new PublicKey(walletAddress),
+            wallet: new PublicKey(connectedWallet.address),
             market,
             side: tradeSide,
             outcome,
             amountUsd: stakeUsd,
             slippageBps: 100,
           });
-          const signed = await signAndSendTradeTxFromWallet(tx, connectedWallet as never);
-          txSignature = signed.signature;
+          const { signature } = await signAndSendSolanaTx({
+            transaction: serializeUnsignedTx(tx),
+            wallet: connectedWallet,
+            chain: SOLANA_CHAIN,
+          });
+          txSignature = b58Encode(signature);
         } finally {
           setSigning(false);
         }

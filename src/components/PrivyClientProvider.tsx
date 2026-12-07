@@ -2,9 +2,14 @@
 
 import React from "react";
 import { PrivyProvider } from "@privy-io/react-auth";
+import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 
 const PRIVY_APP_ID =
   process.env.NEXT_PUBLIC_PRIVY_APP_ID || "cmx7t625m00mf0glecnsk4dq2";
+
+const DEVNET_HTTP =
+  process.env.NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL || "https://api.devnet.solana.com";
+const DEVNET_WS = DEVNET_HTTP.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
 
 export function PrivyClientProvider({
   children,
@@ -29,6 +34,18 @@ export function PrivyClientProvider({
         embeddedWallets: {
           solana: {
             createOnLogin: "users-without-wallets",
+          },
+        },
+        solana: {
+          rpcs: {
+            "solana:devnet": {
+              rpc: createSolanaRpc(DEVNET_HTTP),
+              rpcSubscriptions: createSolanaRpcSubscriptions(DEVNET_WS),
+            },
+            "solana:mainnet": {
+              rpc: createSolanaRpc("https://api.mainnet-beta.solana.com"),
+              rpcSubscriptions: createSolanaRpcSubscriptions("wss://api.mainnet-beta.solana.com"),
+            },
           },
         },
       }}
