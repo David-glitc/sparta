@@ -9,13 +9,14 @@ import { feedService, hasInterests, parseInterests, personaliseMarkets, personal
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const forceRefresh = req.nextUrl.searchParams.get("refresh") === "1";
   const state = getSpartaState();
   const [liveMarkets, matches, interests] = await Promise.all([
     getAllLiveMarkets(),
     fetchLiveSportsMatches(),
     feedService().interests(parseInterests(req.nextUrl.searchParams)),
   ]);
-  const livePosts = await buildLiveFeedPosts(liveMarkets);
+  const livePosts = await buildLiveFeedPosts(liveMarkets, { forceRefresh });
 
   const rankedMarkets = personaliseMarkets(liveMarkets, matches, interests);
   const posts = personalisePosts(livePosts, rankedMarkets, matches, interests, Date.now());
@@ -37,8 +38,11 @@ export async function GET(req: NextRequest) {
     },
     {
       headers: {
-        // A personalised feed must never be stored by a shared cache and served to someone else.
-        "Cache-Control": personal ? "private, no-store" : "public, s-maxage=10, stale-while-revalidate=30",
+        // A personalised or force-refreshed feed must never be stored by a shared cache.
+        "Cache-Control":
+          personal || forceRefresh
+            ? "private, no-store"
+            : "public, s-maxage=15, stale-while-revalidate=60",
       },
     }
   );

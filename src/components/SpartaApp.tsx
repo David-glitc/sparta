@@ -5,7 +5,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
+import type { LiveSportsNewsItem } from "@/lib/live-news";
 import {
   AlertItem,
   CreatorAccrual,
@@ -176,9 +177,9 @@ export function SpartaApp({
     }>
   >([]);
   const [depositOpen, setDepositOpen] = useState(false);
-  const [liveNews, setLiveNews] = useState<
-    Array<{ id: string; sport: string; headline: string; publishedAt: string; url: string }>
-  >([]);
+  const [liveNews, setLiveNews] = useState<LiveSportsNewsItem[]>([]);
+  const [pendingNews, setPendingNews] = useState<LiveSportsNewsItem[]>([]);
+  const [refreshingWire, setRefreshingWire] = useState(false);
   const [streakInfo, setStreakInfo] = useState<{
     currentStreak: number;
     longestStreak: number;
@@ -315,14 +316,66 @@ export function SpartaApp({
     applyTheme(next);
   };
 
-  useEffect(() => {
-    fetch("/api/news")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.items) setLiveNews(d.items.slice(0, 6));
-      })
-      .catch(() => {});
+  const feedPostsRef = useRef<SocialPost[]>(initialFeed?.posts ?? []);
+  feedPostsRef.current = feed?.posts ?? [];
+
+  const pollLiveNews = useCallback(async (detectNew: boolean) => {
+    try {
+      const r = await fetch("/api/news");
+      if (!r.ok) return;
+      const d = (await r.json()) as { items?: LiveSportsNewsItem[] };
+      const incoming = Array.isArray(d?.items) ? d.items : [];
+      if (incoming.length === 0) return;
+      setLiveNews(incoming.slice(0, 6));
+
+      if (!detectNew) return;
+      const currentPosts = feedPostsRef.current;
+      if (currentPosts.length === 0) return;
+
+      const existingKeys = new Set<string>();
+      for (const p of currentPosts) {
+        existingKeys.add(p.id);
+        const h = p.newsCard?.headline?.trim().toLowerCase();
+        if (h) existingKeys.add(h);
+      }
+
+      const fresh = incoming.filter((item) => {
+        const key = item.headline.trim().toLowerCase();
+        return !existingKeys.has(`news-${item.id}`) && !existingKeys.has(key);
+      });
+
+      if (fresh.length > 0) {
+        setPendingNews((prev) => {
+          const seen = new Set(prev.map((i) => i.headline.trim().toLowerCase()));
+          const merged = [...prev];
+          for (const item of fresh) {
+            const key = item.headline.trim().toLowerCase();
+            if (!seen.has(key)) {
+              seen.add(key);
+              merged.unshift(item);
+            }
+          }
+          return merged.slice(0, 20);
+        });
+      }
+    } catch {
+      // ignore transient network errors
+    }
   }, []);
+
+  useEffect(() => {
+    pollLiveNews(false);
+  }, [pollLiveNews]);
+
+  useEffect(() => {
+    if (tab !== "feed") return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        pollLiveNews(true);
+      }
+    }, 25_000);
+    return () => clearInterval(id);
+  }, [tab, pollLiveNews]);
 
   const refreshUserOrders = useCallback(async (walletAddr?: string) => {
     if (!walletAddr) {
@@ -536,7 +589,7 @@ export function SpartaApp({
   const interestsRef = useRef({ handle: user?.handle, follows: followsKey });
   interestsRef.current = { handle: user?.handle, follows: followsKey };
 
-  const loadFeed = useCallback(async () => {
+  const loadFeed = useCallback(async (forceRefresh = false) => {
     try {
       const { handle, follows } = interestsRef.current;
       const qs = feedQuery({
@@ -545,7 +598,9 @@ export function SpartaApp({
         sports: savedSports(),
         teams: savedTeams(),
       });
-      const res = await fetch(`/api/feed${qs}`, { cache: "no-store" });
+      const sep = qs ? "&" : "?";
+      const url = forceRefresh ? `/api/feed${qs}${sep}refresh=1` : `/api/feed${qs}`;
+      const res = await fetch(url, { cache: "no-store" });
       if (res.ok) {
         setFeed((await res.json()) as FeedPayload);
       }
@@ -555,6 +610,77 @@ export function SpartaApp({
       setLoading(false);
     }
   }, []);
+
+  const handleManualWireRefresh = useCallback(async () => {
+    if (refreshingWire) return;
+    playClickSound();
+    setRefreshingWire(true);
+    try {
+      const [newsRes] = await Promise.all([
+        fetch("/api/news?refresh=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        loadFeed(true),
+      ]);
+      if (Array.isArray(newsRes?.items)) {
+        setLiveNews(newsRes.items.slice(0, 6));
+      }
+      setPendingNews([]);
+    } finally {
+      setRefreshingWire(false);
+    }
+  }, [refreshingWire, loadFeed]);
+
+  const handleMergePendingNews = useCallback(() => {
+    if (pendingNews.length === 0) return;
+    playClickSound();
+    const handleBySource: Record<string, string> = {
+      ESPN: "espn_wire",
+      "BBC Sport": "bbc_sport",
+      "Sky Sports": "sky_sports",
+      "The Guardian": "guardian_sport",
+      "CBS Sports": "cbs_sports",
+    };
+    const incomingPosts: SocialPost[] = pendingNews.map((item) => {
+      const sourceName = item.source || "ESPN";
+      return {
+        id: `news-${item.id}`,
+        authorHandle: handleBySource[sourceName] || "espn_wire",
+        authorName: sourceName,
+        authorTier: "Partner",
+        brierScore: 0.12,
+        body: item.description ? `${item.headline}\n${item.description}` : item.headline,
+        taggedMarketIds: [],
+        likes: 0,
+        replies: 0,
+        createdAt: item.publishedAt,
+        newsCard: {
+          sport: item.sport,
+          headline: item.headline,
+          description: item.description,
+          url: item.url,
+          imageUrl: item.imageUrl,
+          source: sourceName,
+        },
+      };
+    });
+
+    setFeed((prev) => {
+      if (!prev) return prev;
+      const seenIds = new Set<string>();
+      const seenHeadlines = new Set<string>();
+      const merged: SocialPost[] = [];
+      for (const post of [...incomingPosts, ...prev.posts]) {
+        const h = post.newsCard?.headline?.trim().toLowerCase();
+        if (seenIds.has(post.id) || (h && seenHeadlines.has(h))) continue;
+        seenIds.add(post.id);
+        if (h) seenHeadlines.add(h);
+        merged.push(post);
+      }
+      return { ...prev, posts: merged };
+    });
+    setPendingNews([]);
+    // Sync full ranked feed & market attachments in background
+    void loadFeed(false);
+  }, [pendingNews, loadFeed]);
 
   useEffect(() => {
     // Prices and scores refresh on their own; only while the tab is visible, and at once on return.
@@ -1143,31 +1269,47 @@ export function SpartaApp({
                 </div>
               </div>
 
-              {/* Sport Quick-Filter Strip (Football · NBA · F1 · Tennis · UFC) */}
-              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {(
-                  [
-                    { id: "all", label: "All Sports" },
-                    { id: "football", label: "Football" },
-                    { id: "basketball", label: "NBA" },
-                    { id: "motorsport", label: "Formula 1" },
-                    { id: "tennis", label: "ATP Tennis" },
-                    { id: "esports", label: "UFC / Combat" },
-                  ] as const
-                ).map((sp) => (
+              {/* Sport Quick-Filter Strip (Football · NBA · F1 · Tennis · UFC) + Live Wire Status */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-0.5">
+                <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+                  {(
+                    [
+                      { id: "all", label: "All Sports" },
+                      { id: "football", label: "Football" },
+                      { id: "basketball", label: "NBA" },
+                      { id: "motorsport", label: "Formula 1" },
+                      { id: "tennis", label: "ATP Tennis" },
+                      { id: "esports", label: "UFC / Combat" },
+                    ] as const
+                  ).map((sp) => (
+                    <button
+                      key={sp.id}
+                      type="button"
+                      onClick={() => setSportFilter(sp.id)}
+                      className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
+                        sportFilter === sp.id
+                          ? "bg-[var(--accent)] text-white shadow-xs"
+                          : "bg-[var(--surface)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {sp.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] py-1 pl-2.5 pr-1 text-[11px] font-semibold text-[var(--muted)]">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                  <span>Live Wire · 5 Networks</span>
                   <button
-                    key={sp.id}
                     type="button"
-                    onClick={() => setSportFilter(sp.id)}
-                    className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
-                      sportFilter === sp.id
-                        ? "bg-[var(--accent)] text-white shadow-xs"
-                        : "bg-[var(--surface)] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    }`}
+                    onClick={handleManualWireRefresh}
+                    disabled={refreshingWire}
+                    title="Refresh live sports wire"
+                    aria-label="Refresh live sports wire"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--ink-2)] transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:opacity-50"
                   >
-                    {sp.label}
+                    <RefreshCw className={`h-3 w-3 ${refreshingWire ? "animate-spin" : ""}`} />
                   </button>
-                ))}
+                </div>
               </div>
 
               {/* Collapsible Featured Market & Sports Intelligence Insights */}
@@ -1474,14 +1616,31 @@ export function SpartaApp({
                 </div>
               </form>
 
-              {/* Flat, Compact X-Style Social Feed Stream (Real D1 Posts + Live ESPN News Wire) */}
-<PullToRefresh onRefresh={loadFeed}>
+              {/* Sub-Second Breaking Stories Banner Pill */}
+              {pendingNews.length > 0 && (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleMergePendingNews}
+                    className="inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)] px-4 py-1.5 text-xs font-bold text-white shadow-sm transition hover:opacity-95 active:scale-[0.98]"
+                  >
+                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-white" />
+                    <span className="tabular-nums">
+                      {pendingNews.length} new breaking {pendingNews.length === 1 ? "story" : "stories"} · Refresh
+                    </span>
+                    <RefreshCw className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+
+              {/* Flat, Compact X-Style Social Feed Stream (Real D1 Posts + Multi-Network Live Sports Wire) */}
+<PullToRefresh onRefresh={() => loadFeed(true)}>
               <div className="-mx-3 divide-y divide-[var(--border)] overflow-hidden border-y border-[var(--border)] bg-[var(--surface)] sm:mx-0 sm:rounded-[26px] sm:border sm:shadow-[var(--gloss-shadow)]">
                 {filteredPosts.length === 0 && (
                   <div className="px-6 py-12 text-center">
                     <p className="text-sm font-bold text-[var(--ink)]">No matching posts or wire items yet</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">
-                      Drop a live match take above or clear your filter to see breaking ESPN wire updates.
+                      Drop a live match take above or clear your filter to see breaking live sports wire updates.
                     </p>
                   </div>
                 )}
@@ -1514,10 +1673,10 @@ export function SpartaApp({
                                 <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                                 {post.newsCard.sport}
                               </span>
-                              <span className="text-[13px] font-bold text-[var(--ink)]">
-                                {post.newsCard.source}
+                              <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink)]">
+                                {post.newsCard.source || post.authorName}
                               </span>
-                              <span className="text-[13px] text-[var(--muted)]">
+                              <span className="text-[13px] text-[var(--muted)] tabular-nums">
                                 · {timeAgo(post.createdAt)}
                               </span>
                             </>
@@ -1550,10 +1709,10 @@ export function SpartaApp({
                             href={post.newsCard.url}
                             target="_blank"
                             rel="noreferrer"
-                            title="View original source on ESPN"
+                            title={`View original source on ${post.authorName}`}
                             className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                           >
-                            ESPN
+                            {post.authorName}
                             <ArrowUpRight className="h-3 w-3" />
                           </a>
                         ) : post.authorHandle !== user?.handle ? (
@@ -3053,7 +3212,7 @@ export function SpartaApp({
               </div>
             </div>
 
-            {/* Live Breaking Sports News (Real ESPN Feeds) */}
+            {/* Live Breaking Sports News (5-Network Live Wire) */}
             {liveNews.length > 0 && (
               <div className="gloss-card squircle-lg p-4">
                 <div className="mb-2.5 flex items-center justify-between">
@@ -3062,7 +3221,7 @@ export function SpartaApp({
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[var(--yes-ink)]">
                     <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
-                    LIVE
+                    5 NETWORKS
                   </span>
                 </div>
                 <div className="divide-y divide-[var(--border)]">
@@ -3074,10 +3233,10 @@ export function SpartaApp({
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          title="Open source on ESPN"
+                          title={`Open source on ${item.source || "Wire"}`}
                           className="inline-flex items-center gap-0.5 text-[var(--muted)] hover:text-[var(--accent)]"
                         >
-                          ESPN <ArrowUpRight className="h-2.5 w-2.5" />
+                          {item.source || "Wire"} <ArrowUpRight className="h-2.5 w-2.5" />
                         </a>
                       </div>
                       <Link

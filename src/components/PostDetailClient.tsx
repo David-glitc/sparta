@@ -306,10 +306,10 @@ export function PostDetailClient({
                 href={post.newsCard.url}
                 target="_blank"
                 rel="noreferrer"
-                title="View original ESPN source"
+                title={`View original source on ${post.newsCard.source || post.authorName}`}
                 className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
               >
-                ESPN
+                {post.newsCard.source || post.authorName}
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             ) : post.positionBadge ? (

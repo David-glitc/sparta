@@ -1,5 +1,9 @@
 import { fetchPostsFromD1 } from "@/lib/d1";
-import { fetchLiveSportsNews, type LiveSportsNewsItem } from "@/lib/live-news";
+import {
+  fetchLiveSportsNews,
+  type LiveSportsNewsItem,
+  type NewsNetwork,
+} from "@/lib/live-news";
 import { getDb, stmt } from "@/server/db";
 import type { Market, OrderReceipt, Position, SocialPost } from "@/lib/types";
 
@@ -11,12 +15,12 @@ const NEWS_SPORT_TO_MARKET_SPORT: Record<LiveSportsNewsItem["sport"], Market["sp
   UFC: "esports",
 };
 
-const NEWS_SPORT_HANDLE: Record<LiveSportsNewsItem["sport"], string> = {
-  Football: "espn_football",
-  NBA: "espn_nba",
-  "Formula 1": "espn_f1",
-  Tennis: "espn_tennis",
-  UFC: "espn_ufc",
+const NEWS_SOURCE_HANDLE: Record<NewsNetwork, string> = {
+  ESPN: "espn_wire",
+  "BBC Sport": "bbc_sport",
+  "Sky Sports": "sky_sports",
+  "The Guardian": "guardian_sport",
+  "CBS Sports": "cbs_sports",
 };
 
 export function mapD1PostsToSocial(d1Rows: Awaited<ReturnType<typeof fetchPostsFromD1>>): SocialPost[] {
@@ -123,10 +127,12 @@ export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Mark
 
     const attachedIds = bestMarket ? [bestMarket.id] : [];
 
+    const sourceName = item.source || "ESPN";
+
     return {
       id: `news-${item.id}`,
-      authorHandle: NEWS_SPORT_HANDLE[item.sport] || "espn_wire",
-      authorName: `ESPN · ${item.sport}`,
+      authorHandle: NEWS_SOURCE_HANDLE[sourceName] || "espn_wire",
+      authorName: sourceName,
       authorTier: "Partner",
       brierScore: 0.12,
       body: item.description ? `${item.headline}\n${item.description}` : item.headline,
@@ -140,7 +146,7 @@ export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Mark
         description: item.description,
         url: item.url,
         imageUrl: item.imageUrl,
-        source: "ESPN Live Wire",
+        source: sourceName,
       },
     };
   });
@@ -255,16 +261,19 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
   }
 }
 
-export async function buildLiveFeedPosts(markets: Market[]): Promise<SocialPost[]> {
+export async function buildLiveFeedPosts(
+  markets: Market[],
+  options?: { forceRefresh?: boolean }
+): Promise<SocialPost[]> {
   const [d1Rows, liveNews] = await Promise.all([
     fetchPostsFromD1(),
-    fetchLiveSportsNews().catch(() => []),
+    fetchLiveSportsNews(options).catch(() => []),
   ]);
 
   const userPosts = mapD1PostsToSocial(d1Rows);
   const newsPosts = mapLiveNewsToFeedPosts(liveNews, markets);
 
-  // Real D1 user posts first (newest first), followed by live breaking ESPN news cards
+  // Real D1 user posts first (newest first), followed by live breaking multi-network sports news cards
   const combined = [...userPosts, ...newsPosts];
   const seen = new Set<string>();
   return combined.filter((p) => {
