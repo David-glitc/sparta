@@ -185,8 +185,8 @@ export async function POST(req: NextRequest) {
         network: "solana-devnet",
         programId: PM_AMM_PROGRAM_ID,
         note: txSig
-          ? "0.2 Devnet SOL airdropped on-chain + $1,000 Beta USDC credited for SPARTA pm-AMM."
-          : "$1,000 Beta USDC credited for SPARTA pm-AMM (public Devnet SOL airdrop rate-limited; retry or fund via faucet).",
+          ? "0.2 Devnet SOL + $1,000 Starter USDC credited to your SPARTA wallet."
+          : "$1,000 Starter USDC credited to your SPARTA wallet (SOL drip rate-limited; retry or fund via faucet).",
       },
       { status: 201 }
     );

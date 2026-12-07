@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     const sport: Exclude<SportKey, "all"> = VALID_SPORTS.has(sportRaw)
       ? (sportRaw as Exclude<SportKey, "all">)
       : "football";
-    const league = (body.league ?? "SPARTA pm-AMM").trim().slice(0, 60) || "SPARTA pm-AMM";
+    const league = (body.league ?? "SPARTA Live").trim().replace(/pm-?amm/gi, "Live").slice(0, 60) || "SPARTA Live";
     const yesPrice = Math.min(0.95, Math.max(0.05, Number(body.yesPrice) || 0.5));
     const liquidityUsd = Math.min(100_000, Math.max(500, Number(body.liquidityUsd) || 5000));
     const creatorHandle = (body.creatorHandle ?? "sparta_trader").trim().replace(/^@/, "").slice(0, 32) || "sparta_trader";
@@ -46,7 +46,16 @@ export async function POST(req: NextRequest) {
         ? new Date(body.closeAt).toISOString()
         : new Date(Date.now() + 86400_000 * 3).toISOString();
 
-    const id = `pmamm-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const slugBase = question
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .slice(0, 44)
+      .replace(/-$/, "");
+    const shortSuffix = Math.random().toString(36).slice(2, 6);
+    const id = slugBase ? `${slugBase}-${shortSuffix}` : `market-${Date.now().toString(36).slice(-4)}-${shortSuffix}`;
     const nowIso = new Date().toISOString();
 
     const db = getDb();
@@ -78,8 +87,8 @@ export async function POST(req: NextRequest) {
                 `notif_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
                 creatorWallet,
                 creatorHandle,
-                "pm-AMM Market Live (+150 pts)",
-                `You launched "${question.slice(0, 80)}" via ${oracleAdapter}. Earn 0.10% pool fee share on all volume.`,
+                "Market Live (+150 pts)",
+                `You created "${question.slice(0, 80)}" (${oracleAdapter}). Earn 0.10% creator fee share on all volume.`,
                 `/app/market/${id}`,
                 nowIso
               ),
@@ -96,8 +105,8 @@ export async function POST(req: NextRequest) {
       sport,
       league,
       question,
-      resolutionRule: `Resolves on Solana Devnet via SPARTA pm-AMM using verified oracle adapter: ${oracleAdapter}.`,
-      resolutionSource: `${oracleAdapter} · SPARTA pm-AMM`,
+      resolutionRule: `Resolves automatically using verified ${oracleAdapter} results.`,
+      resolutionSource: `${oracleAdapter} · SPARTA`,
       yesPrice: Number(yesPrice.toFixed(2)),
       noPrice,
       priceChange24h: 0,

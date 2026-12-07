@@ -282,7 +282,7 @@ export function CreateMarketFlow({
       question,
       league,
       resolutionRule: rule,
-      resolutionSource: `${oracleAdapter} · SPARTA pm-AMM`,
+      resolutionSource: `${oracleAdapter} · SPARTA`,
       oracleAdapter,
       closeAt,
       launchMode,

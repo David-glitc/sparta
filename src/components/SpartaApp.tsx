@@ -2112,7 +2112,7 @@ export function SpartaApp({
                   });
                   const createdRes = await res.json();
                   if (!res.ok || !createdRes.market) {
-                    throw new Error(createdRes.error || "Could not launch pm-AMM market");
+                    throw new Error(createdRes.error || "Could not create market");
                   }
                   const created = createdRes.market;
                   if (user.walletAddress) {
@@ -2132,7 +2132,7 @@ export function SpartaApp({
                     body: JSON.stringify({
                       authorHandle: user.handle,
                       authorName: user.displayName,
-                      body: `Launched a live SPARTA pm-AMM pool (${payload.oracleAdapter}): "${created.question}" — earn & trade in 1 click.`,
+                      body: `Just opened a live market (${payload.oracleAdapter}): "${created.question}" — trade in 1 click.`,
                       taggedMarketIds: [created.id],
                     }),
                   });
@@ -2357,7 +2357,7 @@ export function SpartaApp({
                         No open positions yet
                       </p>
                       <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
-                        Fund your Solana wallet with USDC or explore live World, Polymarket &amp; pm-AMM markets.
+                        Claim Starter Funds or explore live sports markets to place your first trade.
                       </p>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         <button
@@ -2456,7 +2456,7 @@ export function SpartaApp({
                       {streakInfo.points.toLocaleString()} SPARTA Points · {streakInfo.currentStreak}-Day Streak
                     </h2>
                     <p className="mt-0.5 text-xs text-[var(--muted)]">
-                      Earn points daily from trades (+50), launching pm-AMM pools (+150), follows (+15), and check-ins (+25).
+                      Earn points daily from trades (+50), creating markets (+150), follows (+15), and check-ins (+25).
                     </p>
                   </div>
                   <button

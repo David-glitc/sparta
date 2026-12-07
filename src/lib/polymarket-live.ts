@@ -422,6 +422,21 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
   }
 }
 
+function toCleanMarketSlug(question: string, rawId: string): string {
+  if (!rawId.startsWith("pmamm-")) return rawId;
+  const suffixMatch = rawId.match(/([a-z0-9]{2,6})$/i);
+  const suffix = suffixMatch ? suffixMatch[1].toLowerCase() : "live";
+  const base = question
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .slice(0, 44)
+    .replace(/-$/, "");
+  return base ? `${base}-${suffix}` : `market-${suffix}`;
+}
+
 export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
   const db = getDb();
   if (!db) return [];
@@ -450,15 +465,20 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
       const y = Math.min(0.95, Math.max(0.05, Number(r.yes_price) || 0.5));
       const liq = Math.max(500, Number(r.liquidity_usd) || 5000);
       const oracle = r.oracle_adapter || "ESPN Official Box Score";
+      const cleanId = toCleanMarketSlug(r.question, r.id);
+      const cleanLeague = (r.league || "SPARTA Live")
+        .replace(/pm-?amm/gi, "Live")
+        .replace(/On-Chain Devnet Pool/gi, "Live")
+        .trim() || "SPARTA Live";
       return {
-        id: r.id,
+        id: cleanId,
         venue: "pm-amm",
         chain: "solana",
         sport: (r.sport as Exclude<SportKey, "all">) || "football",
-        league: r.league || "SPARTA pm-AMM",
+        league: cleanLeague,
         question: r.question,
-        resolutionRule: `Resolves live via SPARTA pm-AMM using verified oracle adapter: ${oracle}.`,
-        resolutionSource: `${oracle} · SPARTA pm-AMM`,
+        resolutionRule: `Resolves automatically using verified ${oracle} results.`,
+        resolutionSource: `${oracle} · SPARTA`,
         yesPrice: Number(y.toFixed(2)),
         noPrice: Number((1 - y).toFixed(2)),
         priceChange24h: 0,
@@ -510,7 +530,10 @@ export async function findLiveMarketById(id: string): Promise<Market | undefined
     fetchLaunchedPmAmmMarkets(),
     fetchLivePolymarketSportsMarkets(),
   ]);
-  const fromLaunched = launched.find((m) => m.id === id);
+  const legacySuffix = id.startsWith("pmamm-") ? id.match(/([a-z0-9]{2,6})$/i)?.[1]?.toLowerCase() : null;
+  const fromLaunched = launched.find(
+    (m) => m.id === id || (legacySuffix ? m.id.endsWith(`-${legacySuffix}`) : false)
+  );
   if (fromLaunched) return fromLaunched;
   const fromPoly = poly.find((m) => m.id === id);
   if (fromPoly) return fromPoly;

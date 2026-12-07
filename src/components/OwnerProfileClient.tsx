@@ -641,7 +641,7 @@ export function OwnerProfileClient() {
                   <div className="py-10 text-center">
                     <p className="text-xs font-bold text-[var(--ink)]">No live orders recorded yet</p>
                     <p className="mt-1 text-[11px] text-[var(--muted)]">
-                      Fund your Solana wallet with USDC or explore live World.xyz &amp; pm-AMM markets.
+                      Claim Starter Funds or explore live sports markets to place your first trade.
                     </p>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                       <button

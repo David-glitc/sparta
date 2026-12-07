@@ -505,7 +505,7 @@ export function MarketDetailPageClient({
                     window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
                   }
                 } catch {
-                  setToast("Could not launch pm-AMM pool");
+                  setToast("Could not create market");
                   setTimeout(() => setToast(null), 3000);
                 }
               }}
