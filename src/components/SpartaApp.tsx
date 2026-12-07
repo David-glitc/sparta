@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePrivy, useWallets } from "@privy-io/react-auth";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, CheckCircle as CheckCircle2, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, Zap } from "@/components/icons";
+import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
 import {
   AlertItem,
   CreatorAccrual,
@@ -36,6 +36,7 @@ import { PackAvatar } from "./AvatarPacks";
 import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
 import { UserHoverCard } from "./UserHoverCard";
+import { McpSetupCard } from "./McpSetupCard";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -203,6 +204,7 @@ export function SpartaApp({
   const [deleteStepOpen, setDeleteStepOpen] = useState<boolean>(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState<string>("");
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const { wallets: spartaWallets } = useWallets();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -236,12 +238,19 @@ export function SpartaApp({
   const [copyLeader, setCopyLeader] = useState<string | null>(null);
   const [copyRefresh, setCopyRefresh] = useState(0);
 
-  // Create Market pre-fill state (for Hot Take -> Market conversion)
+  // Create Market pre-fill state (for Hot Take / News -> Market conversion)
   const [createQuestion, setCreateQuestion] = useState("Cole Palmer to score or assist vs Liverpool?");
   const [createRule, setCreateRule] = useState(
     "Resolves YES if the player records a goal or official assist in regular time."
   );
   const [creatingMarket, setCreatingMarket] = useState(false);
+  const [insightsExpanded, setInsightsExpanded] = useState(false);
+  const [createdMarketModal, setCreatedMarketModal] = useState<{
+    id: string;
+    question: string;
+    league: string;
+  } | null>(null);
+  const [copiedReferralLink, setCopiedReferralLink] = useState(false);
 
   const showToast = useCallback((title: string, subtitle: string, tone: ToastNotice["tone"] = "yes") => {
     const id = String(Date.now());
@@ -270,6 +279,11 @@ export function SpartaApp({
         } else {
           localStorage.removeItem("sparta_privy_user_v2");
         }
+      }
+      const savedOwnerProfile = localStorage.getItem("sparta_owner_profile_v1");
+      if (savedOwnerProfile) {
+        const owner = JSON.parse(savedOwnerProfile) as { avatarUrl?: string };
+        if (owner?.avatarUrl) setUserAvatarUrl(owner.avatarUrl);
       }
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
       if (savedPrefs) {
@@ -425,6 +439,9 @@ export function SpartaApp({
     };
 
     setUser(synced);
+    if (privyUser.twitter?.profilePictureUrl) {
+      setUserAvatarUrl((prev) => prev || privyUser.twitter?.profilePictureUrl || null);
+    }
     try {
       localStorage.setItem("sparta_privy_user_v2", JSON.stringify(synced));
     } catch {
@@ -468,6 +485,28 @@ export function SpartaApp({
     }
   }, [privyReady, privyAuthenticated, privyUser]);
 
+  // Hydrate saved user avatar URL from D1 profile
+  useEffect(() => {
+    if (!user?.handle) {
+      setUserAvatarUrl(null);
+      return;
+    }
+    let alive = true;
+    fetch(`/api/profile?handle=${encodeURIComponent(user.handle)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!alive) return;
+        const avatar = data?.profile?.avatarUrl;
+        if (typeof avatar === "string" && avatar.trim()) {
+          setUserAvatarUrl(avatar);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [user?.handle]);
+
   const handleSignIn = (u: AuthUser) => {
     setUser(u);
     try {
@@ -480,6 +519,7 @@ export function SpartaApp({
 
   const handleSignOut = () => {
     setUser(null);
+    setUserAvatarUrl(null);
     try {
       localStorage.removeItem("sparta_privy_user_v2");
     } catch {
@@ -883,6 +923,25 @@ export function SpartaApp({
     setTab("create");
   };
 
+  /**
+   * Convert an ESPN News Story in the feed into a Create Market template
+   */
+  const turnNewsIntoMarket = (post: SocialPost) => {
+    const headline = (post.newsCard?.headline || post.body)
+      .replace(/\s+/g, " ")
+      .replace(/[.!]+$/, "")
+      .trim();
+    const question = headline.endsWith("?")
+      ? headline
+      : `Will ${headline.charAt(0).toLowerCase()}${headline.slice(1)}?`;
+    setCreateQuestion(question);
+    setCreateRule(
+      `Resolves YES if "${headline}" is officially confirmed by ${post.newsCard?.source || "ESPN"} and league records before market close.`
+    );
+    playClickSound();
+    setTab("create");
+  };
+
   const handlePublishPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!postBody.trim()) return;
@@ -1111,72 +1170,154 @@ export function SpartaApp({
                 ))}
               </div>
 
-              {/* Spotlight: a market on a game that is live right now if there is one, otherwise the top
-                  market. Everything shown is real: no invented clock, score or teams. */}
-              {feed?.markets?.[0] && (() => {
-                const liveMk = feed.markets.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
-                const heroMk = liveMk ?? feed.markets[0];
-                const heroMt = heroMk.matchId ? matchMap.get(heroMk.matchId) : undefined;
+              {/* Collapsible Featured Market & Sports Intelligence Insights */}
+              {(feed?.markets?.[0] || (feed?.matches?.length ?? 0) > 0) && (() => {
+                const liveMk = feed?.markets?.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
+                const heroMk = liveMk ?? feed?.markets?.[0];
+                const heroMt = heroMk?.matchId ? matchMap.get(heroMk.matchId) : undefined;
                 const isLive = heroMt?.status === "live";
-                const heroYes = Math.round(heroMk.yesPrice * 100);
-                const heroNo = Math.round(heroMk.noPrice * 100);
+                const heroYes = heroMk ? Math.round(heroMk.yesPrice * 100) : 50;
+                const heroNo = heroMk ? Math.round(heroMk.noPrice * 100) : 50;
                 return (
-                  <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
-                    <img
-                      src={`/sports/${HERO_IMAGE[heroMt?.sport ?? "football"]}.jpg`}
-                      alt=""
-                      className="absolute inset-0 h-full w-full object-cover opacity-45"
-                    />
-                    <div className="absolute inset-0 bg-[#050810]/80" />
-                    <div className="relative z-10 p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
-                        {isLive ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
-                            <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
-                            Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
-                          </span>
-                        ) : (
-                          <span className="truncate rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">{heroMk.reason ?? "Featured market"}</span>
-                        )}
-                        <Link
-                          href={`/app/market/${encodeURIComponent(heroMk.id)}`}
-                          className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setInsightsExpanded((v) => !v);
+                        }}
+                        aria-expanded={insightsExpanded}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      >
+                        <span
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                            isLive
+                              ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                              : "bg-[var(--accent-soft)] text-[var(--accent)]"
+                          }`}
                         >
-                          Full market <ArrowUpRight className="h-3.5 w-3.5" />
-                        </Link>
-                      </div>
-
-                      {heroMt && (
-                        <div className="mt-3 flex items-center justify-between gap-2">
-                          <ClubBadge
-                            code={heroMt.home.abbr}
-                            name={heroMt.home.shortName || heroMt.home.name}
-                            sport={heroMt.sport}
-                            size={18}
-                            className="[&_span]:text-white"
-                          />
-                          <span className="shrink-0 rounded-xl bg-white/10 px-3 py-1 text-[17px] font-semibold tabular-nums">
-                            {formatMatchScoreBadge(heroMt)}
-                          </span>
-                          <ClubBadge
-                            code={heroMt.away.abbr}
-                            name={heroMt.away.shortName || heroMt.away.name}
-                            sport={heroMt.sport}
-                            size={18}
-                            className="[&_span]:text-white"
-                          />
-                        </div>
-                      )}
-
-                      <div className="mt-3 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white sm:text-[17px]">
-                        {heroMk.question}
-                      </div>
-
-                      <div className="dark mt-4 grid grid-cols-2 gap-2.5">
-                        <OutcomeButton side="yes" priceCents={heroYes} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "yes")} />
-                        <OutcomeButton side="no" priceCents={heroNo} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "no")} />
-                      </div>
+                          {isLive && <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />}
+                          {isLive ? "Live" : "Featured"}
+                        </span>
+                        <span className="truncate text-xs font-bold text-[var(--ink)]">
+                          {heroMk ? heroMk.question : "Featured Market & Sports Insights"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          setInsightsExpanded((v) => !v);
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                      >
+                        {insightsExpanded ? "Hide Insights" : "Show Insights"}
+                        {insightsExpanded ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
                     </div>
+
+                    {insightsExpanded && (
+                      <div className="space-y-3">
+                        {heroMk && (
+                          <div className="squircle-lg relative overflow-hidden bg-[#070B14] text-white shadow-xl">
+                            <img
+                              src={`/sports/${HERO_IMAGE[heroMt?.sport ?? "football"]}.jpg`}
+                              alt=""
+                              className="absolute inset-0 h-full w-full object-cover opacity-45"
+                            />
+                            <div className="absolute inset-0 bg-[#050810]/80" />
+                            <div className="relative z-10 p-4 sm:p-5">
+                              <div className="flex items-center justify-between gap-2 text-[12px] font-semibold">
+                                {isLive ? (
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
+                                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
+                                    Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
+                                  </span>
+                                ) : (
+                                  <span className="truncate rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">
+                                    {heroMk.reason ?? "Featured market"}
+                                  </span>
+                                )}
+                                <Link
+                                  href={`/app/market/${encodeURIComponent(heroMk.id)}`}
+                                  className="inline-flex items-center gap-1 text-blue-300 hover:text-white"
+                                >
+                                  Full market <ArrowUpRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </div>
+
+                              {heroMt && (
+                                <div className="mt-3 flex items-center justify-between gap-2">
+                                  <ClubBadge
+                                    code={heroMt.home.abbr}
+                                    name={heroMt.home.shortName || heroMt.home.name}
+                                    sport={heroMt.sport}
+                                    size={18}
+                                    className="[&_span]:text-white"
+                                  />
+                                  <span className="shrink-0 rounded-xl bg-white/10 px-3 py-1 text-[17px] font-semibold tabular-nums">
+                                    {formatMatchScoreBadge(heroMt)}
+                                  </span>
+                                  <ClubBadge
+                                    code={heroMt.away.abbr}
+                                    name={heroMt.away.shortName || heroMt.away.name}
+                                    sport={heroMt.sport}
+                                    size={18}
+                                    className="[&_span]:text-white"
+                                  />
+                                </div>
+                              )}
+
+                              <div className="mt-3 text-[16px] font-semibold leading-snug tracking-[-0.01em] text-white sm:text-[17px]">
+                                {heroMk.question}
+                              </div>
+
+                              <div className="dark mt-4 grid grid-cols-2 gap-2.5">
+                                <OutcomeButton side="yes" priceCents={heroYes} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "yes")} />
+                                <OutcomeButton side="no" priceCents={heroNo} stakeUsd={defaultStakeUsd} onClick={() => executeOneClickOrder(heroMk, "no")} />
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Compact Sports Intelligence & Edge Visualization Card */}
+                        <SportsAnalyticsCard
+                          matches={feed?.matches ?? []}
+                          markets={feed?.markets ?? []}
+                          onLaunchPmAmm={async (mk) => {
+                            try {
+                              const res = await fetch("/api/pmamm/launch", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  sourceMarketId: mk.id,
+                                  sport: mk.sport,
+                                  league: mk.league,
+                                  question: mk.question,
+                                  yesPrice: mk.yesPrice,
+                                  creatorHandle: user?.handle || "sparta_trader",
+                                  creatorWallet: user?.walletAddress,
+                                  oracleAdapter: "ESPN Official Box Score",
+                                  closeAt: mk.closeAt,
+                                }),
+                              });
+                              const data = await res.json();
+                              if (res.ok && data.market?.id) {
+                                showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
+                                window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
+                              }
+                            } catch {
+                              showToast("Launch failed", "Please try again", "gold");
+                            }
+                          }}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -1266,45 +1407,21 @@ export function SpartaApp({
                 </div>
               </div>
 
-              {/* Compact Sports Intelligence & Edge Visualization Card */}
-              <SportsAnalyticsCard
-                matches={feed?.matches ?? []}
-                markets={feed?.markets ?? []}
-                onLaunchPmAmm={async (mk) => {
-                  try {
-                    const res = await fetch("/api/pmamm/launch", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        sourceMarketId: mk.id,
-                        sport: mk.sport,
-                        league: mk.league,
-                        question: mk.question,
-                        yesPrice: mk.yesPrice,
-                        creatorHandle: user?.handle || "sparta_trader",
-                        creatorWallet: user?.walletAddress,
-                        oracleAdapter: "ESPN Official Box Score",
-                        closeAt: mk.closeAt,
-                      }),
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.market?.id) {
-                      showToast("Launched on SPARTA pm-AMM (+150 pts)", "Opening Devnet pool...", "yes");
-                      window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
-                    }
-                  } catch {
-                    showToast("Launch failed", "Please try again", "gold");
-                  }
-                }}
-              />
-              <div>
-              </div>
-
               {/* X-Style Post Composer */}
               <form onSubmit={handlePublishPost} className="group/composer gloss-card squircle-lg p-4">
                 <div className="flex gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-xs font-bold text-white">
-                    {user ? user.avatarInitials : <User className="h-4 w-4" />}
+                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-2)]">
+                    {userAvatarUrl ? (
+                      <img
+                        src={userAvatarUrl}
+                        alt={user?.displayName || "Profile"}
+                        width={36}
+                        height={36}
+                        className="h-9 w-9 rounded-full object-cover"
+                      />
+                    ) : (
+                      <PackAvatar packId={avatarPackForHandle(user?.handle || "sparta")} size={36} />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <textarea
@@ -1528,6 +1645,22 @@ export function SpartaApp({
                         </Link>
                       )}
 
+                      {/* News-to-Create-Market 1-Click Template CTA */}
+                      {isNewsWire && post.newsCard && post.taggedMarketIds.length === 0 && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 px-3 py-2">
+                          <span className="truncate text-[12px] font-medium text-[var(--muted)]">
+                            No live market on this story yet
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => turnNewsIntoMarket(post)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110"
+                          >
+                            Create Market from this Story →
+                          </button>
+                        </div>
+                      )}
+
                       {/* Hot Take -> Turn into a Market Suggestion! */}
                       {isHotTakeWithoutMarket && (
                         <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-strong)] p-3">
@@ -1625,8 +1758,8 @@ export function SpartaApp({
                                             const data = await res.json();
                                             if (res.ok && data.market?.id) {
                                               showToast(
-                                                "Launched on SPARTA pm-AMM",
-                                                "Opening Devnet pool...",
+                                                "Market Live on SPARTA",
+                                                "Opening live market...",
                                                 "yes"
                                               );
                                               window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
@@ -1932,7 +2065,7 @@ export function SpartaApp({
                   });
                   const data = await res.json();
                   if (res.ok && data.market?.id) {
-                    showToast("Launched on SPARTA pm-AMM (+150 pts)", "Opening Devnet pool...", "yes");
+                    showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
                     window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
                   }
                 } catch {
@@ -2003,8 +2136,14 @@ export function SpartaApp({
                       taggedMarketIds: [created.id],
                     }),
                   });
-                  showToast("pm-AMM Pool Live! (+150 pts)", "Oracle verified · You earn 0.1% pool fee share", "yes");
+                  showToast("Market Live! (+150 pts)", "Oracle verified · You earn 0.1% creator fee share", "yes");
                   await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
+                  setCopiedReferralLink(false);
+                  setCreatedMarketModal({
+                    id: created.id,
+                    question: created.question,
+                    league: payload.league,
+                  });
                   setTab("feed");
                 } finally {
                   setCreatingMarket(false);
@@ -2710,6 +2849,9 @@ export function SpartaApp({
                   </div>
                 </div>
 
+                {/* AI Agent & MCP Connector Guide */}
+                <McpSetupCard walletAddress={user?.walletAddress} handle={user?.handle} />
+
                 {/* Sign Out & 2-Step Account Deletion */}
                 <div className="space-y-3 border-t border-[var(--border)] pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3019,6 +3161,7 @@ export function SpartaApp({
           onClose={() => setOnboardingOpen(false)}
           onComplete={(profile) => {
             setOnboardingOpen(false);
+            if (profile.avatarUrl) setUserAvatarUrl(profile.avatarUrl);
             setUser((prev) => {
               if (!prev) return prev;
               const updated: AuthUser = {
@@ -3039,6 +3182,105 @@ export function SpartaApp({
           }}
         />
       )}
+
+      {/* Post-Create Market Share & Referral Modal */}
+      {createdMarketModal && (() => {
+        const refHandle = user?.handle || "sparta";
+        const referralUrl = `https://sparta.kierkegaard.space/app/market/${encodeURIComponent(createdMarketModal.id)}?ref=${encodeURIComponent(refHandle)}`;
+        const tweetText = `Just launched a live prediction market on @sparta: "${createdMarketModal.question}" — Trade it live: ${referralUrl}`;
+        const xShareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}`;
+        return (
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+            onMouseDown={(e) => e.target === e.currentTarget && setCreatedMarketModal(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Market Live and Share"
+              className="animate-fill-pop relative w-full max-w-md space-y-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:p-7"
+            >
+              <button
+                type="button"
+                onClick={() => setCreatedMarketModal(null)}
+                aria-label="Close share modal"
+                className="absolute top-4 right-4 rounded-full p-1.5 text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
+                  <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                  Live Market · {createdMarketModal.league}
+                </span>
+                <h2 className="text-xl font-extrabold tracking-tight text-[var(--ink)]">
+                  Your market is live!
+                </h2>
+                <p className="text-sm font-semibold leading-snug text-[var(--ink-2)]">
+                  {createdMarketModal.question}
+                </p>
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+                  <span>Your Creator Referral Link</span>
+                  <span className="text-[var(--yes-ink)]">0.1% Creator Fee</span>
+                </div>
+                <code className="block truncate rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-mono text-xs font-semibold text-[var(--ink)]">
+                  {referralUrl}
+                </code>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(referralUrl);
+                    playClickSound();
+                    setCopiedReferralLink(true);
+                    setTimeout(() => setCopiedReferralLink(false), 2000);
+                  }}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-extrabold text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  {copiedReferralLink ? (
+                    <>
+                      <Check className="h-4 w-4 text-[var(--yes-ink)]" />
+                      Copied!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Copy Referral Link
+                    </>
+                  )}
+                </button>
+                <a
+                  href={xShareUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => playClickSound()}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-xs font-extrabold text-[var(--surface)] transition hover:opacity-90"
+                >
+                  <XLogoIcon size={14} />
+                  Share on X
+                </a>
+              </div>
+
+              <Link
+                href={`/app/market/${encodeURIComponent(createdMarketModal.id)}`}
+                onClick={() => {
+                  playClickSound();
+                  setCreatedMarketModal(null);
+                }}
+                className="gloss-cta flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-extrabold"
+              >
+                Open Live Market →
+              </Link>
+            </div>
+          </div>
+        );
+      })()}
 
       <MatchCentreDrawer
         match={selectedMatch}

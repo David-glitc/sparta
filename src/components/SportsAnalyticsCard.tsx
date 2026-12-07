@@ -20,7 +20,7 @@ export function SportsAnalyticsCard({
   const liveCount = matches.filter((m) => m.status === "live").length;
 
   return (
-    <section className="gloss-card squircle-lg space-y-4 p-4 sm:p-5">
+    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xs sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-[var(--accent)]" />
@@ -37,7 +37,7 @@ export function SportsAnalyticsCard({
       </div>
 
       {/* Compact Data Visualization Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {featuredMarkets.map((mk) => {
           const signal = computeOutcomeSignal(mk);
           const marketPct = Math.round(mk.yesPrice * 100);
@@ -47,7 +47,7 @@ export function SportsAnalyticsCard({
           return (
             <div
               key={mk.id}
-              className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3"
+              className="flex flex-col justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/75 p-3 transition hover:border-[var(--accent)]/40"
             >
               <div className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -61,7 +61,7 @@ export function SportsAnalyticsCard({
                         : "bg-[var(--surface)] text-[var(--ink-2)]"
                     }`}
                   >
-                    {isPmAmm ? "SPARTA · LIVE" : mk.venue === "world" ? "World · Soon" : "Polymarket"}
+                    {isPmAmm ? "SPARTA · Live" : mk.venue === "world" ? "World · Soon" : "Polymarket"}
                   </span>
                 </div>
                 <a
@@ -73,7 +73,7 @@ export function SportsAnalyticsCard({
               </div>
 
               {/* Compact Dual Bar: Market Price vs SPARTA Fair Forecast */}
-              <div className="space-y-1.5 tabular-nums">
+              <div className="space-y-1 tabular-nums">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-[var(--muted)]">Market {marketPct}%</span>
                   <span className="font-bold text-[var(--accent)]">
@@ -97,7 +97,7 @@ export function SportsAnalyticsCard({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+              <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 truncate text-[var(--muted)]">
                   <Shield className="h-3 w-3 shrink-0 text-[var(--yes-ink)]" />
                   {mk.resolutionSource.split("·")[0].trim()}
@@ -117,7 +117,7 @@ export function SportsAnalyticsCard({
                     className="inline-flex shrink-0 items-center gap-1 font-bold text-[var(--yes-ink)] hover:underline"
                   >
                     <TrendingUp className="h-3 w-3" />
-                    Trade Pool →
+                    Trade Live →
                   </a>
                 )}
               </div>
@@ -127,13 +127,13 @@ export function SportsAnalyticsCard({
       </div>
 
       {/* Coming Soon: Player Cards & Collectable Unlocks Teaser */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)]/50 px-3 py-2 text-xs">
         <div className="flex items-center gap-2">
-          <Flame className="h-4 w-4 text-[var(--gold)]" />
+          <Flame className="h-3.5 w-3.5 text-[var(--gold)]" />
           <span className="font-bold text-[var(--ink)]">
             Player Cards &amp; Collectable Unlocks
           </span>
-          <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)]">
+          <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)]">
             Coming Soon
           </span>
         </div>

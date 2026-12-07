@@ -84,7 +84,7 @@ export function LiveEventsHub({
         <div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--yes-ink)]">
             <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--yes)]" />
-            Live Now · Real-Time Events &amp; On-Chain Markets
+            Live Now · Real-Time Events &amp; SPARTA Live Markets
           </div>
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
             Live Events
@@ -95,7 +95,7 @@ export function LiveEventsHub({
             [
               { id: "all", label: `All (${filteredMarkets.length})` },
               { id: "live", label: `In-Play (${liveMatches.length})` },
-              { id: "pmamm", label: `SPARTA Markets (${pmAmmMarkets.length})` },
+              { id: "pmamm", label: `SPARTA Live (${pmAmmMarkets.length})` },
             ] as const
           ).map((mode) => (
             <button
@@ -168,14 +168,14 @@ export function LiveEventsHub({
                 <div className="space-y-1.5 text-sm font-bold text-[var(--ink)] tabular-nums">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2 truncate">
-                      <ClubBadge name={m.home.shortName} code={m.home.abbr} sport={m.sport} size={20} />
+                      <ClubBadge name={m.home.shortName} code={m.home.abbr} sport={m.sport} logo={m.home.logo} size={20} />
                       <span className="truncate">{m.home.name}</span>
                     </span>
                     <span className="text-base font-extrabold">{m.home.score ?? 0}</span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2 truncate">
-                      <ClubBadge name={m.away.shortName} code={m.away.abbr} sport={m.sport} size={20} />
+                      <ClubBadge name={m.away.shortName} code={m.away.abbr} sport={m.sport} logo={m.away.logo} size={20} />
                       <span className="truncate">{m.away.name}</span>
                     </span>
                     <span className="text-base font-extrabold">{m.away.score ?? 0}</span>
@@ -233,7 +233,7 @@ export function LiveEventsHub({
                     <div className="flex items-center gap-3 text-[11px] font-medium text-[var(--muted)] tabular-nums">
                       <span>Liquidity ${mk.liquidity.toLocaleString()}</span>
                       <span>·</span>
-                      <span className="text-[var(--yes-ink)]">On-Chain Devnet Pool</span>
+                      <span className="text-[var(--yes-ink)]">Live</span>
                     </div>
                   </div>
 

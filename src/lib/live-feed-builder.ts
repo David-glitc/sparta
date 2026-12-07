@@ -42,18 +42,86 @@ export function mapD1PostsToSocial(d1Rows: Awaited<ReturnType<typeof fetchPostsF
   });
 }
 
-export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Market[]): SocialPost[] {
-  const usedMarketPerSport = new Map<string, number>();
+const NEWS_STOPWORDS = new Set([
+  "with", "from", "that", "this", "over", "will", "after", "report", "reports",
+  "match", "matches", "game", "games", "win", "wins", "winning", "loss", "losses",
+  "lose", "losing", "draw", "beat", "beats", "into", "have", "been", "were", "they",
+  "their", "them", "what", "when", "where", "which", "while", "about", "could",
+  "would", "should", "there", "these", "those", "than", "then", "also", "more",
+  "most", "some", "such", "only", "just", "very", "even", "back", "down", "make",
+  "made", "take", "took", "give", "gave", "good", "best", "last", "next", "first",
+  "second", "third", "still", "says", "said", "told", "amid", "before", "during",
+  "under", "against", "between", "through", "without", "because", "being", "other",
+  "year", "years", "week", "weeks", "time", "today", "tonight", "ahead", "since",
+  "until", "going", "come", "coming", "look", "looking", "want", "wants", "need",
+  "needs", "know", "think", "score", "scores", "scoring", "goal", "goals", "point",
+  "points", "play", "plays", "player", "players", "team", "teams", "club", "clubs",
+  "coach", "manager", "season", "league", "sport", "sports", "live", "news",
+  "update", "latest", "breaking", "final", "finals", "round", "title", "star",
+  "stars", "injury", "injured", "return", "returns", "deal", "sign", "signs",
+  "signed", "contract", "trade", "transfer", "draft", "open", "close", "home",
+  "away", "half", "full", "high", "total", "spread", "moneyline", "odds", "market",
+  "world", "espn", "football", "soccer", "basketball", "tennis", "motorsport",
+  "formula", "racing", "esports", "combat",
+]);
 
+function extractMeaningfulTokens(text: string): Set<string> {
+  const normalized = text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  const parts = normalized.split(/[^a-z0-9]+/);
+  const tokens = new Set<string>();
+  for (const part of parts) {
+    if (part.length < 4) continue;
+    if (/^\d+$/.test(part)) continue;
+    if (NEWS_STOPWORDS.has(part)) continue;
+    tokens.add(part);
+  }
+  return tokens;
+}
+
+export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Market[]): SocialPost[] {
   return news.map((item) => {
     const marketSport = NEWS_SPORT_TO_MARKET_SPORT[item.sport];
     const matchingMarkets = markets.filter((m) => m.sport === marketSport && m.status !== "resolved");
-    let attachedIds: string[] = [];
-    if (matchingMarkets.length > 0) {
-      const idx = usedMarketPerSport.get(marketSport) ?? 0;
-      attachedIds = [matchingMarkets[idx % matchingMarkets.length].id];
-      usedMarketPerSport.set(marketSport, idx + 1);
+    const newsTokens = extractMeaningfulTokens(`${item.headline} ${item.description ?? ""}`);
+
+    let bestMarket: Market | undefined;
+    let bestScore = 0;
+
+    if (newsTokens.size > 0 && matchingMarkets.length > 0) {
+      for (const market of matchingMarkets) {
+        const questionTokens = extractMeaningfulTokens(market.question);
+        const leagueTokens = extractMeaningfulTokens(market.league);
+        let overlapCount = 0;
+        let weightedScore = 0;
+
+        for (const token of newsTokens) {
+          if (questionTokens.has(token)) {
+            overlapCount += 1;
+            weightedScore += 2;
+          } else if (leagueTokens.has(token)) {
+            overlapCount += 1;
+            weightedScore += 1;
+          }
+        }
+
+        if (overlapCount >= 1) {
+          if (
+            weightedScore > bestScore ||
+            (weightedScore === bestScore &&
+              bestMarket &&
+              market.volume24h > bestMarket.volume24h)
+          ) {
+            bestScore = weightedScore;
+            bestMarket = market;
+          }
+        }
+      }
     }
+
+    const attachedIds = bestMarket ? [bestMarket.id] : [];
 
     return {
       id: `news-${item.id}`,

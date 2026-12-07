@@ -311,17 +311,17 @@ export function OnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-md sm:items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="animate-fill-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:max-w-[480px] sm:rounded-[28px]"
+        className="animate-fill-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl sm:max-w-[480px] sm:rounded-2xl"
       >
         {/* Top Progress Bar */}
-        <div className="flex items-center gap-3 px-6 pt-5">
+        <div className="flex items-center gap-3 px-6 pt-6">
           <div className="flex flex-1 gap-1.5" aria-hidden="true">
             {[1, 2, 3].map((n) => (
               <span
@@ -343,7 +343,7 @@ export function OnboardingModal({
         </div>
 
         {/* Step Body */}
-        <div className="overflow-y-auto px-6 pb-3 pt-3">
+        <div className="overflow-y-auto px-6 pb-4 pt-3">
           {step === 1 ? (
             <>
               <p className="text-[12px] font-bold uppercase tracking-wider text-[var(--muted)]">
@@ -648,7 +648,7 @@ export function OnboardingModal({
                 Ready for live 1-click trading
               </h2>
               <p className="mt-1 text-[14px] text-[var(--muted)]">
-                Scan or copy your embedded Solana address to deposit USDC or SOL — or claim Devnet Beta funds below.
+                Scan or copy your embedded Solana address to deposit USDC or SOL — or claim Starter Funds below.
               </p>
 
               {walletAddress ? (
@@ -700,10 +700,10 @@ export function OnboardingModal({
                     }`}
                   >
                     {faucetClaimed
-                      ? "Starter Funds Claimed (0.2 Devnet SOL + $1,000 Beta USDC)"
+                      ? "Starter Funds Claimed · 0.2 SOL + $1,000 Beta USDC"
                       : faucetLoading
                         ? "Sending Starter Funds..."
-                        : "Claim Starter Funds · 0.2 Devnet SOL + $1,000 Beta USDC (1× per account)"}
+                        : "Starter Funds · 0.2 SOL + $1,000 Beta USDC (1× per account)"}
                   </button>
                 </div>
               ) : (
@@ -716,7 +716,7 @@ export function OnboardingModal({
         </div>
 
         {/* Footer Controls */}
-        <div className="flex items-center gap-3 border-t border-[var(--border)] px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="flex items-center gap-3 border-t border-[var(--border)] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
           {step === 1 ? (
             <button
               type="button"

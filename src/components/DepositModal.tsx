@@ -79,7 +79,7 @@ export function DepositModal({
       });
       onBalanceSynced?.(nextUsdc, Number(sol ?? 0) + Number(data.solDripped || 0.2));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not claim Devnet Beta faucet.");
+      setError(e instanceof Error ? e.message : "Could not claim starter funds.");
     } finally {
       setFaucetLoading(false);
     }
@@ -139,8 +139,8 @@ export function DepositModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
-      <div className="gloss-card squircle-lg relative w-full max-w-md space-y-4 p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md">
+      <div className="relative max-h-[92dvh] w-full max-w-md space-y-5 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-2xl sm:p-7">
         <button
           type="button"
           onClick={onClose}
@@ -262,22 +262,22 @@ export function DepositModal({
               {loading ? "Syncing Solana Mainnet..." : "Refresh On-Chain Balance"}
             </button>
 
-            {/* Solana Devnet pm-AMM Beta Faucet */}
-            <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-3.5">
+            {/* Starter Funds */}
+            <div className="rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--accent)]">
-                    Solana Devnet · Starter Faucet (Once per account)
+                    Starter Funds · 0.2 SOL + $1,000 Beta USDC (1× per account)
                   </div>
-                  <p className="mt-0.5 text-[11px] text-[var(--ink-2)]">
-                    Claim 0.2 Devnet SOL + $1,000 Beta USDC once to create &amp; trade SPARTA markets.
+                  <p className="mt-1 text-[11px] text-[var(--ink-2)]">
+                    Claim 0.2 SOL + $1,000 Beta USDC once to create &amp; trade SPARTA markets.
                   </p>
                 </div>
               </div>
               {faucetStatus?.claimed ? (
-                <div className="mt-2.5 space-y-1 rounded-lg bg-[var(--yes-soft)] px-3 py-2 text-[11px] font-semibold text-[var(--yes-ink)]">
+                <div className="mt-3 space-y-1 rounded-xl bg-[var(--yes-soft)] px-3.5 py-2.5 text-[11px] font-semibold text-[var(--yes-ink)]">
                   <div>
-                    Claimed: +{faucetStatus.solDripped} Devnet SOL &amp; +$
+                    Claimed: +{faucetStatus.solDripped} SOL &amp; +$
                     {faucetStatus.betaUsdcBalance.toLocaleString()} Beta USDC
                   </div>
                   {faucetStatus.devnetTxSig && (
@@ -287,7 +287,7 @@ export function DepositModal({
                       rel="noreferrer"
                       className="block truncate font-mono underline"
                     >
-                      View Devnet Tx on Solscan ↗
+                      View Transaction on Solscan ↗
                     </a>
                   )}
                 </div>
@@ -296,9 +296,9 @@ export function DepositModal({
                   type="button"
                   disabled={faucetLoading}
                   onClick={() => void claimDevnetFaucet()}
-                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] py-2 text-xs font-extrabold text-white transition hover:brightness-110 disabled:opacity-50"
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-2.5 text-xs font-extrabold text-white transition hover:brightness-110 disabled:opacity-50"
                 >
-                  {faucetLoading ? "Dripping 0.2 SOL + $1,000 Beta USDC..." : "Claim 0.2 Devnet SOL + $1,000 Beta USDC"}
+                  {faucetLoading ? "Sending Starter Funds..." : "Starter Funds · 0.2 SOL + $1,000 Beta USDC (1× per account)"}
                 </button>
               )}
             </div>

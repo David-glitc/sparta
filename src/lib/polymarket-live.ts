@@ -41,57 +41,245 @@ interface ClobBookResponse {
 let cachedPolymarkets: { fetchedAt: number; markets: Market[] } | null = null;
 const POLY_CACHE_TTL_MS = 60_000;
 
-function inferSportFromText(text: string): Exclude<SportKey, "all"> {
+const NON_SOCCER_EXCLUDED_TERMS = [
+  "nfl",
+  "super bowl",
+  "touchdown",
+  "two-point",
+  "quarterback",
+  "passing yards",
+  "rushing yards",
+  "receiving yards",
+  "field goal",
+  "seahawks",
+  "eagles",
+  "cardinals",
+  "chiefs",
+  "49ers",
+  "cowboys",
+  "ravens",
+  "bills",
+  "packers",
+  "lions",
+  "patriots",
+  "steelers",
+  "bengals",
+  "dolphins",
+  "chargers",
+  "broncos",
+  "raiders",
+  "texans",
+  "colts",
+  "jaguars",
+  "titans",
+  "browns",
+  "jets",
+  "commanders",
+  "bears",
+  "vikings",
+  "falcons",
+  "panthers",
+  "saints",
+  "buccaneers",
+  "rams",
+  "ncaaf",
+  "college football",
+  "american football",
+  "mlb",
+  "baseball",
+  "world series",
+  "home run",
+  "nhl",
+  "hockey",
+  "stanley cup",
+  "pga",
+  "golf",
+];
+
+const BASKETBALL_TERMS = [
+  "nba",
+  "wnba",
+  "ncaab",
+  "basketball",
+  "euroleague",
+  "lakers",
+  "celtics",
+  "warriors",
+  "knicks",
+  "thunder",
+  "nuggets",
+  "bucks",
+  "mavericks",
+  "76ers",
+  "sixers",
+  "cavaliers",
+  "clippers",
+  "timberwolves",
+  "san antonio",
+  "rockets",
+  "grizzlies",
+  "pacers",
+  "pelicans",
+  "blazers",
+];
+
+const MOTORSPORT_TERMS = [
+  "f1",
+  "formula 1",
+  "grand prix",
+  "nascar",
+  "motogp",
+  "indycar",
+  "verstappen",
+  "leclerc",
+  "norris",
+  "piastri",
+  "ferrari",
+  "mclaren",
+  "red bull racing",
+];
+
+const TENNIS_TERMS = [
+  "tennis",
+  "atp",
+  "wta",
+  "wimbledon",
+  "roland garros",
+  "french open",
+  "australian open",
+  "alcaraz",
+  "sinner",
+  "djokovic",
+  "zverev",
+  "swiatek",
+  "sabalenka",
+  "soma bay",
+];
+
+const ESPORTS_COMBAT_TERMS = [
+  "counter-strike",
+  "cs2",
+  "dota",
+  "valorant",
+  "league of legends",
+  "ufc",
+  "mma",
+  "boxing",
+  "esports",
+  "pgl",
+  "dreamleague",
+  "fight night",
+];
+
+const SOCCER_FOOTBALL_TERMS = [
+  "soccer",
+  "premier league",
+  "epl",
+  "champions league",
+  "ucl",
+  "europa league",
+  "conference league",
+  "la liga",
+  "serie a",
+  "bundesliga",
+  "ligue 1",
+  "mls",
+  "fa cup",
+  "carabao",
+  "copa del rey",
+  "copa america",
+  "world cup",
+  "fifa",
+  "uefa",
+  "eredivisie",
+  "liga mx",
+  "brasileirao",
+  "arsenal",
+  "chelsea",
+  "liverpool",
+  "manchester",
+  "man city",
+  "man utd",
+  "tottenham",
+  "hotspur",
+  "newcastle",
+  "aston villa",
+  "west ham",
+  "brighton",
+  "everton",
+  "fulham",
+  "brentford",
+  "crystal palace",
+  "nottingham forest",
+  "real madrid",
+  "barcelona",
+  "atletico",
+  "sevilla",
+  "villarreal",
+  "bayern",
+  "dortmund",
+  "leverkusen",
+  "leipzig",
+  "inter milan",
+  "ac milan",
+  "juventus",
+  "napoli",
+  "roma",
+  "lazio",
+  "atalanta",
+  "psg",
+  "paris saint",
+  "marseille",
+  "lyon",
+  "monaco",
+  "benfica",
+  "porto",
+  "sporting cp",
+  "ajax",
+  "psv",
+  "galatasaray",
+  "fenerbahce",
+  "inter miami",
+  "clean sheet",
+  "both teams to score",
+  "btts",
+  "relegated",
+  "golden boot",
+  "ballon d'or",
+  "haaland",
+  "mbappe",
+  "vinicius",
+  "salah",
+  "saka",
+  "yamal",
+  "bellingham",
+  "messi",
+  "ronaldo",
+  " fc",
+  "fc ",
+];
+
+function inferSportFromText(text: string): Exclude<SportKey, "all"> | null {
   const t = text.toLowerCase();
-  if (
-    t.includes("nba") ||
-    t.includes("wnba") ||
-    t.includes("basketball") ||
-    t.includes("lakers") ||
-    t.includes("celtics") ||
-    t.includes("warriors") ||
-    t.includes("knicks")
-  ) {
+  if (NON_SOCCER_EXCLUDED_TERMS.some((term) => t.includes(term))) {
+    return null;
+  }
+  if (BASKETBALL_TERMS.some((term) => t.includes(term))) {
     return "basketball";
   }
-  if (
-    t.includes("f1") ||
-    t.includes("formula 1") ||
-    t.includes("grand prix") ||
-    t.includes("nascar") ||
-    t.includes("motogp") ||
-    t.includes("verstappen")
-  ) {
+  if (MOTORSPORT_TERMS.some((term) => t.includes(term))) {
     return "motorsport";
   }
-  if (
-    t.includes("tennis") ||
-    t.includes("atp") ||
-    t.includes("wta") ||
-    t.includes("wimbledon") ||
-    t.includes("alcaraz") ||
-    t.includes("sinner") ||
-    t.includes("djokovic") ||
-    t.includes("soma bay")
-  ) {
+  if (TENNIS_TERMS.some((term) => t.includes(term))) {
     return "tennis";
   }
-  if (
-    t.includes("counter-strike") ||
-    t.includes("cs2") ||
-    t.includes("dota") ||
-    t.includes("valorant") ||
-    t.includes("league of legends") ||
-    t.includes("ufc") ||
-    t.includes("mma") ||
-    t.includes("boxing") ||
-    t.includes("esports") ||
-    t.includes("pgl") ||
-    t.includes("dreamleague")
-  ) {
+  if (ESPORTS_COMBAT_TERMS.some((term) => t.includes(term))) {
     return "esports";
   }
-  return "football";
+  if (SOCCER_FOOTBALL_TERMS.some((term) => t.includes(term))) {
+    return "football";
+  }
+  return null;
 }
 
 function inferLeagueFromTitle(title: string, sport: Exclude<SportKey, "all">): string {
@@ -180,6 +368,9 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
         const clampedYes = Number(yesPrice.toFixed(2));
         const clampedNo = Number((1 - clampedYes).toFixed(2));
         const sport = inferSportFromText(`${ev.title ?? ""} ${m.question}`);
+        if (!sport) {
+          continue;
+        }
         const league = inferLeagueFromTitle(ev.title ?? m.question, sport);
         const vol24 = Number(m.volume24hr || 0);
         const totalVol = Number(m.volumeNum || m.volume || vol24 || 0);
@@ -266,7 +457,7 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         sport: (r.sport as Exclude<SportKey, "all">) || "football",
         league: r.league || "SPARTA pm-AMM",
         question: r.question,
-        resolutionRule: `Resolves on Solana Devnet via SPARTA pm-AMM using verified oracle adapter: ${oracle}.`,
+        resolutionRule: `Resolves live via SPARTA pm-AMM using verified oracle adapter: ${oracle}.`,
         resolutionSource: `${oracle} · SPARTA pm-AMM`,
         yesPrice: Number(y.toFixed(2)),
         noPrice: Number((1 - y).toFixed(2)),

@@ -206,6 +206,109 @@ export function MarketDetailPageClient({
   const yesPct = Math.round(market.yesPrice * 100);
   const noPct = Math.round(market.noPrice * 100);
 
+  const cleanResolutionRule = market.resolutionRule
+    .replace(/On-Chain Devnet Pool/gi, "SPARTA Live")
+    .replace(/Solana Devnet/gi, "SPARTA Live")
+    .replace(/\bDevnet\b/gi, "Live");
+  const cleanResolutionSource = market.resolutionSource
+    .replace(/On-Chain Devnet Pool/gi, "SPARTA Live")
+    .replace(/\bDevnet\b/gi, "Live");
+
+  const momentumBars = useMemo(() => {
+    const sampleCount = 24;
+    const bars: number[] = [];
+    for (let i = 0; i < sampleCount; i++) {
+      const idx = Math.min(
+        yesSeries.length - 1,
+        Math.round((i / (sampleCount - 1)) * (yesSeries.length - 1))
+      );
+      bars.push(yesSeries[idx] ?? market.yesPrice);
+    }
+    return bars;
+  }, [yesSeries, market.yesPrice]);
+
+  const dominanceMetric = useMemo(() => {
+    const st = match?.stats;
+    if (st && typeof st.homePossession === "number" && typeof st.awayPossession === "number") {
+      const total = st.homePossession + st.awayPossession || 1;
+      return {
+        label: "Possession Share",
+        leftPct: Math.round((st.homePossession / total) * 100),
+        rightPct: Math.round((st.awayPossession / total) * 100),
+        leftLabel: match.home.shortName,
+        rightLabel: match.away.shortName,
+      };
+    }
+    if (st && typeof st.homeXg === "number" && typeof st.awayXg === "number") {
+      const total = st.homeXg + st.awayXg || 1;
+      return {
+        label: "xG Dominance",
+        leftPct: Math.round((st.homeXg / total) * 100),
+        rightPct: Math.round((st.awayXg / total) * 100),
+        leftLabel: match.home.shortName,
+        rightLabel: match.away.shortName,
+      };
+    }
+    if (st && typeof st.homeShotsOnTarget === "number" && typeof st.awayShotsOnTarget === "number") {
+      const total = st.homeShotsOnTarget + st.awayShotsOnTarget || 1;
+      return {
+        label: "Shots on Target Share",
+        leftPct: Math.round((st.homeShotsOnTarget / total) * 100),
+        rightPct: Math.round((st.awayShotsOnTarget / total) * 100),
+        leftLabel: match.home.shortName,
+        rightLabel: match.away.shortName,
+      };
+    }
+    return {
+      label: "Market-Implied Momentum",
+      leftPct: yesPct,
+      rightPct: noPct,
+      leftLabel: match ? match.home.shortName : "YES",
+      rightLabel: match ? match.away.shortName : "NO",
+    };
+  }, [match, yesPct, noPct]);
+
+  const tacticalFactors = useMemo(() => {
+    const factors: Array<{ label: string; detail: string; accent?: boolean }> = [];
+    const st = match?.stats;
+    if (match && st) {
+      if (typeof st.homePossession === "number" && typeof st.awayPossession === "number") {
+        const diff = Math.abs(st.homePossession - st.awayPossession);
+        const leader = st.homePossession >= st.awayPossession ? match.home.shortName : match.away.shortName;
+        const leadVal = Math.max(st.homePossession, st.awayPossession);
+        factors.push({
+          label: "Ball Control",
+          detail:
+            diff >= 8
+              ? `${leader} controlling tempo at ${leadVal}% possession`
+              : `Balanced midfield battle (${st.homePossession}% – ${st.awayPossession}%)`,
+        });
+      }
+      if (typeof st.homeXg === "number" && typeof st.awayXg === "number") {
+        const delta = Number((st.homeXg - st.awayXg).toFixed(2));
+        const leader = delta >= 0 ? match.home.shortName : match.away.shortName;
+        factors.push({
+          label: "Chance Quality",
+          detail: `${match.home.shortName} ${st.homeXg.toFixed(2)} vs ${match.away.shortName} ${st.awayXg.toFixed(2)} xG (${leader} +${Math.abs(delta).toFixed(2)})`,
+          accent: Math.abs(delta) >= 0.4,
+        });
+      }
+      if (typeof st.homeShotsOnTarget === "number" && typeof st.awayShotsOnTarget === "number") {
+        factors.push({
+          label: "Finishing Pressure",
+          detail: `${st.homeShotsOnTarget} – ${st.awayShotsOnTarget} shots on target`,
+        });
+      }
+    }
+
+    factors.push({
+      label: "SPARTA Edge Read",
+      detail: `${signal.recommendedSide.toUpperCase()} lean · ${Math.round(signal.modelYesProb * 100)}% model vs ${yesPct}% market (${signal.confidence})`,
+      accent: true,
+    });
+    return factors;
+  }, [match, signal, yesPct]);
+
   const activePrice =
     orderType === "limit"
       ? Math.max(0.01, Math.min(0.99, limitCents / 100))
@@ -461,6 +564,7 @@ export function MarketDetailPageClient({
                 <ClubBadge
                   code={match.home.abbr}
                   name={match.home.shortName || match.home.name}
+                  logo={match.home.logo}
                   sport={match.sport}
                   size={20}
                 />
@@ -470,6 +574,7 @@ export function MarketDetailPageClient({
                 <ClubBadge
                   code={match.away.abbr}
                   name={match.away.shortName || match.away.name}
+                  logo={match.away.logo}
                   sport={match.sport}
                   size={20}
                 />
@@ -866,11 +971,11 @@ export function MarketDetailPageClient({
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[13px] leading-relaxed text-[var(--ink-2)]">
                   <div className="flex items-start gap-2">
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                    <span>{market.resolutionRule}</span>
+                    <span>{cleanResolutionRule}</span>
                   </div>
                   <div className="mt-2 flex items-center gap-1.5 text-[12px] font-medium text-[var(--yes-ink)]">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Settlement: {market.resolutionSource}
+                    Settlement: {cleanResolutionSource}
                   </div>
                 </div>
               </div>
@@ -966,6 +1071,130 @@ export function MarketDetailPageClient({
             <div className="mt-1 text-sm font-bold text-[var(--ink)] tabular-nums">
               Buy {yesPct}¢ · Sell {noPct}¢
             </div>
+          </div>
+        </div>
+
+        {/* Compact Match Momentum & Tactics / Game Plan Visual */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Monochrome + Cobalt SVG Momentum Sparkline & Dominance Bar */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-4 lg:col-span-7">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Activity className="h-3.5 w-3.5 text-[var(--accent)]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                  Match Momentum
+                </span>
+              </div>
+              <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--muted)] tabular-nums">
+                {match?.status === "live" ? `Live · ${match.clock}` : "SPARTA Live"}
+              </span>
+            </div>
+
+            <svg
+              viewBox="0 0 360 64"
+              className="h-16 w-full select-none"
+              role="img"
+              aria-label="Match momentum sparkline"
+            >
+              <line
+                x1="0"
+                x2="360"
+                y1="32"
+                y2="32"
+                stroke="var(--border)"
+                strokeDasharray="3 3"
+              />
+              {momentumBars.map((val, i) => {
+                const delta = val - 0.5;
+                const barH = Math.max(2, Math.round(Math.abs(delta) * 56 * 10) / 10);
+                const x = Math.round((i * (360 / momentumBars.length) + 3) * 10) / 10;
+                const y = delta >= 0 ? Math.round((32 - barH) * 10) / 10 : 32;
+                return (
+                  <rect
+                    key={i}
+                    x={x}
+                    y={y}
+                    width="8"
+                    height={barH}
+                    rx="2"
+                    fill={delta >= 0 ? "var(--accent)" : "var(--ink)"}
+                    fillOpacity={delta >= 0 ? "0.8" : "0.28"}
+                  />
+                );
+              })}
+              <polyline
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                points={momentumBars
+                  .map((val, i) => {
+                    const x = Math.round((i * (360 / momentumBars.length) + 7) * 10) / 10;
+                    const y = Math.round((58 - val * 52) * 10) / 10;
+                    return `${x},${y}`;
+                  })
+                  .join(" ")}
+              />
+            </svg>
+
+            <div className="space-y-1.5 tabular-nums">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-semibold text-[var(--ink)]">
+                  {dominanceMetric.leftLabel} {dominanceMetric.leftPct}%
+                </span>
+                <span className="text-[11px] font-medium text-[var(--muted)]">
+                  {dominanceMetric.label}
+                </span>
+                <span className="font-semibold text-[var(--ink)]">
+                  {dominanceMetric.rightPct}% {dominanceMetric.rightLabel}
+                </span>
+              </div>
+              <div className="flex h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
+                <div
+                  className="h-full bg-[var(--accent)] transition-all duration-500"
+                  style={{ width: `${dominanceMetric.leftPct}%` }}
+                />
+                <div
+                  className="h-full bg-[var(--ink)]/35 transition-all duration-500"
+                  style={{ width: `${dominanceMetric.rightPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Tactics & Game Plan Factors */}
+          <div className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-4 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
+                Tactics &amp; Game Plan
+              </span>
+              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
+                {signal.confidence} Signal
+              </span>
+            </div>
+
+            <ul className="space-y-2 text-[12.5px]">
+              {tacticalFactors.map((f) => (
+                <li
+                  key={f.label}
+                  className="flex items-start justify-between gap-2 border-b border-[var(--border)]/70 pb-1.5 last:border-0 last:pb-0"
+                >
+                  <span className="shrink-0 font-semibold text-[var(--muted)]">{f.label}</span>
+                  <span
+                    className={`text-right font-medium tabular-nums ${
+                      f.accent ? "text-[var(--accent)]" : "text-[var(--ink)]"
+                    }`}
+                  >
+                    {f.detail}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="text-[12px] leading-relaxed text-[var(--muted)]">
+              {signal.summary}
+            </p>
           </div>
         </div>
 
