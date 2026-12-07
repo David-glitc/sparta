@@ -10,29 +10,45 @@ export const SPARTA_DEVNET_USDC_MINT =
   process.env.NEXT_PUBLIC_SPARTA_DEVNET_USDC_MINT ||
   "FTLkSVfSJoon2tYyCym7ejUNEHw7yceySJm2rD77haEP";
 
-const DEVNET_RPC_URL =
-  process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com";
+function getDevnetRpcEndpoints(): string[] {
+  const derived: string[] = [];
+  if (process.env.SOLANA_DEVNET_RPC?.trim()) {
+    derived.push(process.env.SOLANA_DEVNET_RPC.trim());
+  }
+  for (const raw of [process.env.SOLANA_RPC_PRIMARY, process.env.SOLANA_RPC_FALLBACK]) {
+    if (raw && raw.includes("solana-mainnet")) {
+      derived.push(raw.replace("solana-mainnet", "solana-devnet").trim());
+    }
+  }
+  derived.push("https://api.devnet.solana.com");
+  return derived;
+}
 
 async function devnetRpcCall<T = unknown>(
   method: string,
   params: unknown[]
 ): Promise<T | null> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(DEVNET_RPC_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { result?: T; error?: unknown };
-    return data.error ? null : (data.result as T);
-  } catch {
-    return null;
+  for (const url of getDevnetRpcEndpoints()) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = (await res.json()) as { result?: T; error?: unknown };
+      if (!data.error && data.result !== undefined) {
+        return data.result as T;
+      }
+    } catch {
+      continue;
+    }
   }
+  return null;
 }
 
 let rrIndex = 0;
