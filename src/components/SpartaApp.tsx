@@ -118,17 +118,6 @@ function timeAgo(iso: string): string {
 }
 
 const SOL_PRICE_FALLBACK = 185;
-const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
-useEffect(() => {
-  let active = true;
-  (async () => {
-    const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-    if (active) setSolPriceUsd(price);
-  })();
-  return () => {
-    active = false;
-  };
-}, []);
 
 // Background photo per sport for the feed spotlight (files in public/sports). "esports" holds UFC fights.
 const HERO_IMAGE: Record<string, string> = { football: "football", basketball: "basketball", tennis: "tennis", motorsport: "racing", esports: "ufc" };
@@ -141,6 +130,21 @@ export function SpartaApp({
   initialFeed?: FeedPayload | null;
 }) {
   const [tab, setTab] = useState<AppTab>(initialTab);
+  const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
+        if (active && price > 0) setSolPriceUsd(price);
+      } catch {
+        // fallback stays SOL_PRICE_FALLBACK
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);

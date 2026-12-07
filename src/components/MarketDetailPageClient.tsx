@@ -26,17 +26,6 @@ interface TapeEvent {
 }
 
 const SOL_PRICE_FALLBACK = 185;
-const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
-useEffect(() => {
-  let active = true;
-  (async () => {
-    const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-    if (active) setSolPriceUsd(price);
-  })();
-  return () => {
-    active = false;
-  };
-}, []);
 function buildSeries(market: Market, timeframe: "1H" | "6H" | "24H" | "ALL"): number[] {
   const base =
     market.sparkline.length > 3 ? market.sparkline : [0.44, 0.48, 0.51, 0.55, market.yesPrice];
@@ -106,6 +95,21 @@ export function MarketDetailPageClient({
   const { authenticated: privyAuthenticated, user: privyUser, login: privyLogin } = usePrivy();
   const { wallets: privyWallets } = useWallets();
   const [market, setMarket] = useState<Market>(initialMarket);
+  const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
+        if (active && price > 0) setSolPriceUsd(price);
+      } catch {
+        // fallback stays SOL_PRICE_FALLBACK
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
   const [usdcBalance, setUsdcBalance] = useState<number>(0);
   const [heldShares, setHeldShares] = useState<{ yes: number; no: number }>({ yes: 0, no: 0 });
   const [depositOpen, setDepositOpen] = useState(false);
@@ -512,6 +516,7 @@ export function MarketDetailPageClient({
               handlePlaceOrder={handlePlaceOrder}
               venue={market.venue}
               heldShares={heldShares}
+              solPriceUsd={solPriceUsd}
             />
           </div>
 
@@ -896,6 +901,7 @@ export function MarketDetailPageClient({
             handlePlaceOrder={handlePlaceOrder}
             venue={market.venue}
             heldShares={heldShares}
+            solPriceUsd={solPriceUsd}
           />
         </aside>
       </div>
@@ -1124,6 +1130,7 @@ function TradeTicketCard({
   handlePlaceOrder,
   venue,
   heldShares,
+  solPriceUsd = SOL_PRICE_FALLBACK,
 }: {
   tradeSide: "buy" | "sell";
   setTradeSide: (v: "buy" | "sell") => void;
@@ -1145,6 +1152,7 @@ function TradeTicketCard({
   handlePlaceOrder: () => void;
   venue: string;
   heldShares: { yes: number; no: number };
+  solPriceUsd?: number;
 }) {
   return (
     <section className="gloss-card squircle-lg space-y-4 p-4 sm:p-5">
