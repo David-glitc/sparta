@@ -423,7 +423,7 @@ export async function fetchLiveSportsMatches(): Promise<Match[]> {
         if (!res.ok) return [];
         const json = (await res.json()) as { events?: EspnEvent[] };
         return (json.events ?? [])
-          .slice(0, 5)
+          .slice(0, 10)
           .map((e) => mapEspnEvent(e, cfg.sport, cfg.league, cfg.slug))
           .filter((m): m is Match => m !== null);
       } catch {
@@ -433,11 +433,8 @@ export async function fetchLiveSportsMatches(): Promise<Match[]> {
   );
 
   const liveFetched = results.flat();
-  // Always keep our flagship live demo matches at top if no live ESPN match is in-play right now
-  const hasLiveEspn = liveFetched.some((m) => m.status === "live");
-  const combined = hasLiveEspn
-    ? [...liveFetched, ...SEEDED_MATCHES.slice(0, 2)]
-    : [...SEEDED_MATCHES.slice(0, 2), ...liveFetched, ...SEEDED_MATCHES.slice(2)];
+  // Pure live ESPN fixtures only — never mix fake seeded matches when live ESPN data is available
+  const combined = liveFetched.length > 0 ? liveFetched : [];
 
   // Sort: live first, then upcoming, then final
   const order = { live: 0, upcoming: 1, final: 2 };

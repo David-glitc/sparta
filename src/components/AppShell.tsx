@@ -43,7 +43,7 @@ const NotificationsDrawer = dynamic(
 
 const NAV_ITEMS = [
   { id: "feed", label: "Feed", href: "/app", icon: Compass },
-  { id: "matches", label: "Matches", href: "/app?tab=matches", icon: Radio },
+  { id: "matches", label: "Live Now", href: "/app?tab=matches", icon: Radio },
   { id: "leaderboard", label: "Leaderboard", href: "/app?tab=leaderboard", icon: Trophy },
   { id: "create", label: "Create", href: "/app?tab=create", icon: Flame },
   { id: "portfolio", label: "Portfolio", href: "/app?tab=portfolio", icon: Wallet },
@@ -449,7 +449,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           <div className="gloss-card squircle-lg animate-fill-pop mb-1 w-48 space-y-1 p-2 shadow-2xl">
             {[
               { id: "feed", href: "/app", icon: Compass, label: "Feed" },
-              { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Matches" },
+              { id: "matches", href: "/app?tab=matches", icon: Radio, label: "Live Now" },
               { id: "leaderboard", href: "/app?tab=leaderboard", icon: Trophy, label: "Leaderboard" },
               { id: "portfolio", href: "/app?tab=portfolio", icon: Wallet, label: "Portfolio" },
               { id: "profile", href: "/app/profile", icon: User, label: "My Profile" },

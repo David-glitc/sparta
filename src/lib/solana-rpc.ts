@@ -6,6 +6,35 @@
 export const SOLANA_MAINNET_USDC_MINT =
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
+export const SPARTA_DEVNET_USDC_MINT =
+  process.env.NEXT_PUBLIC_SPARTA_DEVNET_USDC_MINT ||
+  "FTLkSVfSJoon2tYyCym7ejUNEHw7yceySJm2rD77haEP";
+
+const DEVNET_RPC_URL =
+  process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com";
+
+async function devnetRpcCall<T = unknown>(
+  method: string,
+  params: unknown[]
+): Promise<T | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(DEVNET_RPC_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = (await res.json()) as { result?: T; error?: unknown };
+    return data.error ? null : (data.result as T);
+  } catch {
+    return null;
+  }
+}
+
 let rrIndex = 0;
 
 function getRpcEndpoints(): string[] {
@@ -69,9 +98,13 @@ export async function solanaRpcCall<T = unknown>(
 
 export interface LiveWalletSnapshot {
   address: string;
-  cluster: "mainnet-beta";
+  cluster: "devnet" | "mainnet-beta";
   solBalance: number;
   usdcBalance: number;
+  devnetSolBalance?: number;
+  devnetUsdcBalance?: number;
+  mainnetSolBalance?: number;
+  mainnetUsdcBalance?: number;
   recentSignatures: Array<{
     signature: string;
     slot: number;
@@ -85,11 +118,38 @@ export interface LiveWalletSnapshot {
 export async function fetchLiveSolanaWallet(
   address: string
 ): Promise<LiveWalletSnapshot> {
-  const [balRes, usdcRes, sigRes] = await Promise.all([
-    solanaRpcCall<{ value: number }>("getBalance", [
+  const [devBal, devUsdc, devSigs, mainBalRes, mainUsdcRes] = await Promise.all([
+    devnetRpcCall<{ value: number }>("getBalance", [
       address,
       { commitment: "confirmed" },
     ]),
+    devnetRpcCall<{
+      value: Array<{
+        account?: {
+          data?: {
+            parsed?: {
+              info?: { tokenAmount?: { uiAmount?: number | null } };
+            };
+          };
+        };
+      }>;
+    }>("getTokenAccountsByOwner", [
+      address,
+      { mint: SPARTA_DEVNET_USDC_MINT },
+      { encoding: "jsonParsed", commitment: "confirmed" },
+    ]),
+    devnetRpcCall<
+      Array<{
+        signature: string;
+        slot: number;
+        blockTime: number | null;
+        err: unknown;
+      }>
+    >("getSignaturesForAddress", [address, { limit: 8 }]),
+    solanaRpcCall<{ value: number }>("getBalance", [
+      address,
+      { commitment: "confirmed" },
+    ]).catch(() => ({ result: { value: 0 }, endpointIndex: 0 })),
     solanaRpcCall<{
       value: Array<{
         account?: {
@@ -104,36 +164,32 @@ export async function fetchLiveSolanaWallet(
       address,
       { mint: SOLANA_MAINNET_USDC_MINT },
       { encoding: "jsonParsed", commitment: "confirmed" },
-    ]),
-    solanaRpcCall<
-      Array<{
-        signature: string;
-        slot: number;
-        blockTime: number | null;
-        err: unknown;
-      }>
-    >("getSignaturesForAddress", [address, { limit: 8 }]),
+    ]).catch(() => ({ result: { value: [] }, endpointIndex: 0 })),
   ]);
 
-  const lamports = balRes.result?.value ?? 0;
-  const solBalance = Number((lamports / 1_000_000_000).toFixed(4));
-  const usdcAccounts = usdcRes.result?.value ?? [];
-  const usdcBalance = Number(
-    usdcAccounts
-      .reduce(
-        (sum, acc) =>
-          sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0),
-        0
-      )
+  const devnetSolBalance = Number(((devBal?.value ?? 0) / 1_000_000_000).toFixed(4));
+  const devnetUsdcBalance = Number(
+    (devUsdc?.value ?? [])
+      .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
+      .toFixed(2)
+  );
+  const mainnetSolBalance = Number(((mainBalRes.result?.value ?? 0) / 1_000_000_000).toFixed(4));
+  const mainnetUsdcBalance = Number(
+    (mainUsdcRes.result?.value ?? [])
+      .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
       .toFixed(2)
   );
 
   return {
     address,
-    cluster: "mainnet-beta",
-    solBalance,
-    usdcBalance,
-    recentSignatures: (sigRes.result ?? []).slice(0, 8),
+    cluster: "devnet",
+    solBalance: devnetSolBalance > 0 ? devnetSolBalance : mainnetSolBalance,
+    usdcBalance: Number((devnetUsdcBalance + mainnetUsdcBalance).toFixed(2)),
+    devnetSolBalance,
+    devnetUsdcBalance,
+    mainnetSolBalance,
+    mainnetUsdcBalance,
+    recentSignatures: (devSigs ?? []).slice(0, 8),
     rpcHealthy: true,
     updatedAt: new Date().toISOString(),
   };

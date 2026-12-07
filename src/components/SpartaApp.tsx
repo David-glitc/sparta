@@ -34,6 +34,7 @@ import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
 import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
+import { LiveEventsHub } from "./LiveEventsHub";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -1891,171 +1892,39 @@ export function SpartaApp({
               accruals={feed?.accruals ?? []}
             />
           ) : tab === "matches" ? (
-            <div className="space-y-4">
-              {/* Live Matches Sport Filter Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] sm:text-2xl">
-                  Live &amp; Match-Day Board
-                </h1>
-                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-                  {(
-                    [
-                      { id: "all", label: "All" },
-                      { id: "football", label: "Football" },
-                      { id: "basketball", label: "NBA" },
-                      { id: "motorsport", label: "F1" },
-                      { id: "tennis", label: "Tennis" },
-                      { id: "esports", label: "UFC" },
-                    ] as const
-                  ).map((sp) => (
-                    <button
-                      key={sp.id}
-                      type="button"
-                      onClick={() => {
-                        playClickSound();
-                        setSportFilter(sp.id);
-                      }}
-                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition ${
-                        sportFilter === sp.id
-                          ? "bg-[var(--accent)] text-white"
-                          : "bg-[var(--surface)] text-[var(--ink-2)]"
-                      }`}
-                    >
-                      {sp.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Grouped Live Now / Upcoming (72h) / Recent Results (72h) */}
-              {(
-                [
-                  { key: "live", label: "Live Now" },
-                  { key: "upcoming", label: "Upcoming · Next 72h" },
-                  { key: "final", label: "Recent Summaries · Past 72h" },
-                ] as const
-              ).map((group) => {
-                const items = (feed?.matches ?? []).filter(
-                  (m) =>
-                    m.status === group.key &&
-                    (sportFilter === "all" || m.sport === sportFilter)
-                );
-                if (items.length === 0) return null;
-
-                return (
-                  <div key={group.key} className="space-y-2.5">
-                    <div className="flex items-center gap-2 px-1 text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
-                      {group.key === "live" && (
-                        <span className="live-dot h-2 w-2 rounded-full bg-[var(--live)]" />
-                      )}
-                      <span>
-                        {group.label} ({items.length})
-                      </span>
-                    </div>
-
-                    <div className="space-y-2.5">
-                      {items.map((m) => {
-                        // Only this match's own market. Falling back to another market would place a bet on a different game.
-                        const linkedMarket = (feed?.markets ?? []).find((mk) => mk.matchId === m.id);
-
-                        return (
-                          <div
-                            key={m.id}
-                            className="gloss-card squircle-lg p-4 transition hover:-translate-y-[1px]"
-                          >
-                            <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                              <span className="truncate text-[var(--muted)]">{m.league}</span>
-                              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-                                <span
-                                  className={
-                                    m.status === "live"
-                                      ? "inline-flex items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 text-[var(--live)] tabular-nums"
-                                      : "text-[var(--muted)]"
-                                  }
-                                >
-                                  {m.status === "live" ? m.clock : m.clock.slice(0, 18)}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedMatch(m)}
-                                  className="rounded-full bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent-soft)]"
-                                >
-                                  Stats
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="mt-3 flex items-center justify-between gap-2">
-                              <ClubBadge
-                                code={m.home.abbr}
-                                name={m.home.shortName || m.home.name}
-                                sport={m.sport}
-                                size={18}
-                              />
-                              <span className="shrink-0 whitespace-nowrap rounded-xl bg-[var(--surface-2)] px-3 py-1 text-sm font-extrabold text-[var(--ink)] tabular-nums sm:text-base">
-                                {formatMatchScoreBadge(m)}
-                              </span>
-                              <ClubBadge
-                                code={m.away.abbr}
-                                name={m.away.shortName || m.away.name}
-                                sport={m.sport}
-                                size={18}
-                              />
-                            </div>
-
-                            {/* Recent Summary Headline if Final */}
-                            {m.status === "final" && m.events[0] && (
-                              <p className="mt-2.5 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-xs font-medium text-[var(--ink-2)]">
-                                {m.events[0].headline}
-                              </p>
-                            )}
-
-                            {/* Show the game's own market as it really is: its question, then Yes and No at their
-                                real prices. Matches used to show invented draw and away prices here. */}
-                            {linkedMarket && m.status !== "final" && (
-                              <div className="mt-3">
-                                <Link
-                                  href={`/app/market/${encodeURIComponent(linkedMarket.id)}`}
-                                  className="line-clamp-2 text-[14px] font-medium leading-snug text-[var(--ink)] hover:underline"
-                                >
-                                  {linkedMarket.question}
-                                </Link>
-                                <div className="mt-2 grid grid-cols-2 gap-2">
-                                  <OutcomeButton
-                                    side="yes"
-                                    size="sm"
-                                    priceCents={Math.round(linkedMarket.yesPrice * 100)}
-                                    onClick={() => executeOneClickOrder(linkedMarket, "yes")}
-                                  />
-                                  <OutcomeButton
-                                    side="no"
-                                    size="sm"
-                                    priceCents={Math.round(linkedMarket.noPrice * 100)}
-                                    onClick={() => executeOneClickOrder(linkedMarket, "no")}
-                                  />
-                                </div>
-                              </div>
-                            )}
-                            {!linkedMarket && m.status !== "final" && (
-                              <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
-                                <span className="min-w-0">No market yet</span>
-                                <Link
-                                  href="/app?tab=create"
-                                  className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border)] px-3 font-semibold text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
-                                >
-                                  <Plus className="h-3.5 w-3.5" />
-                                  Launch a market
-                                </Link>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <LiveEventsHub
+              matches={feed?.matches ?? []}
+              markets={feed?.markets ?? []}
+              defaultStakeUsd={defaultStakeUsd}
+              onQuickTrade={(mk, side) => void executeOneClickOrder(mk, side)}
+              onOpenMatchDrawer={(m) => setSelectedMatch(m)}
+              onLaunchPmAmm={async (mk) => {
+                try {
+                  const res = await fetch("/api/pmamm/launch", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      sourceMarketId: mk.id,
+                      sport: mk.sport,
+                      league: mk.league,
+                      question: mk.question,
+                      yesPrice: mk.yesPrice,
+                      creatorHandle: user?.handle || "sparta_trader",
+                      creatorWallet: user?.walletAddress,
+                      oracleAdapter: "ESPN Official Box Score",
+                      closeAt: mk.closeAt,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.market?.id) {
+                    showToast("Launched on SPARTA pm-AMM (+150 pts)", "Opening Devnet pool...", "yes");
+                    window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
+                  }
+                } catch {
+                  showToast("Launch failed", "Please try again", "gold");
+                }
+              }}
+            />
           ) : tab === "create" ? (
             <CreateMarketFlow
               initialQuestion={createQuestion}
