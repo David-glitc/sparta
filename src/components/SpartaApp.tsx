@@ -311,13 +311,17 @@ export function SpartaApp({
       return;
     }
     const addr = user.walletAddress;
-    fetch(`/api/solana?address=${encodeURIComponent(addr)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.ok && d.wallet) {
-          setUserBalanceUsd(d.wallet.usdcBalance);
-          setUserSolBalance(d.wallet.solBalance ?? 0);
-        }
+    Promise.all([
+      fetch(`/api/solana?address=${encodeURIComponent(addr)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(addr)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([solData, faucetData]) => {
+        const mainnetUsdc = solData?.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
+        const mainnetSol = solData?.ok && solData.wallet ? Number(solData.wallet.solBalance) || 0 : 0;
+        const betaUsdc = faucetData?.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
+        const betaSol = faucetData?.ok && faucetData.claimed ? Number(faucetData.solDripped) || 0 : 0;
+        setUserBalanceUsd(Number((mainnetUsdc + betaUsdc).toFixed(2)));
+        setUserSolBalance(Number((mainnetSol + betaSol).toFixed(4)));
       })
       .catch(() => {});
 
@@ -669,8 +673,8 @@ export function SpartaApp({
         `Closed ${pos.outcome.toUpperCase()} (${pos.shares.toFixed(1)} shares) at market`,
         "yes"
       );
-    } catch {
-      showToast("Cash out failed", "Please try again", "gold");
+    } catch (err) {
+      showToast("Cash out failed", err instanceof Error ? err.message : "Please try again", "gold");
     }
   };
 
@@ -1510,6 +1514,46 @@ export function SpartaApp({
                                           ? "Polymarket"
                                           : "pm-AMM"}
                                     </span>
+                                    {mk.venue === "polymarket" && (
+                                      <button
+                                        type="button"
+                                        onClick={async (e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          playClickSound();
+                                          try {
+                                            const res = await fetch("/api/pmamm/launch", {
+                                              method: "POST",
+                                              headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({
+                                                sourceMarketId: mk.id,
+                                                sport: mk.sport,
+                                                league: mk.league,
+                                                question: mk.question,
+                                                yesPrice: mk.yesPrice,
+                                                creatorHandle: user?.handle || "sparta_trader",
+                                                creatorWallet: user?.walletAddress,
+                                              }),
+                                            });
+                                            const data = await res.json();
+                                            if (res.ok && data.market?.id) {
+                                              showToast(
+                                                "Launched on SPARTA pm-AMM",
+                                                "Opening Devnet pool...",
+                                                "yes"
+                                              );
+                                              window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
+                                            }
+                                          } catch {
+                                            showToast("Launch failed", "Please try again", "gold");
+                                          }
+                                        }}
+                                        className="rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                                        title="Launch this market on SPARTA Solana Devnet pm-AMM"
+                                      >
+                                        Launch pm-AMM
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => setSelectedMarketDetail(mk)}
@@ -2198,7 +2242,7 @@ export function SpartaApp({
                         No open positions yet
                       </p>
                       <p className="mt-1 text-xs text-[#6C778C] dark:text-[#7E879E]">
-                        Fund your Solana wallet with USDC or explore live World.xyz &amp; pm-AMM markets.
+                        Fund your Solana wallet with USDC or explore live World, Polymarket &amp; pm-AMM markets.
                       </p>
                       <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                         <button

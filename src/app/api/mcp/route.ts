@@ -610,10 +610,12 @@ async function executeTool(
           creator_handle: string;
           creator_fee_usd: number;
           wallet_address: string | null;
+          side?: string | null;
           created_at: string;
         }>(
+          // SELECT * so a database without d1/orders-side.sql (no side column) still answers.
           stmt(
-            `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, creator_fee_usd, wallet_address, created_at
+            `SELECT *
              FROM sparta_orders
              WHERE wallet_address = ?
              ORDER BY created_at DESC
@@ -634,6 +636,7 @@ async function executeTool(
             marketQuestion: mk?.question ?? r.market_id,
             sport: mk?.sport ?? "football",
             outcome: r.outcome,
+            side: r.side === "sell" ? "sell" : "buy",
             amountUsd: Number(r.amount_usd),
             shares: Number(r.shares),
             avgPrice: Number(r.avg_price),
@@ -1040,6 +1043,7 @@ async function executeTool(
         creatorHandle: receipt.creatorHandle,
         creatorFeeUsd: receipt.fees.creatorUsd,
         walletAddress: row.wallet_address,
+        side: receipt.side,
         createdAt: receipt.createdAt,
       });
 

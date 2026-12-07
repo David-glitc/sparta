@@ -81,6 +81,28 @@ export function OnboardingModal({
   // Step 3 QR & save state
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [faucetLoading, setFaucetLoading] = useState(false);
+  const [faucetClaimed, setFaucetClaimed] = useState(false);
+
+  const handleClaimDevnetFaucet = async () => {
+    if (!walletAddress || faucetLoading || faucetClaimed) return;
+    setFaucetLoading(true);
+    try {
+      const res = await fetch("/api/devnet/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ walletAddress }),
+      });
+      if (res.ok) {
+        playFillSound();
+        setFaucetClaimed(true);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setFaucetLoading(false);
+    }
+  };
   const [saving, setSaving] = useState(false);
 
   const titleId = useId();
@@ -657,6 +679,22 @@ export function OnboardingModal({
                       {copied ? "Copied" : "Copy"}
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    disabled={faucetLoading || faucetClaimed}
+                    onClick={() => void handleClaimDevnetFaucet()}
+                    className={`mt-3 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold transition ${
+                      faucetClaimed
+                        ? "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                        : "bg-[var(--accent)] text-white hover:brightness-110"
+                    }`}
+                  >
+                    {faucetClaimed
+                      ? "Claimed 0.2 Devnet SOL + $1,000 Beta USDC"
+                      : faucetLoading
+                        ? "Dripping Devnet Beta Funds..."
+                        : "Claim 0.2 Devnet SOL + $1,000 Beta USDC (pm-AMM Beta)"}
+                  </button>
                 </div>
               ) : (
                 <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-center text-xs text-[var(--muted)]">

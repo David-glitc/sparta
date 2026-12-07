@@ -123,12 +123,14 @@ export function MarketDetailPageClient({
       setHeldShares({ yes: 0, no: 0 });
       return;
     }
-    fetch(`/api/solana?address=${encodeURIComponent(walletAddress)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.ok && d.wallet) {
-          setUsdcBalance(Number(d.wallet.usdcBalance) || 0);
-        }
+    Promise.all([
+      fetch(`/api/solana?address=${encodeURIComponent(walletAddress)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([solData, faucetData]) => {
+        const mainnetUsdc = solData?.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
+        const betaUsdc = faucetData?.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
+        setUsdcBalance(Number((mainnetUsdc + betaUsdc).toFixed(2)));
       })
       .catch(() => {});
 
@@ -347,9 +349,9 @@ export function MarketDetailPageClient({
         `${tradeSide === "buy" ? "Bought" : "Sold"} ${outcome.toUpperCase()} @ ${filledCents}¢ · ${Number(data.shares).toFixed(1)} shares`
       );
       setTimeout(() => setToast(null), 3200);
-    } catch {
-      setToast("Order could not fill");
-      setTimeout(() => setToast(null), 2800);
+    } catch (err) {
+      setToast(err instanceof Error && err.message ? err.message : "Order could not fill");
+      setTimeout(() => setToast(null), 4200);
     } finally {
       setSubmitting(false);
     }
@@ -372,6 +374,40 @@ export function MarketDetailPageClient({
           <span className="truncate text-[13px] text-[var(--muted)]">{market.league}</span>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-[13px] font-medium text-[var(--yes-ink)]">
+          {market.venue === "polymarket" && (
+            <button
+              type="button"
+              onClick={async () => {
+                playClickSound();
+                try {
+                  const res = await fetch("/api/pmamm/launch", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      sourceMarketId: market.id,
+                      sport: market.sport,
+                      league: market.league,
+                      question: market.question,
+                      yesPrice: market.yesPrice,
+                      creatorHandle: currentHandle(),
+                      creatorWallet: walletAddress,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (res.ok && data.market?.id) {
+                    window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
+                  }
+                } catch {
+                  setToast("Could not launch pm-AMM pool");
+                  setTimeout(() => setToast(null), 3000);
+                }
+              }}
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-[12px] font-bold text-white transition hover:brightness-110"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Launch on pm-AMM
+            </button>
+          )}
           {market.venue === "world" ? (
             <WorldIcon size={16} />
           ) : market.venue === "polymarket" ? (
@@ -680,11 +716,16 @@ export function MarketDetailPageClient({
                   <div className="space-y-3 tabular-nums">
                     {(
                       [
-                        { label: "Possession", home: match.stats.homePossession ?? 54, away: match.stats.awayPossession ?? 46, fmt: (v: number) => `${v}%` },
-                        { label: "Expected goals", home: match.stats.homeXg ?? 2.14, away: match.stats.awayXg ?? 1.18, fmt: (v: number) => v.toFixed(2) },
-                        { label: "Shots on target", home: match.stats.homeShotsOnTarget ?? 7, away: match.stats.awayShotsOnTarget ?? 3, fmt: (v: number) => String(v) },
+                        { label: "Possession", home: match.stats.homePossession, away: match.stats.awayPossession, fmt: (v: number) => `${v}%` },
+                        { label: "Expected goals", home: match.stats.homeXg, away: match.stats.awayXg, fmt: (v: number) => v.toFixed(2) },
+                        { label: "Shots on target", home: match.stats.homeShotsOnTarget, away: match.stats.awayShotsOnTarget, fmt: (v: number) => String(v) },
                       ]
-                    ).map((st) => {
+                    )
+                      // Only real numbers: a stat the feed did not send is left out, never filled with a made-up value.
+                      .filter((st): st is { label: string; home: number; away: number; fmt: (v: number) => string } =>
+                        typeof st.home === "number" && typeof st.away === "number"
+                      )
+                      .map((st) => {
                       const total = st.home + st.away || 1;
                       return (
                         <div key={st.label}>

@@ -1,4 +1,5 @@
 import { getSpartaState } from "@/lib/store";
+import { getDb, stmt } from "@/server/db";
 import type { Market, Match, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
 
 interface GammaMarket {
@@ -230,16 +231,93 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
   }
 }
 
+export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    const rows = await db.all<{
+      id: string;
+      sport: string;
+      league: string;
+      question: string;
+      yes_price: number;
+      liquidity_usd: number;
+      creator_handle: string;
+      program_id: string;
+      created_at: string;
+    }>(
+      stmt(
+        `SELECT id, sport, league, question, yes_price, liquidity_usd, creator_handle, program_id, created_at
+         FROM sparta_pmamm_markets
+         ORDER BY created_at DESC
+         LIMIT 20`
+      )
+    );
+    return rows.map((r) => {
+      const y = Math.min(0.95, Math.max(0.05, Number(r.yes_price) || 0.5));
+      const liq = Math.max(500, Number(r.liquidity_usd) || 5000);
+      return {
+        id: r.id,
+        venue: "pm-amm",
+        chain: "solana",
+        sport: (r.sport as Exclude<SportKey, "all">) || "football",
+        league: r.league || "SPARTA pm-AMM",
+        question: r.question,
+        resolutionRule: "Resolves on Solana Devnet via SPARTA pm-AMM against official league results.",
+        resolutionSource: "SPARTA pm-AMM (Solana Devnet)",
+        yesPrice: Number(y.toFixed(2)),
+        noPrice: Number((1 - y).toFixed(2)),
+        priceChange24h: 0,
+        volume24h: 0,
+        totalVolume: 0,
+        liquidity: liq,
+        openInterest: 0,
+        closeAt: new Date(Date.now() + 86400_000 * 3).toISOString(),
+        createdAt: r.created_at,
+        status: "open",
+        sparkline: [y, y, y, y, y],
+        creatorHandle: r.creator_handle || "sparta_trader",
+        creatorTier: "Verified",
+        creatorFeeBps: 10,
+        takerFeeBps: 50,
+        pmAmm: {
+          programId: r.program_id || "EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV",
+          isDynamic: true,
+          liquidityL: Math.round(liq * 0.6),
+          initialL: Math.round(liq * 0.6),
+          yesReserve: Math.round(liq * 0.5),
+          noReserve: Math.round(liq * 0.5),
+          collateralReserve: liq,
+          feeBps: 50,
+          phase: "trading",
+          onChain: true,
+        },
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 export async function getAllLiveMarkets(): Promise<Market[]> {
-  const poly = await fetchLivePolymarketSportsMarkets();
-  if (poly.length > 0) {
-    return poly;
+  const [launched, poly] = await Promise.all([
+    fetchLaunchedPmAmmMarkets(),
+    fetchLivePolymarketSportsMarkets(),
+  ]);
+  const combined = [...launched, ...poly];
+  if (combined.length > 0) {
+    return combined;
   }
   return getSpartaState().markets;
 }
 
 export async function findLiveMarketById(id: string): Promise<Market | undefined> {
-  const poly = await fetchLivePolymarketSportsMarkets();
+  const [launched, poly] = await Promise.all([
+    fetchLaunchedPmAmmMarkets(),
+    fetchLivePolymarketSportsMarkets(),
+  ]);
+  const fromLaunched = launched.find((m) => m.id === id);
+  if (fromLaunched) return fromLaunched;
   const fromPoly = poly.find((m) => m.id === id);
   if (fromPoly) return fromPoly;
   return getSpartaState().markets.find((m) => m.id === id);

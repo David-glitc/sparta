@@ -1,0 +1,28 @@
+name: SPARTA Sports Index Ingestion
+
+# Cloudflare Workers cron is capped at 5 crons/account on the Free plan
+# (wrangler.toml [triggers] crons commented out; code: 10072).
+# This workflow runs every 10 minutes to keep D1 sports fixtures/standings fresh
+# via POST https://sparta.kierkegaard.space/api/sports/ingest
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ingest sports index
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -X POST https://sparta.kierkegaard.space/api/sports/ingest \
+            -H "Authorization: Bearer ${{ secrets.SPORTS_INGEST_SECRET }}" \
+            --max-time 60)
+          echo "ingest_status=$STATUS" >> $GITHUB_OUTPUT
+          if [ "$STATUS" != "200" ]; then
+            echo "::error::Sports ingest returned HTTP $STATUS"
+            exit 1
+          fi
