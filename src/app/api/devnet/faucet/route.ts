@@ -9,6 +9,9 @@ const DRIP_SOL_AMOUNT = 0.2;
 const DRIP_SOL_LAMPORTS = 200_000_000;
 const DRIP_BETA_USDC = 1000;
 const PM_AMM_PROGRAM_ID = "EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV";
+const SPARTA_DEVNET_USDC_MINT =
+  process.env.NEXT_PUBLIC_SPARTA_DEVNET_USDC_MINT ||
+  "FTLkSVfSJoon2tYyCym7ejUNEHw7yceySJm2rD77haEP";
 
 async function tryDevnetSolAirdrop(walletAddress: string): Promise<string | null> {
   try {
@@ -44,6 +47,7 @@ export async function GET(req: NextRequest) {
       solDripped: 0,
       network: "solana-devnet",
       programId: PM_AMM_PROGRAM_ID,
+      usdcMint: SPARTA_DEVNET_USDC_MINT,
     });
   }
 
@@ -56,6 +60,7 @@ export async function GET(req: NextRequest) {
       solDripped: 0,
       network: "solana-devnet",
       programId: PM_AMM_PROGRAM_ID,
+      usdcMint: SPARTA_DEVNET_USDC_MINT,
     });
   }
 
@@ -94,6 +99,7 @@ export async function GET(req: NextRequest) {
       claimedAt: row.claimed_at,
       network: "solana-devnet",
       programId: PM_AMM_PROGRAM_ID,
+      usdcMint: SPARTA_DEVNET_USDC_MINT,
     });
   } catch {
     return NextResponse.json({
@@ -103,6 +109,7 @@ export async function GET(req: NextRequest) {
       solDripped: 0,
       network: "solana-devnet",
       programId: PM_AMM_PROGRAM_ID,
+      usdcMint: SPARTA_DEVNET_USDC_MINT,
     });
   }
 }

@@ -346,7 +346,7 @@ export function OnboardingModal({
                 Set up your SPARTA profile
               </h2>
               <p className="mt-1 text-[14px] text-[var(--muted)]">
-                Pre-filled from your connected Privy account. Pick a studio PFP or upload your own photo.
+                Pre-filled from your connected account. Pick a studio PFP or upload your own photo.
               </p>
 
               {/* Avatar Selection + Custom 256x256 JPEG Upload */}
@@ -638,7 +638,7 @@ export function OnboardingModal({
                 Ready for live 1-click trading
               </h2>
               <p className="mt-1 text-[14px] text-[var(--muted)]">
-                Scan or copy your embedded Privy Solana Mainnet address to deposit USDC or SOL — or skip and fund anytime.
+                Scan or copy your embedded Solana address to deposit USDC or SOL — or claim Devnet Beta funds below.
               </p>
 
               {walletAddress ? (

@@ -10,3 +10,4 @@ out/
 .DS_Store
 video/node_modules/
 .dev.vars
+.devnet-wallets.json

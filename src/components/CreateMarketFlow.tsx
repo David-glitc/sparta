@@ -14,6 +14,8 @@ interface CreateMarketFlowProps {
     league: string;
     resolutionRule: string;
     resolutionSource: string;
+    oracleAdapter: string;
+    closeAt: string;
     launchMode: "direct_pool" | "commit_vault";
     initialYesPrice: number;
     seedCollateralUsd: number;
@@ -271,12 +273,18 @@ export function CreateMarketFlow({
     { n: 3, label: "Odds & Launch" },
   ] as const;
 
+  const [oracleAdapter, setOracleAdapter] = useState<string>("ESPN Official Box Score");
+  const [settlementDays, setSettlementDays] = useState<number>(3);
+
   const handleSubmit = async () => {
+    const closeAt = new Date(Date.now() + settlementDays * 86_400_000).toISOString();
     await onPublish({
       question,
       league,
       resolutionRule: rule,
-      resolutionSource: source,
+      resolutionSource: `${oracleAdapter} · SPARTA pm-AMM`,
+      oracleAdapter,
+      closeAt,
       launchMode,
       initialYesPrice: odds / 100,
       seedCollateralUsd: seedUsd,
@@ -643,6 +651,69 @@ export function CreateMarketFlow({
               </div>
             </div>
           )}
+
+          {/* Verified Oracle Adapter & Settlement Window */}
+          <div className="space-y-3 rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] p-4 dark:border-[#232A3E] dark:bg-[#0B0D14]">
+            <div>
+              <div className="text-xs font-extrabold text-[#0C1220] dark:text-white">
+                Verified Oracle Adapter
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[
+                  "ESPN Official Box Score",
+                  "Chainlink Data Streams + CRE",
+                  "UMA Optimistic Oracle",
+                  "Pyth Sports Feed",
+                ].map((adapter) => (
+                  <button
+                    key={adapter}
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      setOracleAdapter(adapter);
+                    }}
+                    className={`rounded-lg border px-3 py-2 text-left text-[11px] font-bold transition ${
+                      oracleAdapter === adapter
+                        ? "border-[#4F7DF3] bg-[#EEF3FE] text-[#1D4ED8] dark:bg-[#17213B] dark:text-white"
+                        : "border-[#D7DDE8] bg-white text-[#3D485C] dark:border-[#232A3E] dark:bg-[#11141E] dark:text-[#A9B3C9]"
+                    }`}
+                  >
+                    {adapter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span className="text-xs font-bold text-[#6C778C] dark:text-[#7E879E]">
+                Clear Settlement Window
+              </span>
+              <div className="flex gap-1.5">
+                {[
+                  { d: 1, label: "24h" },
+                  { d: 3, label: "3 Days" },
+                  { d: 7, label: "7 Days" },
+                  { d: 14, label: "14 Days" },
+                ].map((opt) => (
+                  <button
+                    key={opt.d}
+                    type="button"
+                    onClick={() => {
+                      playClickSound();
+                      setSettlementDays(opt.d);
+                    }}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
+                      settlementDays === opt.d
+                        ? "border-[#0C1220] bg-[#0C1220] text-white dark:border-[#4F7DF3] dark:bg-[#4F7DF3]"
+                        : "border-[#D7DDE8] bg-white text-[#3D485C] dark:border-[#232A3E] dark:bg-[#11141E] dark:text-[#A9B3C9]"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
 
           {/* Pool Volume Fee & Market Maker Zero-Fee Economics Strip */}
           <div className="rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] p-3.5 text-[11px] font-medium text-[#3D485C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9]">

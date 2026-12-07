@@ -244,18 +244,21 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
       liquidity_usd: number;
       creator_handle: string;
       program_id: string;
+      oracle_adapter?: string | null;
+      close_at?: string | null;
       created_at: string;
     }>(
       stmt(
-        `SELECT id, sport, league, question, yes_price, liquidity_usd, creator_handle, program_id, created_at
+        `SELECT id, sport, league, question, yes_price, liquidity_usd, creator_handle, program_id, oracle_adapter, close_at, created_at
          FROM sparta_pmamm_markets
          ORDER BY created_at DESC
-         LIMIT 20`
+         LIMIT 40`
       )
     );
     return rows.map((r) => {
       const y = Math.min(0.95, Math.max(0.05, Number(r.yes_price) || 0.5));
       const liq = Math.max(500, Number(r.liquidity_usd) || 5000);
+      const oracle = r.oracle_adapter || "ESPN Official Box Score";
       return {
         id: r.id,
         venue: "pm-amm",
@@ -263,8 +266,8 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         sport: (r.sport as Exclude<SportKey, "all">) || "football",
         league: r.league || "SPARTA pm-AMM",
         question: r.question,
-        resolutionRule: "Resolves on Solana Devnet via SPARTA pm-AMM against official league results.",
-        resolutionSource: "SPARTA pm-AMM (Solana Devnet)",
+        resolutionRule: `Resolves on Solana Devnet via SPARTA pm-AMM using verified oracle adapter: ${oracle}.`,
+        resolutionSource: `${oracle} · SPARTA pm-AMM`,
         yesPrice: Number(y.toFixed(2)),
         noPrice: Number((1 - y).toFixed(2)),
         priceChange24h: 0,
@@ -272,7 +275,7 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         totalVolume: 0,
         liquidity: liq,
         openInterest: 0,
-        closeAt: new Date(Date.now() + 86400_000 * 3).toISOString(),
+        closeAt: r.close_at || new Date(Date.now() + 86400_000 * 3).toISOString(),
         createdAt: r.created_at,
         status: "open",
         sparkline: [y, y, y, y, y],

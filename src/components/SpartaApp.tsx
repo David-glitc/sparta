@@ -33,6 +33,7 @@ import { OutcomeButton } from "./OutcomeButton";
 import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
 import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
+import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -170,6 +171,15 @@ export function SpartaApp({
   const [depositOpen, setDepositOpen] = useState(false);
   const [liveNews, setLiveNews] = useState<
     Array<{ id: string; sport: string; headline: string; publishedAt: string; url: string }>
+  >([]);
+  const [streakInfo, setStreakInfo] = useState<{
+    currentStreak: number;
+    longestStreak: number;
+    points: number;
+    tier: string;
+  }>({ currentStreak: 0, longestStreak: 0, points: 0, tier: "Initiate" });
+  const [liveNotifs, setLiveNotifs] = useState<
+    Array<{ id: string; title: string; body: string; href?: string; read: boolean; createdAt: string }>
   >([]);
 
   // User & Settings (Live Privy Auth)
@@ -326,6 +336,29 @@ export function SpartaApp({
       .catch(() => {});
 
     void refreshUserOrders(addr);
+
+    fetch(`/api/streaks?wallet=${encodeURIComponent(addr)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok) {
+          setStreakInfo({
+            currentStreak: Number(d.currentStreak) || 0,
+            longestStreak: Number(d.longestStreak) || 0,
+            points: Number(d.points) || 0,
+            tier: d.tier || "Initiate",
+          });
+        }
+      })
+      .catch(() => {});
+
+    fetch(`/api/notifications?wallet=${encodeURIComponent(addr)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.ok && Array.isArray(d.notifications)) {
+          setLiveNotifs(d.notifications);
+        }
+      })
+      .catch(() => {});
   }, [user?.walletAddress, refreshUserOrders]);
 
   // Auto-sync live Privy session into SPARTA user state
@@ -935,7 +968,7 @@ export function SpartaApp({
             <div className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/30 bg-[var(--accent-soft)]/50 px-4 py-3">
               <div className="min-w-0">
                 <div className="text-sm font-extrabold text-[var(--ink)]">
-                  Sign in with Privy to Trade &amp; Post
+                  Sign in with X or Google to Trade &amp; Post
                 </div>
                 <div className="text-xs text-[var(--muted)]">
                   Connect Google, X, Email, or Solana for 1-click USDC trades, tipping &amp; creator markets.
@@ -950,7 +983,7 @@ export function SpartaApp({
                 className="gloss-cta inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold"
               >
                 <Zap className="h-3.5 w-3.5" />
-                Sign in with Privy
+                Sign In / Connect X
               </button>
             </div>
           )}
@@ -1218,6 +1251,40 @@ export function SpartaApp({
                     </span>
                   )}
                 </div>
+              </div>
+
+              {/* Compact Sports Intelligence & Edge Visualization Card */}
+              <SportsAnalyticsCard
+                matches={feed?.matches ?? []}
+                markets={feed?.markets ?? []}
+                onLaunchPmAmm={async (mk) => {
+                  try {
+                    const res = await fetch("/api/pmamm/launch", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        sourceMarketId: mk.id,
+                        sport: mk.sport,
+                        league: mk.league,
+                        question: mk.question,
+                        yesPrice: mk.yesPrice,
+                        creatorHandle: user?.handle || "sparta_trader",
+                        creatorWallet: user?.walletAddress,
+                        oracleAdapter: "ESPN Official Box Score",
+                        closeAt: mk.closeAt,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.market?.id) {
+                      showToast("Launched on SPARTA pm-AMM (+150 pts)", "Opening Devnet pool...", "yes");
+                      window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
+                    }
+                  } catch {
+                    showToast("Launch failed", "Please try again", "gold");
+                  }
+                }}
+              />
+              <div>
               </div>
 
               {/* X-Style Post Composer */}
@@ -1998,36 +2065,57 @@ export function SpartaApp({
                 }
                 setCreatingMarket(true);
                 try {
-                  const res = await fetch("/api/forge", {
+                  const sport = payload.league.toLowerCase().includes("nba")
+                    ? "basketball"
+                    : payload.league.toLowerCase().includes("tennis")
+                      ? "tennis"
+                      : payload.league.toLowerCase().includes("formula")
+                        ? "motorsport"
+                        : payload.league.toLowerCase().includes("ufc") || payload.league.toLowerCase().includes("boxing")
+                          ? "esports"
+                          : "football";
+                  const res = await fetch("/api/pmamm/launch", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                      ...payload,
-                      sport: payload.league.toLowerCase().includes("nba")
-                        ? "basketball"
-                        : payload.league.toLowerCase().includes("tennis")
-                          ? "tennis"
-                          : payload.league.toLowerCase().includes("formula")
-                            ? "motorsport"
-                            : "football",
+                      sport,
+                      league: payload.league,
+                      question: payload.question,
+                      yesPrice: payload.initialYesPrice,
+                      liquidityUsd: Math.max(500, payload.seedCollateralUsd * 10),
                       creatorHandle: user.handle,
-                      isDynamic: true,
-                      commitDurationHours: 2,
+                      creatorWallet: user.walletAddress,
+                      oracleAdapter: payload.oracleAdapter,
+                      closeAt: payload.closeAt,
                     }),
                   });
-                  const created = await res.json();
-                  if (!res.ok) throw new Error(created.error || "Could not create market");
+                  const createdRes = await res.json();
+                  if (!res.ok || !createdRes.market) {
+                    throw new Error(createdRes.error || "Could not launch pm-AMM market");
+                  }
+                  const created = createdRes.market;
+                  if (user.walletAddress) {
+                    fetch("/api/streaks", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        walletAddress: user.walletAddress,
+                        handle: user.handle,
+                        eventType: "launch_market",
+                      }),
+                    }).catch(() => {});
+                  }
                   await fetch("/api/posts", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       authorHandle: user.handle,
                       authorName: user.displayName,
-                      body: `Just launched a live market: "${created.question}" — back YES or NO in 1 click.`,
+                      body: `Launched a live SPARTA pm-AMM pool (${payload.oracleAdapter}): "${created.question}" — earn & trade in 1 click.`,
                       taggedMarketIds: [created.id],
                     }),
                   });
-                  showToast("Market is Live!", "Posted to the feed · You earn 0.1% on every trade", "yes");
+                  showToast("pm-AMM Pool Live! (+150 pts)", "Oracle verified · You earn 0.1% pool fee share", "yes");
                   await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
                   setTab("feed");
                 } finally {
@@ -2330,6 +2418,119 @@ export function SpartaApp({
             </div>
           ) : tab === "rewards" ? (
             <div className="space-y-4">
+              {/* Streaks, SPARTA Points & Daily Check-in */}
+              <div className="gloss-card squircle-lg p-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)]/10 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--accent)]">
+                      <Flame className="h-3.5 w-3.5" /> {streakInfo.tier} · Streaks &amp; Points
+                    </span>
+                    <h2 className="mt-2 text-xl font-extrabold text-[var(--ink)] tabular-nums">
+                      {streakInfo.points.toLocaleString()} SPARTA Points · {streakInfo.currentStreak}-Day Streak
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[var(--muted)]">
+                      Earn points daily from trades (+50), launching pm-AMM pools (+150), follows (+15), and check-ins (+25).
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!user?.walletAddress) {
+                        privyLogin();
+                        return;
+                      }
+                      playClickSound();
+                      const res = await fetch("/api/streaks", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          walletAddress: user.walletAddress,
+                          handle: user.handle,
+                          eventType: "checkin",
+                        }),
+                      });
+                      const d = await res.json();
+                      if (res.ok && d.ok) {
+                        setStreakInfo((prev) => ({
+                          ...prev,
+                          currentStreak: d.currentStreak,
+                          longestStreak: d.longestStreak,
+                          points: d.points,
+                        }));
+                        showToast("Daily Check-In +25 SPARTA Points", `${d.currentStreak}-day streak active`, "yes");
+                      }
+                    }}
+                    className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-extrabold text-white transition hover:brightness-110"
+                  >
+                    Daily Check-In (+25 pts)
+                  </button>
+                </div>
+
+                {/* Coming Soon: Player Cards & Collectable Unlocks */}
+                <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-3">
+                  {[
+                    { name: "Genesis Pitch Striker", req: "500 pts · 3-day streak" },
+                    { name: "Courtside Oracle Card", req: "1,000 pts · 1 pool launched" },
+                    { name: "Paddock Legend Holo", req: "2,500 pts · Top 10% Brier" },
+                  ].map((card) => (
+                    <div
+                      key={card.name}
+                      className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] p-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[var(--ink)]">{card.name}</span>
+                        <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--muted)]">
+                          Coming Soon
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] text-[var(--muted)]">{card.req}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Live Notifications Feed */}
+              {liveNotifs.length > 0 && (
+                <div className="gloss-card squircle-lg space-y-2 p-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                      Live Activity Notifications ({liveNotifs.filter((n) => !n.read).length} unread)
+                    </span>
+                    {user?.walletAddress && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch("/api/notifications", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ action: "mark_read", walletAddress: user.walletAddress }),
+                          });
+                          setLiveNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+                        }}
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline"
+                      >
+                        Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="divide-y divide-[var(--border)]">
+                    {liveNotifs.slice(0, 8).map((n) => (
+                      <div key={n.id} className="flex items-start justify-between gap-2 py-2 text-xs">
+                        <div>
+                          <div className="font-bold text-[var(--ink)]">{n.title}</div>
+                          <div className="text-[var(--muted)]">{n.body}</div>
+                        </div>
+                        {n.href && (
+                          <a href={n.href} className="shrink-0 font-bold text-[var(--accent)] hover:underline">
+                            Open →
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-[#E4E7EC] bg-white p-5 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
                   <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFF4DE] px-2.5 py-1 text-[11px] font-extrabold text-[#B76E00] dark:bg-[#2A200D] dark:text-[#F5B23B]">

@@ -404,7 +404,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => (user ? setAuthOpen(true) : login())}
-              title={user ? `${user.displayName} (@${user.handle})` : "Sign in with Privy"}
+              title={user ? `${user.displayName} (@${user.handle})` : "Sign in with X or Google"}
               className={`gloss-card flex items-center text-left transition ${
                 collapsed
                   ? "h-11 w-11 justify-center rounded-2xl p-0"
@@ -422,7 +422,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 {!collapsed && (
                   <div className="min-w-0">
                     <div className="truncate text-xs font-extrabold text-[var(--ink)]">
-                      {user ? user.displayName : "Sign in with Privy"}
+                      {user ? user.displayName : "Sign In"}
                     </div>
                     <div className="truncate text-[10px] text-[var(--muted)]">
                       {user

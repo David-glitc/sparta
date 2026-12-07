@@ -495,7 +495,7 @@ export function PostDetailClient({
                 <span className="text-[11px] font-medium text-[var(--muted)]">
                   {authenticated
                     ? `Replying as @${activeAuthor.handle}`
-                    : "Sign in with Privy to post a live reply"}
+                    : "Sign in to post a live reply"}
                 </span>
                 <button
                   type="submit"

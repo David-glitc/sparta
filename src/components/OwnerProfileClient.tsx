@@ -291,7 +291,7 @@ export function OwnerProfileClient() {
 
         <section className="gloss-card squircle-lg mx-auto max-w-lg p-8 text-center">
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-            Sign in with Privy to view your Portfolio &amp; Profile
+            Sign in with X or Google to view your Portfolio &amp; Profile
           </h1>
           <p className="mt-2 text-sm text-[var(--muted)]">
             Connect Google, X, Email, or an embedded Solana wallet to track live USDC balances, open positions, rebates, and your public predictor profile.
@@ -304,7 +304,7 @@ export function OwnerProfileClient() {
             }}
             className="gloss-cta mt-6 inline-flex items-center justify-center rounded-full px-6 py-3 text-sm font-extrabold"
           >
-            Sign In with Privy
+            Sign In with X or Google
           </button>
         </section>
       </div>

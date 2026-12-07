@@ -17,11 +17,16 @@ const ESPN_NEWS_FEEDS: Array<{
   sport: LiveSportsNewsItem["sport"];
   url: string;
 }> = [
-  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news?limit=5" },
-  { sport: "NBA", url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=4" },
-  { sport: "Formula 1", url: "https://site.api.espn.com/apis/site/v2/sports/racing/f1/news?limit=3" },
-  { sport: "Tennis", url: "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=3" },
-  { sport: "UFC", url: "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=3" },
+  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news?limit=8" },
+  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/news?limit=6" },
+  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/news?limit=5" },
+  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/news?limit=4" },
+  { sport: "Football", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/news?limit=4" },
+  { sport: "NBA", url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/news?limit=8" },
+  { sport: "Formula 1", url: "https://site.api.espn.com/apis/site/v2/sports/racing/f1/news?limit=6" },
+  { sport: "Tennis", url: "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/news?limit=6" },
+  { sport: "Tennis", url: "https://site.api.espn.com/apis/site/v2/sports/tennis/wta/news?limit=4" },
+  { sport: "UFC", url: "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/news?limit=6" },
 ];
 
 let newsCache: { fetchedAt: number; items: LiveSportsNewsItem[] } | null = null;
@@ -70,6 +75,13 @@ export async function fetchLiveSportsNews(): Promise<LiveSportsNewsItem[]> {
   }
 
   items.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-  newsCache = { fetchedAt: Date.now(), items: items.slice(0, 16) };
+  const seen = new Set<string>();
+  const unique = items.filter((item) => {
+    const key = item.headline.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  newsCache = { fetchedAt: Date.now(), items: unique.slice(0, 40) };
   return newsCache.items;
 }

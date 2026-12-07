@@ -141,14 +141,14 @@ export function DepositModal({
             Fund Your SPARTA Wallet
           </h2>
           <p className="mt-0.5 text-xs text-[var(--muted)]">
-            Send Solana Mainnet USDC or SOL directly to your embedded Privy wallet. Balances sync live on-chain.
+            Send Solana USDC or SOL directly to your SPARTA wallet. Balances sync live on-chain.
           </p>
         </div>
 
         {!walletAddress ? (
           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-5 text-center">
             <p className="text-xs font-bold text-[var(--ink)]">
-              Sign in with Privy to create your Solana wallet
+              Sign in to create your Solana wallet
             </p>
             <p className="mt-1 text-[11px] text-[var(--muted)]">
               Google, X, Email, or Phantom/Solflare — instant Solana deposit address.

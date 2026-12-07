@@ -50,21 +50,28 @@ async function fetchCg<T>(
   key: string,
   params: Record<string, string> = {}
 ): Promise<T> {
-  const url = new URL(`${COINGECKO_BASE}${path}`);
-  url.search = new URLSearchParams(params).toString();
-  const res = await fetch(url.toString(), {
-    headers: {
-      "x-cg-pro-api-key": key,
-      Accept: "application/json",
-    },
-    // Cloudflare Workers runtime supports fetch; 8s budget keeps the route responsive.
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!res.ok) {
+  const qs = new URLSearchParams(params).toString();
+  const attempts: Array<{ base: string; header: string }> = [
+    { base: "https://pro-api.coingecko.com/api/v3", header: "x-cg-pro-api-key" },
+    { base: COINGECKO_BASE, header: "x-cg-demo-api-key" },
+  ];
+  let lastErr = "CoinGecko request failed";
+  for (const attempt of attempts) {
+    const url = `${attempt.base}${path}${qs ? `?${qs}` : ""}`;
+    const res = await fetch(url, {
+      headers: {
+        [attempt.header]: key,
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.ok) {
+      return (await res.json()) as T;
+    }
     const body = await res.text().catch(() => "");
-    throw new Error(`CoinGecko ${path} HTTP ${res.status}${body ? `: ${body.slice(0, 200)}` : ""}`);
+    lastErr = `CoinGecko ${path} HTTP ${res.status}${body ? `: ${body.slice(0, 180)}` : ""}`;
   }
-  return (await res.json()) as T;
+  throw new Error(lastErr);
 }
 
 export const dynamic = "force-dynamic";

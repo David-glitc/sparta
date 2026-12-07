@@ -115,7 +115,7 @@ export function AuthModal({
       const provider = w?.phantom?.solana || w?.solana || w?.solflare;
       if (!provider) {
         setError(
-          "No browser Solana wallet detected. Use 'Continue with Privy' above for an instant embedded Solana wallet."
+          "No browser Solana wallet detected. Use 'Continue with X / Google' above for an instant embedded Solana wallet."
         );
         return;
       }
@@ -180,7 +180,7 @@ export function AuthModal({
           <X className="h-4 w-4" />
         </button>
 
-        <SpartaLogo size={34} subtitle="Powered by Privy" />
+        <SpartaLogo size={34} subtitle="Solana Sports Prediction" />
 
         <h2 className="mt-5 text-2xl font-extrabold tracking-tight text-[var(--ink)]">
           {user ? "Wallet & Account" : "Sign in to SPARTA"}
@@ -195,7 +195,7 @@ export function AuthModal({
             <div className="flex items-center justify-between">
               <span className="font-extrabold text-[var(--ink)]">@{user.handle}</span>
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--yes-ink)]">
-                <Check className="h-3 w-3" /> {authenticated ? "Privy Verified" : "Wallet Connected"}
+                <Check className="h-3 w-3" /> {authenticated ? "Account Verified" : "Wallet Connected"}
               </span>
             </div>
             {user.walletAddress && (
@@ -220,7 +220,7 @@ export function AuthModal({
         >
           <GoogleIcon size={16} />
           <XLogoIcon size={14} />
-          <span>{authenticated ? "Manage Privy Login" : "Continue with Privy"}</span>
+          <span>{authenticated ? "Manage Connected Account" : "Continue with X / Google"}</span>
         </button>
 
         {/* Direct Browser Solana Wallet + Cryptographic Message Signing */}
@@ -245,7 +245,7 @@ export function AuthModal({
         )}
 
         <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs text-[var(--muted)]">
-          <span>Embedded Solana Wallet · Privy</span>
+          <span>Instant Embedded Solana Wallet</span>
           {(user || authenticated) && (
             <button
               type="button"

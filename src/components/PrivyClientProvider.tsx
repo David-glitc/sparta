@@ -20,12 +20,12 @@ export function PrivyClientProvider({
       appId={PRIVY_APP_ID}
       config={{
         appearance: {
-          theme: "dark",
+          theme: "light",
           accentColor: "#2563EB",
           logo: "https://sparta.kierkegaard.space/brand/2-logo-no-bg.png",
           walletChainType: "solana-only",
         },
-        loginMethods: ["google", "twitter", "email", "wallet"],
+        loginMethods: ["twitter", "google", "email", "wallet"],
         embeddedWallets: {
           solana: {
             createOnLogin: "users-without-wallets",

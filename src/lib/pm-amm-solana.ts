@@ -11,6 +11,11 @@ export const PM_AMM_PROGRAM_ID = new PublicKey(
   "EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV"
 );
 
+export const SPARTA_DEVNET_USDC_MINT = new PublicKey(
+  process.env.NEXT_PUBLIC_SPARTA_DEVNET_USDC_MINT ||
+    "FTLkSVfSJoon2tYyCym7ejUNEHw7yceySJm2rD77haEP"
+);
+
 export const USDG_DEVNET_MINT = new PublicKey(
   "4F6PM96JJxngmHnZLBh9n58RH4aTVNWvDs2nuwrT5BP7"
 );
