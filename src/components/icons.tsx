@@ -6,6 +6,7 @@ export type { Icon, IconProps };
 
 export {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
@@ -35,7 +36,10 @@ export {
   Heart,
   Home,
   Info,
+  Key,
   List,
+  Lock,
+  LogOut,
   MapPin,
   MessageCircle,
   Pause,
@@ -54,6 +58,8 @@ export {
   Sliders,
   Star,
   Sun,
+  Terminal,
+  Trash2,
   TrendingDown,
   TrendingUp,
   User,

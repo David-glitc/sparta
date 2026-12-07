@@ -14,6 +14,7 @@ import {
   isValidMarketId,
   isValidSolanaAddress,
   sanitizeUntrustedText,
+  sha256Hex,
   validateLimitOrderParams,
 } from "@/lib/mcp-security";
 import { persistOrderToD1 } from "@/lib/d1";
@@ -36,8 +37,102 @@ const MCP_ENDPOINT = "https://sparta.kierkegaard.space/api/mcp";
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, Authorization",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Accept, Mcp-Session-Id, Authorization, x-sparta-agent-key",
 };
+
+const PUBLIC_TOOLS = [
+  "list_markets",
+  "get_live_odds_consensus",
+  "get_live_fixtures",
+  "get_sports_news",
+  "search_teams_and_athletes",
+  "get_market_full_context",
+  "get_sports_fan_tokens",
+] as const;
+
+const PROTECTED_TOOLS = [
+  "register_agent_user",
+  "prepare_limit_order",
+  "approve_limit_order",
+  "get_user_orders",
+  "get_wallet_balance",
+  "register_market_maker",
+] as const;
+
+const PROTECTED_TOOL_SET = new Set<string>(PROTECTED_TOOLS);
+
+interface McpAuthContext {
+  keyId: string;
+  walletAddress: string;
+  handle: string;
+  scopes: string[];
+}
+
+function extractBearerAgentKey(req: NextRequest): string | null {
+  const authHeader = req.headers.get("authorization")?.trim() ?? "";
+  if (authHeader.toLowerCase().startsWith("bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) return token;
+  }
+  const altHeader = req.headers.get("x-sparta-agent-key")?.trim() ?? "";
+  return altHeader || null;
+}
+
+async function resolveMcpAuth(req: NextRequest): Promise<McpAuthContext | null> {
+  const token = extractBearerAgentKey(req);
+  if (!token || !token.startsWith("sparta_sk_")) {
+    return null;
+  }
+
+  const db = getDb();
+  if (!db) return null;
+
+  try {
+    const keyHash = await sha256Hex(token);
+    const rows = await db.all<{
+      id: string;
+      wallet_address: string;
+      handle: string;
+      scopes: string;
+    }>(
+      stmt(
+        `SELECT id, wallet_address, handle, scopes
+         FROM sparta_mcp_keys
+         WHERE key_hash = ? AND revoked_at IS NULL
+         LIMIT 1`,
+        keyHash
+      )
+    );
+
+    const row = rows[0];
+    if (!row) return null;
+
+    // Fire-and-forget last_used_at audit update
+    const nowIso = new Date().toISOString();
+    void db
+      .batch([
+        stmt(
+          `UPDATE sparta_mcp_keys SET last_used_at = ? WHERE id = ?`,
+          nowIso,
+          row.id
+        ),
+      ])
+      .catch(() => {});
+
+    return {
+      keyId: row.id,
+      walletAddress: row.wallet_address,
+      handle: row.handle.replace(/^@/, ""),
+      scopes: (row.scopes || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+  } catch {
+    return null;
+  }
+}
 
 interface McpToolDefinition {
   name: string;
@@ -329,9 +424,43 @@ function toolError(message: string, details?: Record<string, unknown>) {
 
 async function executeTool(
   name: string,
-  rawArgs: Record<string, unknown> | undefined
+  rawArgs: Record<string, unknown> | undefined,
+  authContext: McpAuthContext | null
 ) {
   const args = rawArgs ?? {};
+
+  if (PROTECTED_TOOL_SET.has(name)) {
+    if (!authContext) {
+      return toolError(
+        "Unauthorized: Valid Bearer Agent API Key required. Generate a scoped key in SPARTA Settings → AI Agent & MCP and pass Authorization: Bearer sparta_sk_..."
+      );
+    }
+
+    const forbiddenMsg = `Forbidden: This Agent API Key is scoped exclusively to @${authContext.handle} (${authContext.walletAddress}) and cannot access or act for another user.`;
+
+    const argWallet =
+      typeof args.walletAddress === "string" ? args.walletAddress.trim() : "";
+    if (argWallet && argWallet !== authContext.walletAddress) {
+      return toolError(forbiddenMsg);
+    }
+
+    const argSolanaPubkey =
+      typeof args.solanaPubkey === "string" ? args.solanaPubkey.trim() : "";
+    if (argSolanaPubkey && argSolanaPubkey !== authContext.walletAddress) {
+      return toolError(forbiddenMsg);
+    }
+
+    const argHandle =
+      typeof args.handle === "string"
+        ? args.handle.trim().replace(/^@/, "").toLowerCase()
+        : "";
+    if (
+      argHandle &&
+      argHandle !== authContext.handle.trim().replace(/^@/, "").toLowerCase()
+    ) {
+      return toolError(forbiddenMsg);
+    }
+  }
 
   switch (name) {
     case "list_markets": {
@@ -562,8 +691,7 @@ async function executeTool(
     }
 
     case "get_wallet_balance": {
-      const walletAddress =
-        typeof args.walletAddress === "string" ? args.walletAddress.trim() : "";
+      const walletAddress = authContext!.walletAddress;
       if (!isValidSolanaAddress(walletAddress)) {
         return toolError(
           "Invalid walletAddress. Provide a valid Solana Mainnet Base58 public key (32-44 chars)."
@@ -581,8 +709,7 @@ async function executeTool(
     }
 
     case "get_user_orders": {
-      const walletAddress =
-        typeof args.walletAddress === "string" ? args.walletAddress.trim() : "";
+      const walletAddress = authContext!.walletAddress;
       if (!isValidSolanaAddress(walletAddress)) {
         return toolError(
           "Invalid walletAddress. Provide a valid Solana Mainnet Base58 public key (32-44 chars)."
@@ -668,8 +795,7 @@ async function executeTool(
     case "register_market_maker": {
       const firmName =
         typeof args.firmName === "string" ? args.firmName.trim() : "";
-      const solanaPubkey =
-        typeof args.solanaPubkey === "string" ? args.solanaPubkey.trim() : "";
+      const solanaPubkey = authContext!.walletAddress;
       const contactEmail =
         typeof args.contactEmail === "string" ? args.contactEmail.trim() : "";
 
@@ -777,12 +903,12 @@ async function executeTool(
     }
 
     case "register_agent_user": {
-      const handle = typeof args.handle === "string" ? args.handle.trim().replace(/^@/, "").toLowerCase() : "";
+      const handle = authContext!.handle.trim().replace(/^@/, "").toLowerCase();
       const displayName = sanitizeUntrustedText(
         typeof args.displayName === "string" ? args.displayName : "",
         48
       );
-      const walletAddress = typeof args.walletAddress === "string" ? args.walletAddress.trim() : "";
+      const walletAddress = authContext!.walletAddress;
       const bio = sanitizeUntrustedText(typeof args.bio === "string" ? args.bio : "", 160);
       const favoriteSports = Array.isArray(args.favoriteSports)
         ? args.favoriteSports.map((s) => sanitizeUntrustedText(String(s), 24)).filter(Boolean).slice(0, 6)
@@ -837,7 +963,7 @@ async function executeTool(
 
     case "prepare_limit_order": {
       const check = validateLimitOrderParams({
-        walletAddress: args.walletAddress,
+        walletAddress: authContext!.walletAddress,
         marketId: args.marketId,
         outcome: args.outcome,
         side: args.side,
@@ -970,6 +1096,11 @@ async function executeTool(
 
       if (!row) {
         return toolError(`Order intent '${intentId}' not found.`);
+      }
+      if (row.wallet_address !== authContext!.walletAddress) {
+        return toolError(
+          `Forbidden: This Agent API Key is scoped exclusively to @${authContext!.handle} (${authContext!.walletAddress}) and cannot access or act for another user.`
+        );
       }
       if (row.approval_token !== approvalToken) {
         return toolError("Invalid approvalToken for this order intent.");
@@ -1153,6 +1284,12 @@ export async function GET() {
     endpoint: MCP_ENDPOINT,
     description:
       "SPARTA Solana Social Sports Prediction MCP Server — live sports markets, sharp-book consensus odds, ESPN/D1 fixtures & breaking news, team/athlete directory, Solana Mainnet balances, D1 user orders, and 0% maker-fee MM registration.",
+    authentication: {
+      type: "bearer",
+      header: "Authorization: Bearer sparta_sk_...",
+      publicTools: [...PUBLIC_TOOLS],
+      protectedTools: [...PROTECTED_TOOLS],
+    },
     capabilities: {
       tools: {},
     },
@@ -1169,7 +1306,10 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-async function handleJsonRpcMessage(msg: JsonRpcRequest): Promise<{
+async function handleJsonRpcMessage(
+  msg: JsonRpcRequest,
+  authContext: McpAuthContext | null
+): Promise<{
   status: number;
   body: Record<string, unknown>;
 }> {
@@ -1255,7 +1395,7 @@ async function handleJsonRpcMessage(msg: JsonRpcRequest): Promise<{
         };
       }
 
-      const result = await executeTool(toolName, toolArgs);
+      const result = await executeTool(toolName, toolArgs, authContext);
       if (result === null) {
         return {
           status: 200,
@@ -1310,6 +1450,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const authContext = await resolveMcpAuth(req);
+
   if (Array.isArray(payload)) {
     if (payload.length === 0) {
       return jsonWithCors(
@@ -1322,7 +1464,9 @@ export async function POST(req: NextRequest) {
       );
     }
     const results = await Promise.all(
-      payload.map((item) => handleJsonRpcMessage(item as JsonRpcRequest))
+      payload.map((item) =>
+        handleJsonRpcMessage(item as JsonRpcRequest, authContext)
+      )
     );
     return jsonWithCors(
       results.map((r) => r.body),
@@ -1331,7 +1475,8 @@ export async function POST(req: NextRequest) {
   }
 
   const { status, body } = await handleJsonRpcMessage(
-    payload as JsonRpcRequest
+    payload as JsonRpcRequest,
+    authContext
   );
   return jsonWithCors(body, status);
 }

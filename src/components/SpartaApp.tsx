@@ -9,7 +9,7 @@ import {
   useWallets as useSolanaWallets,
   useSignAndSendTransaction,
 } from "@privy-io/react-auth/solana";
-import { ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
+import { AlertTriangle, ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, LogOut, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
 import type { LiveSportsNewsItem } from "@/lib/live-news";
 import {
   AlertItem,
@@ -30,6 +30,7 @@ import {
 } from "@/lib/solana-tx";
 import { SpartaLogo } from "./SpartaLogo";
 import {
+  GoogleIcon,
   KalshiIcon,
   PolymarketIcon,
   SolIcon,
@@ -48,6 +49,7 @@ import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
 import { UserHoverCard } from "./UserHoverCard";
 import { McpSetupCard } from "./McpSetupCard";
+import { SettingsToggle } from "./SettingsToggle";
 import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -214,6 +216,7 @@ export function SpartaApp({
   const [showEmailOnProfile, setShowEmailOnProfile] = useState<boolean>(false);
   const [deleteStepOpen, setDeleteStepOpen] = useState<boolean>(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState<string>("");
+  const [copiedSettingsWallet, setCopiedSettingsWallet] = useState<boolean>(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
@@ -2798,269 +2801,340 @@ export function SpartaApp({
             </div>
           ) : (
             /* Settings & Parameters View */
-            <div className="gloss-card squircle-lg space-y-6 p-6">
-              <div>
+            <div className="space-y-5 pb-6">
+              {/* Page Header */}
+              <div className="px-1">
                 <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-                  Trading Settings &amp; Preferences
+                  Settings
                 </h1>
                 <p className="mt-1 text-sm text-[var(--muted)]">
-                  Customize your 1-click order speed, default payment token, slippage limit, and appearance.
+                  Manage your connected identities, trading defaults, privacy, and scoped AI agent keys.
                 </p>
               </div>
 
-              {/* Payment Token */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  Default Payment Token
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  {(["USDC", "SOL"] as PayToken[]).map((tok) => (
+              {/* Card 1: Account & Connected Identities */}
+              <section className="gloss-card squircle-lg p-5 sm:p-6">
+                <div className="mb-4">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                    Account &amp; Connected Identities
+                  </h2>
+                </div>
+
+                {/* User Identity Row */}
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/70 p-4">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    {userAvatarUrl ? (
+                      <img
+                        src={userAvatarUrl}
+                        alt={user?.displayName || "Profile"}
+                        className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                      />
+                    ) : (
+                      <PackAvatar
+                        packId={avatarPackForHandle(user?.handle || "sparta")}
+                        size={48}
+                        className="shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate text-base font-extrabold text-[var(--ink)]">
+                        {user?.displayName || "Not signed in"}
+                      </div>
+                      <div className="truncate text-xs font-semibold text-[var(--muted)]">
+                        {user?.handle ? `@${user.handle}` : "Connect Privy or Solana wallet to trade"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {user?.walletAddress ? (
                     <button
-                      key={tok}
-                      onClick={() => setPayToken(tok)}
-                      className={`squircle-sm flex items-center justify-center gap-2 border py-3 text-sm font-bold ${
-                        payToken === tok
-                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
-                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
-                      }`}
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(user.walletAddress!);
+                        playClickSound();
+                        setCopiedSettingsWallet(true);
+                        setTimeout(() => setCopiedSettingsWallet(false), 1800);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
+                      title={user.walletAddress}
                     >
-                      {tok === "USDC" ? <UsdcIcon size={20} /> : <SolIcon size={20} />}
-                      {tok}
+                      <span className="h-2 w-2 rounded-full bg-[var(--yes)]" />
+                      <span className="font-mono tabular-nums">
+                        {user.walletAddress.slice(0, 6)}…{user.walletAddress.slice(-4)}
+                      </span>
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                        Devnet
+                      </span>
+                      {copiedSettingsWallet ? (
+                        <Check className="h-3.5 w-3.5 text-[var(--yes)]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-[var(--muted)]" />
+                      )}
                     </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Default 1-Click Stake */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  Default 1-Click Order Amount
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[5, 10, 25, 50, 100].map((amt) => (
-                    <button
-                      key={amt}
-                      onClick={() => setDefaultStakeUsd(amt)}
-                      className={`squircle-sm border py-2.5 text-xs font-bold tabular-nums ${
-                        defaultStakeUsd === amt
-                          ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)]"
-                      }`}
-                    >
-                      ${amt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Max Slippage */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                  Max Slippage Protection
-                </label>
-                <div className="grid grid-cols-4 gap-2">
-                  {[0.5, 1.0, 2.0, 3.0].map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => setSlippagePct(s)}
-                      className={`squircle-sm border py-2 text-xs font-bold tabular-nums ${
-                        slippagePct === s
-                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
-                          : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)]"
-                      }`}
-                    >
-                      {s.toFixed(1)}%
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Toggles */}
-              <div className="space-y-3 border-t border-[var(--border)] pt-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-[var(--ink)]">Instant 1-Click Orders</div>
-                    <div className="text-xs text-[var(--muted)]">
-                      Tap YES or NO in the feed to fill immediately
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setOneClickEnabled(!oneClickEnabled)}
-                    className={`h-6 w-11 rounded-full transition ${
-                      oneClickEnabled ? "bg-[var(--yes)]" : "bg-[var(--surface-3)]"
-                    }`}
-                  >
-                    <span
-                      className={`block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow transition ${
-                        oneClickEnabled ? "translate-x-5" : "translate-x-0.5"
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-[var(--ink)]">Live Goal Alerts</div>
-                    <div className="text-xs text-[var(--muted)]">
-                      Notify immediately when a followed match scores
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setLiveAlertsEnabled(!liveAlertsEnabled)}
-                    className={`h-6 w-11 rounded-full transition ${
-                      liveAlertsEnabled ? "bg-[var(--yes)]" : "bg-[var(--surface-3)]"
-                    }`}
-                  >
-                    <span
-                      className={`block h-5 w-5 translate-y-0.5 rounded-full bg-white shadow transition ${
-                        liveAlertsEnabled ? "translate-x-5" : "translate-x-0.5"
-                      }`}
-                    />
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-sm font-bold text-[var(--ink)]">Appearance</div>
-                    <div className="text-xs text-[var(--muted)]">
-                      Switch between bright Light Mode and Dark Mode
-                    </div>
-                  </div>
-                  <button
-                    onClick={toggleTheme}
-                    className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-[var(--ink)]"
-                  >
-                    {dark ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-                    {dark ? "Switch to Light" : "Switch to Dark"}
-                  </button>
-                </div>
-
-                {/* Connected Accounts — Live X & Google Linking */}
-                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
-                  <div>
-                    <div className="inline-flex items-center gap-2 text-sm font-bold text-[var(--ink)]">
-                      <XLogoIcon size={14} /> X Account
-                    </div>
-                    <div className="text-xs text-[var(--muted)]">
-                      {privyUser?.twitter?.username
-                        ? `Connected as @${privyUser.twitter.username}`
-                        : "Link your X profile & avatar to SPARTA"}
-                    </div>
-                  </div>
-                  {privyUser?.twitter?.username ? (
-                    <span className="rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
-                      Connected
-                    </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => {
                         playClickSound();
-                        if (!privyAuthenticated) privyLogin();
-                        else linkTwitter();
+                        privyLogin();
                       }}
-                      className="rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-bold text-[var(--surface)] transition hover:opacity-90"
+                      className="rounded-full bg-[var(--accent)] px-4 py-2 text-xs font-bold text-white transition hover:opacity-90"
                     >
-                      Connect X
+                      Sign In
                     </button>
                   )}
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3">
+                {/* Linked Social Accounts */}
+                <div className="mt-4 divide-y divide-[var(--border)]">
+                  <div className="flex items-center justify-between gap-4 py-3.5">
+                    <div className="min-w-0">
+                      <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+                        <XLogoIcon size={14} /> X Account
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                        {privyUser?.twitter?.username
+                          ? `Connected as @${privyUser.twitter.username}`
+                          : "Link your X profile & avatar to SPARTA"}
+                      </p>
+                    </div>
+                    {privyUser?.twitter?.username ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
+                        <Check className="h-3 w-3" /> Connected
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          if (!privyAuthenticated) privyLogin();
+                          else linkTwitter();
+                        }}
+                        className="shrink-0 rounded-full bg-[var(--ink)] px-3.5 py-1.5 text-xs font-bold text-[var(--surface)] transition hover:opacity-90"
+                      >
+                        Connect X
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 py-3.5 pb-0">
+                    <div className="min-w-0">
+                      <div className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+                        <GoogleIcon size={14} /> Google Account
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
+                        {privyUser?.google?.email
+                          ? `Connected as ${privyUser.google.email}`
+                          : "Link Gmail for seamless sign-in"}
+                      </p>
+                    </div>
+                    {privyUser?.google?.email ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
+                        <Check className="h-3 w-3" /> Connected
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playClickSound();
+                          if (!privyAuthenticated) privyLogin();
+                          else linkGoogle();
+                        }}
+                        className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
+                      >
+                        Connect Google
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {/* Card 2: Trading Preferences */}
+              <section className="gloss-card squircle-lg p-5 sm:p-6">
+                <div className="mb-4">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                    Trading Preferences
+                  </h2>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Payment Token */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[var(--ink-2)]">
+                      Default Payment Token
+                    </label>
+                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-[var(--surface-2)] p-1">
+                      {(["USDC", "SOL"] as PayToken[]).map((tok) => (
+                        <button
+                          key={tok}
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setPayToken(tok);
+                          }}
+                          className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition ${
+                            payToken === tok
+                              ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--border)]"
+                              : "text-[var(--muted)] hover:text-[var(--ink)]"
+                          }`}
+                        >
+                          {tok === "USDC" ? <UsdcIcon size={16} /> : <SolIcon size={16} />}
+                          {tok}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Default Stake Segmented Pills */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[var(--ink-2)]">
+                      Default 1-Click Stake
+                    </label>
+                    <div className="grid grid-cols-4 gap-1.5 rounded-xl bg-[var(--surface-2)] p-1">
+                      {[10, 25, 50, 100].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setDefaultStakeUsd(amt);
+                          }}
+                          className={`rounded-lg py-2 text-xs font-bold tabular-nums transition ${
+                            defaultStakeUsd === amt
+                              ? "bg-[var(--accent)] text-white shadow-sm"
+                              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                          }`}
+                        >
+                          ${amt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Max Slippage Segmented Pills */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-[var(--ink-2)]">
+                      Max Slippage Protection
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[var(--surface-2)] p-1">
+                      {[0.5, 1.0, 2.0].map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => {
+                            playClickSound();
+                            setSlippagePct(s);
+                          }}
+                          className={`rounded-lg py-2 text-xs font-bold tabular-nums transition ${
+                            slippagePct === s
+                              ? "bg-[var(--surface)] text-[var(--accent)] shadow-sm ring-1 ring-[var(--accent)]/40"
+                              : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                          }`}
+                        >
+                          {s === 0.5 ? "0.5%" : `${s}%`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 divide-y divide-[var(--border)] border-t border-[var(--border)] pt-2">
+                  <SettingsToggle
+                    checked={oneClickEnabled}
+                    onChange={setOneClickEnabled}
+                    tone="emerald"
+                    label="Instant 1-Click Trading"
+                    description="Tap YES or NO in the feed to submit orders immediately"
+                  />
+                  <SettingsToggle
+                    checked={liveAlertsEnabled}
+                    onChange={setLiveAlertsEnabled}
+                    tone="emerald"
+                    label="Live Goal Alerts"
+                    description="Notify immediately when a followed match scores or shifts odds"
+                  />
+                </div>
+              </section>
+
+              {/* Card 3: Appearance & Privacy */}
+              <section className="gloss-card squircle-lg p-5 sm:p-6">
+                <div className="mb-2">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                    Appearance &amp; Privacy
+                  </h2>
+                </div>
+
+                <div className="divide-y divide-[var(--border)]">
+                  <SettingsToggle
+                    checked={dark}
+                    onChange={() => toggleTheme()}
+                    tone="cobalt"
+                    icon={dark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                    label="Dark Mode"
+                    description="Switch between crisp Light Mode and low-glare Dark Mode"
+                  />
+                  <SettingsToggle
+                    checked={showXOnProfile}
+                    onChange={setShowXOnProfile}
+                    tone="cobalt"
+                    label="Show X Handle Publicly"
+                    description="Display your linked @handle on your SPARTA public profile"
+                  />
+                  <SettingsToggle
+                    checked={showEmailOnProfile}
+                    onChange={setShowEmailOnProfile}
+                    tone="cobalt"
+                    label="Show Email Publicly"
+                    description="Off by default to keep your connected email address private"
+                  />
+                </div>
+              </section>
+
+              {/* Card 4: AI Agent & MCP Security */}
+              <section className="gloss-card squircle-lg p-5 sm:p-6">
+                <McpSetupCard
+                  walletAddress={user?.walletAddress}
+                  handle={user?.handle}
+                />
+              </section>
+
+              {/* Card 5: Session & Danger Zone */}
+              <section className="gloss-card squircle-lg space-y-4 p-5 sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="text-sm font-bold text-[var(--ink)]">Google Account</div>
-                    <div className="text-xs text-[var(--muted)]">
-                      {privyUser?.google?.email
-                        ? `Connected as ${privyUser.google.email}`
-                        : "Link Gmail for seamless sign-in"}
-                    </div>
+                    <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                      Session
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Sign out of your active Privy session on this device.
+                    </p>
                   </div>
-                  {privyUser?.google?.email ? (
-                    <span className="rounded-full bg-[var(--yes-soft)] px-2.5 py-1 text-xs font-bold text-[var(--yes-ink)]">
-                      Connected
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playClickSound();
-                        if (!privyAuthenticated) privyLogin();
-                        else linkGoogle();
-                      }}
-                      className="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-1.5 text-xs font-bold text-[var(--ink)]"
-                    >
-                      Connect Google
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      playClickSound();
+                      await privyLogout();
+                      setUser(null);
+                      showToast("Signed out", "Your session has been closed cleanly", "accent");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    Sign Out
+                  </button>
                 </div>
 
-                {/* Public Profile Visibility Controls */}
-                <div className="space-y-3 border-t border-[var(--border)] pt-3">
-                  <div className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
-                    Public Profile Privacy
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-sm font-bold text-[var(--ink)]">Show X Handle Publicly</div>
-                      <div className="text-xs text-[var(--muted)]">
-                        Display your linked @handle on your SPARTA public profile
+                {/* Isolated Danger Zone */}
+                <div className="rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)]/35 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--no-ink)]">
+                        <AlertTriangle className="h-3.5 w-3.5" /> Danger Zone
                       </div>
+                      <p className="mt-1 text-xs text-[var(--ink-2)]">
+                        Permanently delete your SPARTA profile, preferences, streaks, and notifications.
+                      </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowXOnProfile((v) => !v)}
-                      className={`h-6 w-11 rounded-full transition ${
-                        showXOnProfile ? "bg-[var(--accent)]" : "bg-[var(--surface-3)]"
-                      }`}
-                    >
-                      <span
-                        className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                          showXOnProfile ? "translate-x-5" : "translate-x-0.5"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="text-sm font-bold text-[var(--ink)]">Show Email Publicly</div>
-                      <div className="text-xs text-[var(--muted)]">
-                        Off by default to keep your Gmail address private
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowEmailOnProfile((v) => !v)}
-                      className={`h-6 w-11 rounded-full transition ${
-                        showEmailOnProfile ? "bg-[var(--accent)]" : "bg-[var(--surface-3)]"
-                      }`}
-                    >
-                      <span
-                        className={`block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                          showEmailOnProfile ? "translate-x-5" : "translate-x-0.5"
-                        }`}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                {/* AI Agent & MCP Connector Guide */}
-                <McpSetupCard walletAddress={user?.walletAddress} handle={user?.handle} />
-
-                {/* Sign Out & 2-Step Account Deletion */}
-                <div className="space-y-3 border-t border-[var(--border)] pt-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        playClickSound();
-                        await privyLogout();
-                        setUser(null);
-                        showToast("Signed out", "Your session has been closed cleanly", "accent");
-                      }}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-2 text-xs font-extrabold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
-                    >
-                      Sign Out
-                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -3068,27 +3142,23 @@ export function SpartaApp({
                         setDeleteStepOpen((v) => !v);
                         setDeleteConfirmText("");
                       }}
-                      className="rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)] px-4 py-2 text-xs font-extrabold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
+                      className="shrink-0 rounded-xl border border-[var(--no)]/40 bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
                     >
-                      Delete Account
+                      {deleteStepOpen ? "Cancel" : "Delete Account"}
                     </button>
                   </div>
 
                   {deleteStepOpen && (
-                    <div className="space-y-2.5 rounded-xl border border-[var(--no)]/40 bg-[var(--no-soft)]/50 p-3.5">
-                      <div className="text-xs font-extrabold text-[var(--no-ink)]">
-                        Confirm Permanent Account Deletion
-                      </div>
-                      <p className="text-[11px] text-[var(--ink-2)]">
-                        This deletes your SPARTA profile, preferences, streaks, and notifications. Type{" "}
-                        <strong>DELETE</strong> below to confirm.
+                    <div className="mt-3.5 space-y-2.5 border-t border-[var(--no)]/25 pt-3.5">
+                      <p className="text-xs text-[var(--ink-2)]">
+                        Type <strong className="font-extrabold text-[var(--no-ink)]">DELETE</strong> below to confirm permanent removal.
                       </p>
-                      <div className="flex gap-2">
+                      <div className="flex flex-col gap-2 sm:flex-row">
                         <input
                           value={deleteConfirmText}
                           onChange={(e) => setDeleteConfirmText(e.target.value)}
                           placeholder='Type "DELETE"'
-                          className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] outline-none"
+                          className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] outline-none focus:border-[var(--no)]"
                         />
                         <button
                           type="button"
@@ -3106,7 +3176,7 @@ export function SpartaApp({
                             setDeleteConfirmText("");
                             showToast("Account Deleted", "Profile removed and signed out", "gold");
                           }}
-                          className="rounded-lg bg-[var(--no)] px-3.5 text-xs font-extrabold text-white disabled:opacity-40"
+                          className="h-9 rounded-lg bg-[var(--no)] px-4 text-xs font-extrabold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           Confirm Delete
                         </button>
@@ -3114,7 +3184,7 @@ export function SpartaApp({
                     </div>
                   )}
                 </div>
-              </div>
+              </section>
             </div>
           )}
         </main>
