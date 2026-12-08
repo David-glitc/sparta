@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: true, count: 0, orders: [] });
     }
 
-    const db = await getDb();
+    const db = getDb();
     if (!db) {
       return NextResponse.json({ ok: true, count: 0, orders: [] });
     }

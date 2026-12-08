@@ -46,7 +46,7 @@ export function CopyingPanel({ followerHandle, refreshKey }: { followerHandle: s
   }, [followerHandle]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh, refreshKey]);
 
   const setStatus = async (id: string, status: CopyFollowView["status"]) => {

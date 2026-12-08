@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
  * SPARTA Market Maker API — Active Markets & Fee Schedule
  * Registered Market Makers receive 0 bps (0%) maker fees on all sports pools.
  */
-export async function GET(request: Request) {
+export function GET(request: Request) {
   const apiKey = request.headers.get("x-sparta-mm-key");
   const isRegisteredMm = Boolean(apiKey && apiKey.startsWith("sparta_mm_"));
   const state = getSpartaState();

@@ -150,7 +150,7 @@ export function SpartaApp({
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
     let active = true;
-    (async () => {
+    void (async () => {
       try {
         const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
         if (active && price > 0) setSolPriceUsd(price);
@@ -379,14 +379,14 @@ export function SpartaApp({
   }, []);
 
   useEffect(() => {
-    pollLiveNews(false);
+    void pollLiveNews(false);
   }, [pollLiveNews]);
 
   useEffect(() => {
     if (tab !== "feed") return;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") {
-        pollLiveNews(true);
+        void pollLiveNews(true);
       }
     }, 25_000);
     return () => { clearInterval(id); };
@@ -699,11 +699,13 @@ export function SpartaApp({
 
   useEffect(() => {
     // Prices and scores refresh on their own; only while the tab is visible, and at once on return.
-    loadFeed();
+    void loadFeed();
     const id = setInterval(() => {
-      if (document.visibilityState === "visible") loadFeed();
+      if (document.visibilityState === "visible") void loadFeed();
     }, 10_000);
-    const onVisible = () => document.visibilityState === "visible" && loadFeed();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadFeed();
+    };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(id);
@@ -718,7 +720,7 @@ export function SpartaApp({
       firstInterests.current = false;
       return;
     }
-    const id = setTimeout(loadFeed, 600);
+    const id = setTimeout(() => { void loadFeed(); }, 600);
     return () => { clearTimeout(id); };
   }, [followsKey, user?.handle, loadFeed]);
 

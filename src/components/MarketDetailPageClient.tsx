@@ -108,7 +108,7 @@ export function MarketDetailPageClient({
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
     let active = true;
-    (async () => {
+    void (async () => {
       try {
         const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
         if (active && price > 0) setSolPriceUsd(price);

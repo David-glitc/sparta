@@ -101,12 +101,9 @@ export function getPmAmmProgram(
     wallet ||
     ({
       publicKey: PM_AMM_PROGRAM_ID,
-      signTransaction: async () => {
-        throw new Error("Connect a Solana wallet to sign transactions.");
-      },
-      signAllTransactions: async () => {
-        throw new Error("Connect a Solana wallet to sign transactions.");
-      },
+      // Read-only provider: any attempt to sign rejects, as a wallet that declined would.
+      signTransaction: () => Promise.reject(new Error("Connect a Solana wallet to sign transactions.")),
+      signAllTransactions: () => Promise.reject(new Error("Connect a Solana wallet to sign transactions.")),
     } as BrowserSolanaWallet);
 
   const provider = new AnchorProvider(connection, effectiveWallet as never, {

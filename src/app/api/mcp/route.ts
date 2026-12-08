@@ -1271,11 +1271,11 @@ async function executeTool(
   }
 }
 
-export async function OPTIONS() {
+export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
 }
 
-export async function GET() {
+export function GET() {
   return jsonWithCors({
     name: SERVER_INFO.name,
     version: SERVER_INFO.version,

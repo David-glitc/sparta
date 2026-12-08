@@ -351,7 +351,7 @@ export function DemoPlayerClient() {
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-                  seekTo(ratio * duration, false);
+                  void seekTo(ratio * duration, false);
                 }}
                 className="group relative h-2.5 w-full cursor-pointer rounded-full bg-white/10"
               >

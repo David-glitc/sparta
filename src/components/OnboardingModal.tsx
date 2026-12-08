@@ -143,7 +143,7 @@ export function OnboardingModal({
   useEffect(() => {
     if (!open || step !== 2) return;
     let alive = true;
-    const timer = setTimeout(async () => {
+    const search = async () => {
       setSearching(true);
       try {
         const q = indexQuery.trim();
@@ -164,7 +164,8 @@ export function OnboardingModal({
       } finally {
         if (alive) setSearching(false);
       }
-    }, 180);
+    };
+    const timer = setTimeout(() => { void search(); }, 180);
 
     return () => {
       alive = false;

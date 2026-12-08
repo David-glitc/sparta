@@ -84,7 +84,7 @@ export function LeaderboardView({
       );
     }
 
-    Promise.all(reqs).finally(() => {
+    void Promise.all(reqs).finally(() => {
       if (active) setLoading(false);
     });
 
