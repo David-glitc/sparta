@@ -104,12 +104,55 @@ export function getPmAmmProgram(
       // Read-only provider: any attempt to sign rejects, as a wallet that declined would.
       signTransaction: () => Promise.reject(new Error("Connect a Solana wallet to sign transactions.")),
       signAllTransactions: () => Promise.reject(new Error("Connect a Solana wallet to sign transactions.")),
-    } as BrowserSolanaWallet);
+    });
 
-  const provider = new AnchorProvider(connection, effectiveWallet as never, {
+  const provider = new AnchorProvider(connection, effectiveWallet, {
     commitment: "confirmed",
   });
-  return new Program(idl as never, provider);
+  return new Program(idl, provider);
+}
+
+// The program is built from the JSON IDL, so Anchor can't type its accounts or methods. These
+// interfaces describe the part we use, with field names as Anchor exposes them (camelCase of
+// src/idl/pm_amm.json); pmAmmClient() is the one place the untyped program is cast to them.
+interface ProgramAccount<T> {
+  publicKey: PublicKey;
+  account: T;
+}
+
+interface MarketAccount {
+  marketId: BN;
+  title: string;
+  resolutionTime: BN;
+  resolved: boolean;
+}
+
+interface VaultAccount {
+  vaultId: BN;
+  title: string;
+  yesTotal: BN;
+  noTotal: BN;
+  commitEndTime: BN;
+  launched: boolean;
+}
+
+interface PmAmmClient {
+  account: {
+    market: { all(): Promise<ProgramAccount<MarketAccount>[]> };
+    vault: { all(): Promise<ProgramAccount<VaultAccount>[]> };
+  };
+  methods: {
+    initializeVault(
+      vaultId: BN,
+      resolutionTime: BN,
+      title: string,
+      commitDurationSeconds: BN
+    ): { accounts(accounts: Record<string, PublicKey>): { rpc(): Promise<string> } };
+  };
+}
+
+function pmAmmClient(connection: Connection, wallet?: BrowserSolanaWallet): PmAmmClient {
+  return getPmAmmProgram(connection, wallet) as unknown as PmAmmClient;
 }
 
 export interface DevnetProgramSnapshot {
@@ -155,33 +198,32 @@ export async function fetchDevnetPmAmmSnapshot(
     };
   }
 
-  const program = getPmAmmProgram(connection);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const accs = program.account as any;
+  const program = pmAmmClient(connection);
+  const noAccounts = <T>(): ProgramAccount<T>[] => [];
 
   const [rawMarkets, rawVaults] = await Promise.all([
-    accs.market.all().catch(() => []),
-    accs.vault.all().catch(() => []),
+    program.account.market.all().catch(noAccounts<MarketAccount>),
+    program.account.vault.all().catch(noAccounts<VaultAccount>),
   ]);
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const markets = rawMarkets.slice(0, 12).map((m: any) => ({
+  const markets = rawMarkets.slice(0, 12).map((m) => ({
     publicKey: m.publicKey.toBase58(),
-    marketId: Number(m.account.marketId?.toString?.() ?? 0),
-    title: String(m.account.title ?? "Untitled pm-AMM Market"),
-    resolutionTime: Number(m.account.resolutionTime?.toString?.() ?? 0),
-    resolved: Boolean(m.account.resolved),
+    marketId: Number(m.account.marketId.toString()),
+    title: m.account.title || "Untitled pm-AMM Market",
+    resolutionTime: Number(m.account.resolutionTime.toString()),
+    resolved: m.account.resolved,
   }));
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const vaults = rawVaults.slice(0, 12).map((v: any) => ({
+  // u64/i64 fields arrive as BN. Number() of the decimal string never throws, unlike
+  // BN.toNumber() above 2^53. Vault totals are USDG base units (6 decimals).
+  const vaults = rawVaults.slice(0, 12).map((v) => ({
     publicKey: v.publicKey.toBase58(),
-    vaultId: Number(v.account.vaultId?.toString?.() ?? 0),
-    title: String(v.account.title ?? "Untitled Commitment Vault"),
-    yesCommitted: Number(v.account.totalYes?.toString?.() ?? 0) / 1e6,
-    noCommitted: Number(v.account.totalNo?.toString?.() ?? 0) / 1e6,
-    commitEndTime: Number(v.account.commitEndTime?.toString?.() ?? 0),
-    launched: Boolean(v.account.launched),
+    vaultId: Number(v.account.vaultId.toString()),
+    title: v.account.title || "Untitled Commitment Vault",
+    yesCommitted: Number(v.account.yesTotal.toString()) / 1e6,
+    noCommitted: Number(v.account.noTotal.toString()) / 1e6,
+    commitEndTime: Number(v.account.commitEndTime.toString()),
+    launched: v.account.launched,
   }));
 
   return {
@@ -205,7 +247,7 @@ export async function submitInitializeVaultTx(params: {
   rpcUrl?: string;
 }): Promise<{ signature: string; vaultPda: string; vaultId: number }> {
   const connection = new Connection(params.rpcUrl || DEFAULT_DEVNET_RPC, "confirmed");
-  const program = getPmAmmProgram(connection, params.wallet);
+  const program = pmAmmClient(connection, params.wallet);
   const vaultIdNum = Math.floor(Date.now() / 1000) % 1_000_000_000;
   const vaultId = new BN(vaultIdNum);
   const [vaultPda] = deriveVaultPda(vaultId);
@@ -217,8 +259,7 @@ export async function submitInitializeVaultTx(params: {
     TOKEN_2022_PROGRAM_ID
   );
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sig: string = await (program.methods as any)
+  const sig = await program.methods
     .initializeVault(
       vaultId,
       new BN(params.resolutionTimeSec),
