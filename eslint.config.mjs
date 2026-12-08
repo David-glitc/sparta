@@ -48,6 +48,11 @@ export default tseslint.config(
     },
   },
   {
+    // scripts/ holds command-line tools run with node; printing to the terminal is their output.
+    files: ["scripts/**"],
+    rules: { "no-console": "off" },
+  },
+  {
     // Plain JS config files are outside the TypeScript project.
     files: ["**/*.{js,mjs,cjs}"],
     ...tseslint.configs.disableTypeChecked,
