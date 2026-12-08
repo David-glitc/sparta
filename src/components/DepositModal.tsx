@@ -51,8 +51,8 @@ export function DepositModal({
         if (d.ok && d.claimed) {
           setFaucetStatus({
             claimed: true,
-            betaUsdcBalance: Number(d.betaUsdcBalance || 1000),
-            solDripped: Number(d.solDripped || 0.2),
+            betaUsdcBalance: d.betaUsdcBalance || 1000,
+            solDripped: d.solDripped || 0.2,
             devnetTxSig: d.devnetTxSig ?? null,
           });
         }
@@ -73,15 +73,15 @@ export function DepositModal({
       const data = ownApiBody<FaucetResponse>(await res.json());
       if (!res.ok) throw new Error(data.error || "Faucet claim failed");
       playFillSound();
-      const nextUsdc = Number(usdc ?? 0) + Number(data.betaUsdcBalance || 0);
+      const nextUsdc = (usdc ?? 0) + (data.betaUsdcBalance || 0);
       setFaucetStatus({
         claimed: true,
-        betaUsdcBalance: Number(data.betaUsdcBalance || 1000),
-        solDripped: Number(data.solDripped || 0.2),
+        betaUsdcBalance: data.betaUsdcBalance || 1000,
+        solDripped: data.solDripped || 0.2,
         devnetTxSig: data.devnetTxSig ?? null,
         note: data.note,
       });
-      onBalanceSynced?.(nextUsdc, Number(sol ?? 0) + Number(data.solDripped || 0.2));
+      onBalanceSynced?.(nextUsdc, (sol ?? 0) + (data.solDripped || 0.2));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not claim starter funds.");
     } finally {

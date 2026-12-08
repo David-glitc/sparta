@@ -57,10 +57,10 @@ export async function GET() {
       const r = rows[0];
       if (r) {
         traction = {
-          totalTrades: Number(r.total_trades || 0),
-          uniqueWallets: Number(r.unique_wallets || 0),
-          volumeUsd: Number(r.volume_usd || 0),
-          creatorFeesUsd: Number(r.creator_fees_usd || 0),
+          totalTrades: r.total_trades || 0,
+          uniqueWallets: r.unique_wallets || 0,
+          volumeUsd: r.volume_usd || 0,
+          creatorFeesUsd: r.creator_fees_usd || 0,
           latencyMs: Date.now() - tTraction,
           source: "d1-sparta_orders",
         };

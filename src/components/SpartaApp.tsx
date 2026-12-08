@@ -433,8 +433,8 @@ export function SpartaApp({
       .then(([solJson, faucetJson]) => {
         const solData = ownApiBody<WalletResponse>(solJson);
         const faucetData = ownApiBody<FaucetResponse>(faucetJson);
-        const mainnetUsdc = solData.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
-        const mainnetSol = solData.ok && solData.wallet ? Number(solData.wallet.solBalance) || 0 : 0;
+        const mainnetUsdc = solData.ok && solData.wallet ? solData.wallet.usdcBalance || 0 : 0;
+        const mainnetSol = solData.ok && solData.wallet ? solData.wallet.solBalance || 0 : 0;
         const betaUsdc = faucetData.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
         const betaSol = faucetData.ok && faucetData.claimed ? Number(faucetData.solDripped) || 0 : 0;
         setUserBalanceUsd(Number((mainnetUsdc + betaUsdc).toFixed(2)));

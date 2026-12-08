@@ -75,16 +75,16 @@ export async function GET(req: NextRequest) {
         tier: "Initiate",
       });
     }
-    const pts = Number(row.points) || 0;
+    const pts = row.points || 0;
     const tier =
       pts >= 2500 ? "Spartan Legend" : pts >= 1000 ? "Phalanx Captain" : pts >= 300 ? "Hoplite" : "Initiate";
     return NextResponse.json({
       ok: true,
-      currentStreak: Number(row.current_streak) || 1,
-      longestStreak: Number(row.longest_streak) || 1,
+      currentStreak: row.current_streak || 1,
+      longestStreak: row.longest_streak || 1,
       points: pts,
-      tradesCount: Number(row.trades_count) || 0,
-      marketsLaunched: Number(row.markets_launched) || 0,
+      tradesCount: row.trades_count || 0,
+      marketsLaunched: row.markets_launched || 0,
       lastActiveDate: row.last_active_date,
       tier,
     });

@@ -764,16 +764,16 @@ async function executeTool(
             sport: mk?.sport ?? "football",
             outcome: r.outcome,
             side: r.side === "sell" ? "sell" : "buy",
-            amountUsd: Number(r.amount_usd),
-            shares: Number(r.shares),
-            avgPrice: Number(r.avg_price),
+            amountUsd: r.amount_usd,
+            shares: r.shares,
+            avgPrice: r.avg_price,
             currentPrice: mk
               ? r.outcome === "yes"
                 ? mk.yesPrice
                 : mk.noPrice
-              : Number(r.avg_price),
+              : r.avg_price,
             creatorHandle: r.creator_handle,
-            creatorFeeUsd: Number(r.creator_fee_usd),
+            creatorFeeUsd: r.creator_fee_usd,
             walletAddress: r.wallet_address ?? walletAddress,
             createdAt: r.created_at,
           };
@@ -1139,9 +1139,9 @@ async function executeTool(
       // Re-verify live USDC balance for buy orders before execution
       if (row.side === "buy") {
         const wallet = await fetchLiveSolanaWallet(row.wallet_address);
-        if (wallet.usdcBalance < Number(row.amount_usd)) {
+        if (wallet.usdcBalance < row.amount_usd) {
           return toolError(
-            `Insufficient USDC balance ($${wallet.usdcBalance.toFixed(2)} available, $${Number(row.amount_usd).toFixed(2)} required).`
+            `Insufficient USDC balance ($${wallet.usdcBalance.toFixed(2)} available, $${row.amount_usd.toFixed(2)} required).`
           );
         }
       }
@@ -1154,8 +1154,8 @@ async function executeTool(
           side: row.side === "sell" ? "sell" : "buy",
           outcome: row.outcome === "no" ? "no" : "yes",
           type: "limit",
-          limitPrice: Number(row.limit_price),
-          amountUsd: Number(row.amount_usd),
+          limitPrice: row.limit_price,
+          amountUsd: row.amount_usd,
           maxSlippageBps: 100,
           walletAddress: row.wallet_address,
           mode: "solana-devnet",
@@ -1170,7 +1170,7 @@ async function executeTool(
         outcome: receipt.outcome,
         amountUsd: receipt.notionalUsd,
         shares: receipt.shares,
-        avgPrice: Number(row.limit_price),
+        avgPrice: row.limit_price,
         creatorHandle: receipt.creatorHandle,
         creatorFeeUsd: receipt.fees.creatorUsd,
         walletAddress: row.wallet_address,
@@ -1193,7 +1193,7 @@ async function executeTool(
         walletAddress: row.wallet_address,
         marketId: receipt.marketId,
         outcome: receipt.outcome,
-        limitPrice: Number(row.limit_price),
+        limitPrice: row.limit_price,
         amountUsd: receipt.notionalUsd,
         shares: receipt.shares,
         resolvedAt: nowIso,

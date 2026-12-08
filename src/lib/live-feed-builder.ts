@@ -181,8 +181,8 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
     const orders: OrderReceipt[] = rows.map((r) => {
       const mk = marketMap.get(r.market_id);
       const outcome: "yes" | "no" = r.outcome === "no" ? "no" : "yes";
-      const notionalUsd = Number(r.amount_usd) || 0;
-      const creatorFeeUsd = Number(r.creator_fee_usd) || 0;
+      const notionalUsd = r.amount_usd || 0;
+      const creatorFeeUsd = r.creator_fee_usd || 0;
       return {
         orderId: r.id,
         idempotencyKey: r.idempotency_key,
@@ -191,8 +191,8 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
         side: "buy",
         outcome,
         status: "filled",
-        shares: Number(r.shares) || 0,
-        averagePrice: Number(r.avg_price) || 0.5,
+        shares: r.shares || 0,
+        averagePrice: r.avg_price || 0.5,
         notionalUsd,
         fees: {
           takerBps: mk?.takerFeeBps ?? 50,
@@ -213,9 +213,9 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
       const mk = marketMap.get(r.market_id);
       const outcome: "yes" | "no" = r.outcome === "no" ? "no" : "yes";
       const key = `${r.market_id}:${outcome}`;
-      const shares = Number(r.shares) || 0;
-      const cost = Number(r.amount_usd) || 0;
-      const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : Number(r.avg_price) || 0.5;
+      const shares = r.shares || 0;
+      const cost = r.amount_usd || 0;
+      const currentPrice = mk ? (outcome === "yes" ? mk.yesPrice : mk.noPrice) : r.avg_price || 0.5;
       const existing = posMap.get(key);
       if (existing) {
         const totalShares = existing.shares + shares;
@@ -239,7 +239,7 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
           venue: mk?.venue ?? "pm-amm",
           outcome,
           shares: Number(shares.toFixed(3)),
-          avgEntryPrice: Number(r.avg_price) || currentPrice,
+          avgEntryPrice: r.avg_price || currentPrice,
           currentPrice,
           costBasisUsd: Number(cost.toFixed(2)),
           marketValueUsd: mv,

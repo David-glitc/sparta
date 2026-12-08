@@ -462,8 +462,8 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
       )
     );
     return rows.map((r) => {
-      const y = Math.min(0.95, Math.max(0.05, Number(r.yes_price) || 0.5));
-      const liq = Math.max(500, Number(r.liquidity_usd) || 5000);
+      const y = Math.min(0.95, Math.max(0.05, r.yes_price || 0.5));
+      const liq = Math.max(500, r.liquidity_usd || 5000);
       const oracle = r.oracle_adapter || "ESPN Official Box Score";
       const cleanId = toCleanMarketSlug(r.question, r.id);
       const cleanLeague = (r.league || "SPARTA Live")

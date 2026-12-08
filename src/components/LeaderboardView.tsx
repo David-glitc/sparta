@@ -128,7 +128,7 @@ export function LeaderboardView({
       const row = ensure(post.authorHandle, post.authorName);
       if (!row) continue;
       row.postsCount += 1;
-      row.likes += Number(post.likes) || 0;
+      row.likes += post.likes || 0;
       for (const mid of post.taggedMarketIds ?? []) {
         row.marketsTouched.add(mid);
       }
@@ -140,8 +140,8 @@ export function LeaderboardView({
       const row = ensure(ord.creatorHandle);
       if (!row) continue;
       row.tradeCount += 1;
-      row.volumeUsd = Number((row.volumeUsd + (Number(ord.amountUsd) || 0)).toFixed(2));
-      row.accruedUsd = Number((row.accruedUsd + (Number(ord.creatorFeeUsd) || 0)).toFixed(4));
+      row.volumeUsd = Number((row.volumeUsd + (ord.amountUsd || 0)).toFixed(2));
+      row.accruedUsd = Number((row.accruedUsd + (ord.creatorFeeUsd || 0)).toFixed(4));
       if (ord.marketId) row.marketsTouched.add(ord.marketId);
     }
 
@@ -149,8 +149,8 @@ export function LeaderboardView({
     for (const acc of accruals) {
       const row = ensure(acc.creatorHandle);
       if (!row) continue;
-      row.accruedUsd = Number(Math.max(row.accruedUsd, Number(acc.accruedUsd) || 0).toFixed(4));
-      row.volumeUsd = Number(Math.max(row.volumeUsd, Number(acc.takerVolumeUsd) || 0).toFixed(2));
+      row.accruedUsd = Number(Math.max(row.accruedUsd, acc.accruedUsd || 0).toFixed(4));
+      row.volumeUsd = Number(Math.max(row.volumeUsd, acc.takerVolumeUsd || 0).toFixed(2));
       if (acc.marketId) row.marketsTouched.add(acc.marketId);
     }
 
@@ -164,7 +164,7 @@ export function LeaderboardView({
   }, [posts, accruals, orders, sortBy]);
 
   const totalLiveVolume = useMemo(
-    () => orders.reduce((sum, o) => sum + (Number(o.amountUsd) || 0), 0),
+    () => orders.reduce((sum, o) => sum + (o.amountUsd || 0), 0),
     [orders]
   );
 

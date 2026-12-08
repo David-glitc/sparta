@@ -96,14 +96,14 @@ export async function GET(req: NextRequest) {
         outcome: r.outcome,
         side: r.side === "sell" ? "sell" : "buy",
         orderType: r.order_type === "limit" ? "limit" : "market",
-        limitPrice: r.limit_price != null ? Number(r.limit_price) : undefined,
-        amountUsd: Number(r.amount_usd),
-        shares: Number(r.shares),
-        avgPrice: Number(r.avg_price),
+        limitPrice: r.limit_price ?? undefined,
+        amountUsd: r.amount_usd,
+        shares: r.shares,
+        avgPrice: r.avg_price,
         currentPrice:
-          mk ? (r.outcome === "yes" ? mk.yesPrice : mk.noPrice) : Number(r.avg_price),
+          mk ? (r.outcome === "yes" ? mk.yesPrice : mk.noPrice) : r.avg_price,
         creatorHandle: r.creator_handle,
-        creatorFeeUsd: Number(r.creator_fee_usd),
+        creatorFeeUsd: r.creator_fee_usd,
         walletAddress: r.wallet_address ?? undefined,
         mode: r.mode ?? "solana-devnet",
         txSignature: r.tx_signature ?? undefined,
@@ -241,7 +241,7 @@ async function refuseUncoveredSell(o: {
       o.outcome
     )
   );
-  const held = rows.reduce((sum, r) => sum + (r.side === "sell" ? -1 : 1) * Number(r.shares), 0);
+  const held = rows.reduce((sum, r) => sum + (r.side === "sell" ? -1 : 1) * r.shares, 0);
   const wanted = o.amountUsd / Math.max(o.price ?? 0.5, 0.01);
   // 1% slack for the price moving between the quote the user saw and this check.
   if (wanted > held + 0.01 * Math.max(held, 1)) {

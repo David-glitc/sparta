@@ -56,9 +56,9 @@ function validateFollow(s: FollowSpec): FollowSpec {
   const followerHandle = normalizeHandle(s.followerHandle);
   const leaderHandle = normalizeHandle(s.leaderHandle);
   if (followerHandle === leaderHandle) throw ErrSelfCopy;
-  const perTradeUsd = money(Number(s.perTradeUsd));
-  const budgetUsd = money(Number(s.budgetUsd));
-  const maxPrice = Number(s.maxPrice);
+  const perTradeUsd = money(s.perTradeUsd);
+  const budgetUsd = money(s.budgetUsd);
+  const maxPrice = s.maxPrice;
   if (!(perTradeUsd >= LIMITS.minPerTradeUsd && perTradeUsd <= LIMITS.maxPerTradeUsd)) throw ErrInvalidAmount;
   if (!(budgetUsd >= LIMITS.minBudgetUsd && budgetUsd <= LIMITS.maxBudgetUsd) || budgetUsd < perTradeUsd) throw ErrInvalidAmount;
   if (!(maxPrice >= LIMITS.minMaxPrice && maxPrice <= LIMITS.maxMaxPrice)) throw ErrInvalidMaxPrice;

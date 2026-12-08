@@ -152,7 +152,7 @@ export function MarketDetailPageClient({
       .then(([solJson, faucetJson]) => {
         const solData = ownApiBody<WalletResponse>(solJson);
         const faucetData = ownApiBody<FaucetResponse>(faucetJson);
-        const mainnetUsdc = solData.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
+        const mainnetUsdc = solData.ok && solData.wallet ? solData.wallet.usdcBalance || 0 : 0;
         const betaUsdc = faucetData.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
         setUsdcBalance(Number((mainnetUsdc + betaUsdc).toFixed(2)));
       })
@@ -167,7 +167,7 @@ export function MarketDetailPageClient({
         let no = 0;
         for (const o of d.orders) {
           if (o.marketId !== initialMarket.id) continue;
-          const delta = o.side === "sell" ? -Number(o.shares || 0) : Number(o.shares || 0);
+          const delta = o.side === "sell" ? -(o.shares || 0) : o.shares || 0;
           if (o.outcome === "no") no += delta;
           else yes += delta;
         }
@@ -197,8 +197,8 @@ export function MarketDetailPageClient({
           id: o.id,
           type: "FILL",
           outcome: o.outcome === "no" ? "no" : "yes",
-          priceCents: Math.round((Number(o.avgPrice) || 0.5) * 100),
-          sizeUsd: Math.round(Number(o.amountUsd) || 0),
+          priceCents: Math.round((o.avgPrice || 0.5) * 100),
+          sizeUsd: Math.round(o.amountUsd || 0),
           token: "USDC",
           ago: formatAgo(o.createdAt),
         }));
