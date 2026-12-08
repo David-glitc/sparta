@@ -24,8 +24,11 @@ import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
 import { ownApiBody } from "@/lib/json-guards";
+import { areaUnder, smoothPath } from "@/lib/chart-path";
+import { isMarketLiveResponse } from "@/lib/api-responses";
 import type {
   FaucetResponse,
+  MarketLiveResponse,
   LaunchResponse,
   OrderFillResponse,
   OrdersResponse,
@@ -43,25 +46,11 @@ interface TapeEvent {
 }
 
 const SOL_PRICE_FALLBACK = 185;
-function buildSeries(market: Market, timeframe: "1H" | "6H" | "24H" | "ALL"): number[] {
-  const base =
-    market.sparkline.length > 3 ? market.sparkline : [0.44, 0.48, 0.51, 0.55, market.yesPrice];
-  const points: number[] = [];
-  const count = timeframe === "1H" ? 24 : timeframe === "6H" ? 34 : timeframe === "24H" ? 44 : 54;
-  for (let i = 0; i < count; i++) {
-    const t = i / (count - 1);
-    const idx = t * (base.length - 1);
-    const lo = Math.floor(idx);
-    const hi = Math.min(base.length - 1, lo + 1);
-    const frac = idx - lo;
-    const interp = base[lo] * (1 - frac) + base[hi] * frac;
-    const wave = Math.sin(i * 1.15 + market.yesPrice * 10) * 0.018 * (1 - t * 0.5);
-    points.push(Math.max(0.04, Math.min(0.96, interp + wave)));
-  }
-  points[points.length - 1] = market.yesPrice;
-  return points;
-}
 
+type ChartTimeframe = "1H" | "6H" | "24H" | "ALL";
+// Button label -> range the CLOB price-history API understands.
+const CHART_RANGES: Record<ChartTimeframe, MarketLiveResponse["range"]> = { "1H": "1h", "6H": "6h", "24H": "1d", ALL: "max" };
+type HistoryState = { state: "loading" } | { state: "error" } | { state: "ready"; points: number[] };
 function formatAgo(iso: string): string {
   const diffSec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return `${diffSec}s`;
@@ -81,23 +70,6 @@ function formatCountdown(closeAtIso: string, nowMs: number): string {
   const secs = totalSec % 60;
   if (days > 0) return `${days}d ${hrs}h ${mins}m`;
   return `${hrs}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
-}
-
-function buildSmoothPath(pts: Array<{ x: number; y: number }>): string {
-  if (pts.length < 2) return "";
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
 }
 
 export function MarketDetailPageClient({
@@ -174,7 +146,29 @@ export function MarketDetailPageClient({
       })
       .catch(() => {});
   }, [privyAuthenticated, walletAddress, initialMarket.id]);
-  const [timeframe, setTimeframe] = useState<"1H" | "6H" | "24H" | "ALL">("6H");
+  const [timeframe, setTimeframe] = useState<ChartTimeframe>("6H");
+  const [history, setHistory] = useState<HistoryState>({ state: "loading" });
+
+  // Recorded prices from the CLOB; markets without a CLOB token have none, and the chart says so.
+  useEffect(() => {
+    const controller = new AbortController();
+    setHistory({ state: "loading" });
+    fetch(`/api/markets/${encodeURIComponent(initialMarket.id)}?range=${CHART_RANGES[timeframe]}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const body: unknown = res.ok ? await res.json() : null;
+        setHistory(
+          isMarketLiveResponse(body)
+            ? { state: "ready", points: body.history.map((pt) => pt.p) }
+            : { state: "error" },
+        );
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setHistory({ state: "error" });
+      });
+    return () => { controller.abort(); };
+  }, [initialMarket.id, timeframe]);
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
   const [outcome, setOutcome] = useState<"yes" | "no">("yes");
@@ -215,7 +209,7 @@ export function MarketDetailPageClient({
     return () => { clearInterval(timer); };
   }, []);
 
-  const yesSeries = useMemo(() => buildSeries(market, timeframe), [market, timeframe]);
+  const yesSeries = useMemo(() => (history.state === "ready" ? history.points : []), [history]);
   const noSeries = useMemo(() => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))), [yesSeries]);
   const signal = useMemo(() => computeOutcomeSignal(market), [market]);
   const yesPct = Math.round(market.yesPrice * 100);
@@ -343,16 +337,16 @@ export function MarketDetailPageClient({
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
 
-  const mapX = (i: number) => PAD_L + (i / (yesSeries.length - 1)) * plotW;
+  const mapX = (i: number) => PAD_L + (yesSeries.length > 1 ? i / (yesSeries.length - 1) : 1) * plotW;
   const mapY = (v: number) => PAD_T + (1 - v) * plotH;
 
   const yesCoords = yesSeries.map((v, i) => ({ x: mapX(i), y: mapY(v), v }));
   const noCoords = noSeries.map((v, i) => ({ x: mapX(i), y: mapY(v), v }));
 
-  const yesPath = buildSmoothPath(yesCoords);
-  const noPath = buildSmoothPath(noCoords);
-  const yesArea = `${yesPath} L ${yesCoords[yesCoords.length - 1].x.toFixed(1)} ${H - PAD_B} L ${yesCoords[0].x.toFixed(1)} ${H - PAD_B} Z`;
-  const noArea = `${noPath} L ${noCoords[noCoords.length - 1].x.toFixed(1)} ${H - PAD_B} L ${noCoords[0].x.toFixed(1)} ${H - PAD_B} Z`;
+  const yesPath = smoothPath(yesCoords);
+  const noPath = smoothPath(noCoords);
+  const yesArea = areaUnder(yesCoords, H - PAD_B);
+  const noArea = areaUnder(noCoords, H - PAD_B);
 
   const idx = hoverIdx !== null ? hoverIdx : yesCoords.length - 1;
   const activeYes = yesCoords[idx];
@@ -646,11 +640,11 @@ export function MarketDetailPageClient({
               <div className="flex flex-wrap items-center gap-3 tabular-nums">
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--yes-ink)]">
                   <span className="h-2 w-2 rounded-full bg-[var(--yes)]" />
-                  Yes {Math.round(activeYes.v * 100)}¢
+                  Yes {Math.round((activeYes?.v ?? market.yesPrice) * 100)}¢
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--no-ink)]">
                   <span className="h-2 w-2 rounded-full bg-[var(--no)]" />
-                  No {Math.round(activeNo.v * 100)}¢
+                  No {Math.round((activeNo?.v ?? market.noPrice) * 100)}¢
                 </span>
                 <span className="hidden text-[12px] text-[var(--muted)] sm:inline">
                   {hoverIdx !== null ? "Scrubbing history" : "Live odds"}
@@ -680,6 +674,17 @@ export function MarketDetailPageClient({
             </div>
 
             <div className="mt-3 overflow-hidden touch-pan-y">
+              {yesCoords.length < 2 || !activeYes || !activeNo ? (
+                <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-[var(--border)] px-6 text-center text-[13px] font-medium text-[var(--muted)]">
+                  {history.state === "loading"
+                    ? "Loading price history…"
+                    : history.state === "error"
+                      ? "Couldn't load price history. The prices above are the current ones."
+                      : market.clobTokenId
+                        ? "No trades recorded in this range."
+                        : "No price history for this market yet. The prices above are the current ones."}
+                </div>
+              ) : (
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="h-64 w-full cursor-crosshair select-none"
@@ -733,24 +738,6 @@ export function MarketDetailPageClient({
                   );
                 })}
 
-                {/* Subtle Bottom Activity Volume Bars */}
-                {yesCoords.map((pt, i) => {
-                  // Rounded so the server and browser print the same number (avoids a hydration mismatch).
-                  const barH = Math.round((6 + ((Math.sin(i * 2.1 + 1.4) + 1) * 0.5) * 18) * 100) / 100;
-                  return (
-                    <rect
-                      key={i}
-                      x={Math.round((pt.x - 2.5) * 100) / 100}
-                      y={Math.round((H - PAD_B - barH) * 100) / 100}
-                      width="5"
-                      height={barH}
-                      rx="2"
-                      fill="var(--accent)"
-                      opacity={hoverIdx === i ? "0.45" : "0.1"}
-                    />
-                  );
-                })}
-
                 {/* Layered Area Fills + Smooth Dual Curves */}
                 <path d={yesArea} fill="url(#pmYesGrad)" />
                 <path d={noArea} fill="url(#pmNoGrad)" />
@@ -801,6 +788,7 @@ export function MarketDetailPageClient({
                 />
                 <circle cx={activeNo.x} cy={activeNo.y} r="4" fill="var(--no)" stroke="var(--surface)" strokeWidth="2" />
               </svg>
+              )}
             </div>
           </section>
 

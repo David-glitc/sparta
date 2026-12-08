@@ -102,9 +102,10 @@ export async function fetchLiveExternalOdds(): Promise<ConsensusOddsQuote[]> {
         }>;
         for (const ev of events.slice(0, 8)) {
           const outcomes = ev.bookmakers?.[0]?.markets?.[0]?.outcomes;
-          if (!outcomes || outcomes.length < 2) continue;
-          const p0 = 1 / Math.max(1.01, outcomes[0].price);
-          const p1 = 1 / Math.max(1.01, outcomes[1].price);
+          const [first, second] = outcomes ?? [];
+          if (!first || !second) continue;
+          const p0 = 1 / Math.max(1.01, first.price);
+          const p1 = 1 / Math.max(1.01, second.price);
           const vigFreeYes = p0 / (p0 + p1);
           quotes.push({
             source: "odds-api",

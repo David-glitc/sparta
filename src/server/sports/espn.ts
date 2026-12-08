@@ -103,7 +103,7 @@ const MAX_FIELD = 60;
 const MAX_EVENTS = 40;
 
 function providerSport(league: League): string {
-  return (league.providerPath ?? "").split("/")[0];
+  return (league.providerPath ?? "").split("/")[0] ?? "";
 }
 
 function hex(raw: string | undefined, fallback: string): string {

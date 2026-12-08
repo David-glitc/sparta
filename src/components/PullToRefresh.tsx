@@ -32,7 +32,9 @@ export function PullToRefresh({
         active.current = false;
         return;
       }
-      startY.current = e.touches[0].clientY;
+      const touch = e.touches[0];
+      if (!touch) return;
+      startY.current = touch.clientY;
       active.current = true;
     },
     [enabled, refreshing]
@@ -46,7 +48,9 @@ export function PullToRefresh({
         setProgress(0);
         return;
       }
-      const dy = e.touches[0].clientY - startY.current;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dy = touch.clientY - startY.current;
       if (dy <= 12) {
         if (progress !== 0) setProgress(0);
         return;

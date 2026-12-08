@@ -23,7 +23,9 @@ export function useSwipe({
   const touchStart = useCallback(
     (e: React.TouchEvent) => {
       if (!enabled) return;
-      startX.current = e.touches[0].clientX;
+      const touch = e.touches[0];
+      if (!touch) return;
+      startX.current = touch.clientX;
       active.current = true;
     },
     [enabled]
@@ -33,7 +35,9 @@ export function useSwipe({
     (e: React.TouchEvent) => {
       if (!enabled || !active.current) return;
       active.current = false;
-      const dx = e.changedTouches[0].clientX - startX.current;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX.current;
       if (dx <= -threshold) {
         onSwipeLeft?.();
       } else if (dx >= threshold) {

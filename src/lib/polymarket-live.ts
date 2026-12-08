@@ -355,7 +355,8 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
         if (pickedForEvent >= 1 && liveMarkets.length >= 16) break;
         const prices = parseJsonArray(m.outcomePrices).map(Number);
         const tokenIds = parseJsonArray(m.clobTokenIds);
-        const yesPrice = prices[0];
+        // A missing price reads as NaN, which the check below rejects.
+        const yesPrice = prices[0] ?? Number.NaN;
         if (
           !m.id ||
           !m.question ||
@@ -427,7 +428,7 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
 function toCleanMarketSlug(question: string, rawId: string): string {
   if (!rawId.startsWith("pmamm-")) return rawId;
   const suffixMatch = rawId.match(/([a-z0-9]{2,6})$/i);
-  const suffix = suffixMatch ? suffixMatch[1].toLowerCase() : "live";
+  const suffix = suffixMatch?.[1]?.toLowerCase() ?? "live";
   const base = question
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
@@ -652,7 +653,7 @@ export function matchMarketToFixture(market: Market, matches: Match[]): Match | 
   });
 }
 
-export const PRICE_HISTORY_RANGES = ["1h", "1d", "1w", "max"] as const;
+export const PRICE_HISTORY_RANGES = ["1h", "6h", "1d", "1w", "max"] as const;
 export type PriceHistoryRange = (typeof PRICE_HISTORY_RANGES)[number];
 
 export interface PricePoint {
@@ -663,7 +664,7 @@ export interface PricePoint {
 }
 
 // Points per range: about 60 per chart keeps the line readable and the response small.
-const FIDELITY_MINUTES: Record<PriceHistoryRange, number> = { "1h": 1, "1d": 30, "1w": 180, max: 1440 };
+const FIDELITY_MINUTES: Record<PriceHistoryRange, number> = { "1h": 1, "6h": 5, "1d": 30, "1w": 180, max: 1440 };
 
 /**
  * Recorded YES prices for a Polymarket market from the CLOB. Returns [] when the market has no

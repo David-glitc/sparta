@@ -54,7 +54,8 @@ const TEAM_SPORTS = new Set(["football", "basketball", "american-football", "bas
 function page<T extends { id: string }>(rows: T[], limit: number, keyOf: (row: T) => string): Page<T> {
   if (rows.length <= limit) return { items: rows, nextCursor: null };
   const items = rows.slice(0, limit);
-  const last = items[items.length - 1];
+  const last = items.at(-1);
+  if (!last) return { items, nextCursor: null };
 
   return { items, nextCursor: encodeCursor({ key: keyOf(last), id: last.id }) };
 }
@@ -239,7 +240,9 @@ export function newSportsService(repo: Repository, provider: (budget: FetchBudge
         if (ids.length === 0) continue;
         while (rosters < limits.maxRosters) {
           const idx = st.rosterCursor % ids.length;
-          const team = await repo.teams.get(ids[idx]);
+          const teamId = ids[idx];
+          if (teamId === undefined) break;
+          const team = await repo.teams.get(teamId);
           rosters++;
           st.rosterCursor = idx + 1;
           if (!team) continue;

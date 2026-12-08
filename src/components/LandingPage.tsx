@@ -32,7 +32,7 @@ interface SportShowcaseCard {
   seasonWindow: string;
 }
 
-const SPORTS_SHOWCASE: SportShowcaseCard[] = [
+const SPORTS_SHOWCASE: [SportShowcaseCard, ...SportShowcaseCard[]] = [
   {
     id: "football",
     sport: "Football",

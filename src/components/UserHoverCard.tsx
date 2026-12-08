@@ -18,7 +18,7 @@ function packFor(handle: string): string {
   const packs = ["cobalt", "emerald", "gold", "crimson"];
   let h = 0;
   for (let i = 0; i < handle.length; i++) h = (h * 31 + handle.charCodeAt(i)) >>> 0;
-  return packs[h % packs.length];
+  return packs[h % packs.length] ?? "cobalt";
 }
 
 export function UserHoverCard({

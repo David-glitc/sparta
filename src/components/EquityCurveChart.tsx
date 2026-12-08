@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { smoothPath } from "@/lib/chart-path";
 import { playClickSound } from "@/lib/sound";
 import { itemAt } from "@/lib/arrays";
 
@@ -21,23 +22,6 @@ const TIMEFRAME_LABELS: Record<TimeframeKey, string[]> = {
 function buildFlatSeries(tf: TimeframeKey, value: number): CurvePoint[] {
   const safeVal = Number.isFinite(value) && value > 0 ? Number(value.toFixed(2)) : 0;
   return TIMEFRAME_LABELS[tf].map((label) => ({ label, value: safeVal }));
-}
-
-function buildCatmullRom(pts: Array<{ x: number; y: number }>): string {
-  if (pts.length < 2) return "";
-  let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-  }
-  return d;
 }
 
 interface EquityCurveChartProps {
@@ -104,11 +88,13 @@ export function EquityCurveChart({
       return { x, y, ...p };
     });
 
-    const d = buildCatmullRom(pts);
+    const d = smoothPath(pts);
     const bottomY = height - padB;
+    const firstPt = pts[0];
+    const lastPt = pts.at(-1);
     const area =
-      pts.length > 0
-        ? `${d} L ${pts[pts.length - 1].x.toFixed(1)} ${bottomY} L ${pts[0].x.toFixed(1)} ${bottomY} Z`
+      firstPt && lastPt
+        ? `${d} L ${lastPt.x.toFixed(1)} ${bottomY} L ${firstPt.x.toFixed(1)} ${bottomY} Z`
         : "";
     const refY = flatSeries
       ? padT + plotH * 0.65
@@ -153,6 +139,10 @@ export function EquityCurveChart({
     });
     setHoverIdx(best);
   };
+
+  const firstCoord = coords[0];
+  const midCoord = coords[Math.floor(coords.length / 2)];
+  const lastCoord = coords.at(-1);
 
   return (
     <div className="rounded-2xl border border-[#D7DDE8] bg-white p-4 shadow-sm dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
@@ -329,13 +319,13 @@ export function EquityCurveChart({
           )}
 
           {/* Bottom X-axis start/mid/end labels */}
-          {coords.length >= 2 && (
+          {coords.length >= 2 && firstCoord && midCoord && lastCoord && (
             <>
               <text x={padL} y={height - 4} fill="currentColor" className="text-[#6C778C] dark:text-[#64708A]" fontSize="9.5" fontWeight="700">
-                {coords[0].label}
+                {firstCoord.label}
               </text>
               <text
-                x={coords[Math.floor(coords.length / 2)].x}
+                x={midCoord.x}
                 y={height - 4}
                 textAnchor="middle"
                 fill="currentColor"
@@ -343,7 +333,7 @@ export function EquityCurveChart({
                 fontSize="9.5"
                 fontWeight="700"
               >
-                {coords[Math.floor(coords.length / 2)].label}
+                {midCoord.label}
               </text>
               <text
                 x={width - padR}
@@ -354,7 +344,7 @@ export function EquityCurveChart({
                 fontSize="9.5"
                 fontWeight="700"
               >
-                {coords[coords.length - 1].label}
+                {lastCoord.label}
               </text>
             </>
           )}

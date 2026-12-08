@@ -100,7 +100,7 @@ export function SportsAnalyticsCard({
               <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px]">
                 <span className="inline-flex items-center gap-1 truncate text-[var(--muted)]">
                   <Shield className="h-3 w-3 shrink-0 text-[var(--yes-ink)]" />
-                  {mk.resolutionSource.split("·")[0].trim()}
+                  {(mk.resolutionSource.split("·")[0] ?? "").trim()}
                 </span>
                 {!isPmAmm && onLaunchPmAmm ? (
                   <button

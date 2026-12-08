@@ -307,6 +307,7 @@ function mapEspnEvent(
 
   const homeC = competitors.find((c) => c.homeAway === "home") ?? competitors[0];
   const awayC = competitors.find((c) => c.homeAway === "away") ?? competitors[1];
+  if (!homeC || !awayC) return null;
 
   const state = ev.status?.type?.state;
   const status: Match["status"] =

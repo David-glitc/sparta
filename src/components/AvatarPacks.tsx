@@ -7,7 +7,7 @@ export interface AvatarPackItem {
   src: string;
 }
 
-export const DEFAULT_AVATAR_PACKS: AvatarPackItem[] = [
+export const DEFAULT_AVATAR_PACKS: [AvatarPackItem, ...AvatarPackItem[]] = [
   { id: "av-1", src: "/avatars/av-1.jpg" },
   { id: "av-2", src: "/avatars/av-2.jpg" },
   { id: "av-3", src: "/avatars/av-3.jpg" },

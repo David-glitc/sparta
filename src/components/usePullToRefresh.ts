@@ -21,7 +21,9 @@ export function usePullToRefresh(
       if (!enabled || refreshing.current) return;
       // Only trigger when scrolled to the top.
       if (e.currentTarget.scrollTop > 0) return;
-      startY.current = e.touches[0].clientY;
+      const touch = e.touches[0];
+      if (!touch) return;
+      startY.current = touch.clientY;
       active.current = true;
     },
     [enabled]
@@ -30,7 +32,9 @@ export function usePullToRefresh(
   const touchMove = useCallback(
     (e: React.TouchEvent) => {
       if (!enabled || !active.current || refreshing.current) return;
-      const dy = e.touches[0].clientY - startY.current;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dy = touch.clientY - startY.current;
       if (dy <= 0) return;
       // Prevent overscroll bounce while we own the pull.
       e.preventDefault();

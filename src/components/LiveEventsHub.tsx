@@ -221,7 +221,7 @@ export function LiveEventsHub({
                       <span>·</span>
                       <span className="inline-flex items-center gap-1">
                         <Shield className="h-3 w-3 text-[var(--yes-ink)]" />
-                        {mk.resolutionSource.split("·")[0].trim()}
+                        {(mk.resolutionSource.split("·")[0] ?? "").trim()}
                       </span>
                     </div>
                     <Link

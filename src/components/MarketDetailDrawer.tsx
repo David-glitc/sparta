@@ -3,8 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Shield as ShieldCheck, TrendingUp, X, Zap } from "@/components/icons";
 import { type Market, type OrderBook, type VenueId } from "@/lib/types";
-import { type MarketLiveResponse } from "@/lib/api-responses";
-import { isRecord } from "@/lib/json-guards";
+import { type MarketLiveResponse, isMarketLiveResponse } from "@/lib/api-responses";
 import { WorldIcon } from "./BrandIcons";
 import { itemAt } from "@/lib/arrays";
 
@@ -30,10 +29,6 @@ type LiveData =
   | { state: "loading" }
   | { state: "error" }
   | { state: "ready"; history: MarketLiveResponse["history"]; book: OrderBook };
-
-function isLiveResponse(body: unknown): body is MarketLiveResponse {
-  return isRecord(body) && Array.isArray(body.history) && isRecord(body.book);
-}
 
 function pointLabel(unixSeconds: number, timeframe: Timeframe): string {
   const d = new Date(unixSeconds * 1000);
@@ -64,7 +59,7 @@ export function MarketDetailDrawer({
     })
       .then(async (res) => {
         const body: unknown = res.ok ? await res.json() : null;
-        setLive(isLiveResponse(body) ? { state: "ready", history: body.history, book: body.book } : { state: "error" });
+        setLive(isMarketLiveResponse(body) ? { state: "ready", history: body.history, book: body.book } : { state: "error" });
       })
       .catch(() => {
         if (!controller.signal.aborted) setLive({ state: "error" });

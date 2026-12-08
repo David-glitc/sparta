@@ -423,7 +423,7 @@ export function PostDetailClient({
                       <span className="inline-flex items-center gap-1">
                         <WorldIcon size={14} /> World.xyz ·{" "}
                         <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes-ink)]" />{" "}
-                        {mk.resolutionSource.split("·")[0].trim()}
+                        {(mk.resolutionSource.split("·")[0] ?? "").trim()}
                       </span>
                     </div>
                   </div>

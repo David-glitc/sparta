@@ -33,7 +33,7 @@ interface DemoChapter {
   routeLabel?: string;
 }
 
-const DEMO_CHAPTERS: DemoChapter[] = [
+const DEMO_CHAPTERS: [DemoChapter, ...DemoChapter[]] = [
   {
     id: "opener",
     startSec: 0,
@@ -182,10 +182,7 @@ export function DemoPlayerClient() {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const activeChapter = useMemo(() => {
-    for (let i = DEMO_CHAPTERS.length - 1; i >= 0; i--) {
-      if (currentTime >= DEMO_CHAPTERS[i].startSec) return DEMO_CHAPTERS[i];
-    }
-    return DEMO_CHAPTERS[0];
+    return DEMO_CHAPTERS.findLast((ch) => currentTime >= ch.startSec) ?? DEMO_CHAPTERS[0];
   }, [currentTime]);
 
   useEffect(() => {

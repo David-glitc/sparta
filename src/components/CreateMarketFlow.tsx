@@ -40,7 +40,7 @@ const SPORT_CONFIG: Record<
   {
     league: string;
     verifier: string;
-    shapes: OutcomeShape[];
+    shapes: [OutcomeShape, ...OutcomeShape[]];
   }
 > = {
   Football: {
@@ -207,7 +207,7 @@ const SPORT_CONFIG: Record<
   },
 };
 
-const TIMEFRAMES = [
+const TIMEFRAMES: [string, ...string[]] = [
   "Full Time (90m)",
   "1st Half / Q1",
   "This Matchday",

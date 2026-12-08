@@ -104,7 +104,7 @@ function avatarPackForHandle(handle: string): string {
   for (let i = 0; i < handle.length; i++) {
     hash = (hash * 31 + handle.charCodeAt(i)) >>> 0;
   }
-  return packs[hash % packs.length];
+  return packs[hash % packs.length] ?? "av-1";
 }
 
 type AppTab = "feed" | "matches" | "leaderboard" | "create" | "portfolio" | "rewards" | "settings";

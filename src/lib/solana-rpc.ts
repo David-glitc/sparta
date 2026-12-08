@@ -80,6 +80,7 @@ export async function solanaRpcCall<T = unknown>(
   for (let offset = 0; offset < endpoints.length; offset++) {
     const idx = (start + offset) % endpoints.length;
     const url = endpoints[idx];
+    if (url === undefined) continue;
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => { controller.abort(); }, 6000);

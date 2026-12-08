@@ -172,7 +172,7 @@ function truncateText(text: string, maxLen: number): string {
 function extractTag(block: string, tag: string): string {
   const re = new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, "i");
   const match = block.match(re);
-  return match ? match[1] : "";
+  return match?.[1] ?? "";
 }
 
 function extractImageUrl(block: string): string | undefined {
@@ -187,7 +187,7 @@ function extractImageUrl(block: string): string | undefined {
     const attrs = m[1] || "";
     const urlMatch = attrs.match(/\burl=["']([^"']+)["']/i);
     if (!urlMatch) continue;
-    const candidate = decodeXmlEntities(urlMatch[1].trim());
+    const candidate = decodeXmlEntities((urlMatch[1] ?? "").trim());
     if (!/^https?:\/\//i.test(candidate)) continue;
     const widthMatch = attrs.match(/\bwidth=["'](\d+)["']/i);
     const width = widthMatch ? Number(widthMatch[1]) : 0;
@@ -204,8 +204,8 @@ function extractImageUrl(block: string): string | undefined {
     const urlMatch = attrs.match(/\burl=["']([^"']+)["']/i);
     const typeMatch = attrs.match(/\btype=["']([^"']+)["']/i);
     if (urlMatch) {
-      const candidate = decodeXmlEntities(urlMatch[1].trim());
-      const isImageType = !typeMatch || typeMatch[1].toLowerCase().startsWith("image/");
+      const candidate = decodeXmlEntities((urlMatch[1] ?? "").trim());
+      const isImageType = !typeMatch || (typeMatch[1] ?? "").toLowerCase().startsWith("image/");
       if (isImageType && /^https?:\/\//i.test(candidate)) {
         return candidate;
       }
@@ -389,8 +389,9 @@ function balanceByNetwork(items: LiveSportsNewsItem[], limit: number): LiveSport
   while (selected.length < limit) {
     let addedInRound = false;
     for (const queue of activeQueues) {
-      if (round < queue.length && selected.length < limit) {
-        selected.push(queue[round]);
+      const item = queue[round];
+      if (item && selected.length < limit) {
+        selected.push(item);
         addedInRound = true;
       }
     }

@@ -2,6 +2,7 @@
 // Clients read them through ownApiBody / ownArrayField (src/lib/json-guards.ts), which treat every
 // field as possibly missing, so an error body or an older deployment can't crash the page.
 import type { LiveWalletSnapshot } from "@/lib/solana-rpc";
+import { isRecord } from "@/lib/json-guards";
 import type { PriceHistoryRange, PricePoint } from "@/lib/polymarket-live";
 import type { Market, OrderBook, OrderReceipt, SportKey } from "@/lib/types";
 
@@ -97,4 +98,9 @@ export interface MarketLiveResponse {
   range: PriceHistoryRange;
   history: PricePoint[];
   book: OrderBook;
+}
+
+/** Whether a body is a /api/markets/[id] response: it has a history list and an order book. */
+export function isMarketLiveResponse(body: unknown): body is MarketLiveResponse {
+  return isRecord(body) && Array.isArray(body.history) && isRecord(body.book);
 }

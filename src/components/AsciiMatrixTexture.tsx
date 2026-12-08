@@ -16,7 +16,7 @@ export function AsciiMatrixTexture({ className = "" }: { className?: string }) {
     if (!ctx) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const glyphs = [".", "·", ":", "+", "/", "Λ", "·", "."];
+    const glyphs = ".·:+/Λ·.";
     let raf = 0;
     let tick = 0;
 
@@ -49,7 +49,7 @@ export function AsciiMatrixTexture({ className = "" }: { className?: string }) {
           ctx.fillStyle = isDark
             ? `rgba(226, 232, 240, ${alpha.toFixed(3)})`
             : `rgba(15, 23, 42, ${alpha.toFixed(3)})`;
-          ctx.fillText(glyphs[idx], x, y);
+          ctx.fillText(glyphs.charAt(idx), x, y);
         }
       }
 

@@ -100,6 +100,6 @@ describe("GET /api/markets/[id]", () => {
       params: Promise.resolve({ id: "pm-1" }),
     });
     expect(res.status).toBe(400);
-    expect(await errorOf(res)).toBe("range must be one of 1h, 1d, 1w, max.");
+    expect(await errorOf(res)).toBe("range must be one of 1h, 6h, 1d, 1w, max.");
   });
 });
