@@ -26,6 +26,7 @@ interface LeaderRow {
   postsCount: number;
   likes: number;
   accruedUsd: number;
+  claimableUsd: number;
 }
 
 function initialsFor(name: string): string {
@@ -46,7 +47,7 @@ export function LeaderboardView({
   markets?: Market[];
   accruals?: CreatorAccrual[];
 }) {
-  const [sortBy, setSortBy] = useState<"volume" | "predictors">("volume");
+  const [sortBy, setSortBy] = useState<"fees" | "volume" | "predictors">("fees");
   const [followed, setFollowed] = useState<Partial<Record<string, boolean>>>({});
   const [posts, setPosts] = useState<SocialPost[]>(initialPosts);
   const [accruals, setAccruals] = useState<CreatorAccrual[]>(initialAccruals);
@@ -114,6 +115,7 @@ export function LeaderboardView({
           postsCount: 0,
           likes: 0,
           accruedUsd: 0,
+          claimableUsd: 0,
         };
         map.set(handle, row);
       } else if (name && row.name === row.handle) {
@@ -145,27 +147,51 @@ export function LeaderboardView({
       if (ord.marketId) row.marketsTouched.add(ord.marketId);
     }
 
-    // Real creator accruals from D1/live session
+    // Real creator accruals aggregated per market from D1 — sum across all markets per creator
+    const accrualByHandle = new Map<string, { volume: number; accrued: number; claimable: number; markets: number }>();
     for (const acc of accruals) {
+      const handle = acc.creatorHandle.replace(/^@/, "").trim().toLowerCase();
+      if (!handle) continue;
+      const cur = accrualByHandle.get(handle) ?? { volume: 0, accrued: 0, claimable: 0, markets: 0 };
+      cur.volume += acc.takerVolumeUsd || 0;
+      cur.accrued += acc.accruedUsd || 0;
+      if (acc.state === "payable") cur.claimable += acc.accruedUsd || 0;
+      cur.markets += 1;
+      accrualByHandle.set(handle, cur);
+
       const row = ensure(acc.creatorHandle);
+      if (row && acc.marketId) row.marketsTouched.add(acc.marketId);
+    }
+
+    for (const [handle, totals] of accrualByHandle.entries()) {
+      const row = ensure(handle);
       if (!row) continue;
-      row.accruedUsd = Number(Math.max(row.accruedUsd, acc.accruedUsd || 0).toFixed(4));
-      row.volumeUsd = Number(Math.max(row.volumeUsd, acc.takerVolumeUsd || 0).toFixed(2));
-      if (acc.marketId) row.marketsTouched.add(acc.marketId);
+      row.accruedUsd = Number(Math.max(row.accruedUsd, totals.accrued).toFixed(4));
+      row.claimableUsd = Number(totals.claimable.toFixed(4));
+      row.volumeUsd = Number(Math.max(row.volumeUsd, totals.volume).toFixed(2));
+      if (row.tradeCount === 0 && totals.markets > 0) row.tradeCount = totals.markets;
     }
 
     return Array.from(map.values())
-      .filter((r) => r.tradeCount > 0 || r.postsCount > 0 || r.volumeUsd > 0)
+      .filter((r) => r.tradeCount > 0 || r.postsCount > 0 || r.volumeUsd > 0 || r.accruedUsd > 0)
       .sort((a, b) =>
-        sortBy === "volume"
-          ? b.volumeUsd - a.volumeUsd || b.tradeCount - a.tradeCount || b.postsCount - a.postsCount
-          : b.postsCount - a.postsCount || b.likes - a.likes || b.tradeCount - a.tradeCount
+        sortBy === "fees"
+          ? b.claimableUsd - a.claimableUsd || b.accruedUsd - a.accruedUsd || b.volumeUsd - a.volumeUsd
+          : sortBy === "volume"
+            ? b.volumeUsd - a.volumeUsd || b.claimableUsd - a.claimableUsd || b.tradeCount - a.tradeCount
+            : b.postsCount - a.postsCount || b.likes - a.likes || b.tradeCount - a.tradeCount
       );
   }, [posts, accruals, orders, sortBy]);
 
-  const totalLiveVolume = useMemo(
-    () => orders.reduce((sum, o) => sum + (o.amountUsd || 0), 0),
-    [orders]
+  const totalLiveVolume = useMemo(() => {
+    const orderVol = orders.reduce((sum, o) => sum + (o.amountUsd || 0), 0);
+    const accrualVol = accruals.reduce((sum, a) => sum + (a.takerVolumeUsd || 0), 0);
+    return Math.max(orderVol, accrualVol);
+  }, [orders, accruals]);
+
+  const totalClaimableFees = useMemo(
+    () => accruals.reduce((sum, a) => sum + (a.state === "payable" ? a.accruedUsd || 0 : 0), 0),
+    [accruals]
   );
 
   return (
@@ -179,7 +205,12 @@ export function LeaderboardView({
             </h1>
           </div>
           <p className="mt-0.5 text-xs font-medium text-[var(--muted)] tabular-nums">
-            Live D1 ledger · {orders.length} recorded trade{orders.length === 1 ? "" : "s"} · $
+            Live D1 ledger · $
+            {totalClaimableFees.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}{" "}
+            claimable creator fees · $
             {totalLiveVolume.toLocaleString("en-US", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
@@ -188,6 +219,18 @@ export function LeaderboardView({
           </p>
         </div>
         <div className="flex rounded-full bg-[var(--surface-2)] p-1 text-xs font-bold">
+          <button
+            type="button"
+            onClick={() => {
+              playClickSound();
+              setSortBy("fees");
+            }}
+            className={`rounded-full px-3.5 py-1.5 transition ${
+              sortBy === "fees" ? "bg-[var(--ink)] text-[var(--bg)]" : "text-[var(--muted)]"
+            }`}
+          >
+            Claimable Fees
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -314,7 +357,21 @@ export function LeaderboardView({
 
                 <div className="flex items-center gap-4">
                   <div className="text-right tabular-nums">
-                    {sortBy === "volume" ? (
+                    {sortBy === "fees" ? (
+                      <>
+                        <div className="text-sm font-extrabold text-[var(--yes-ink)]">
+                          $
+                          {(row.claimableUsd > 0 ? row.claimableUsd : row.accruedUsd).toLocaleString("en-US", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[var(--muted)]">
+                          {row.claimableUsd > 0 ? "claimable" : "vesting"} · $
+                          {row.volumeUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })} vol
+                        </div>
+                      </>
+                    ) : sortBy === "volume" ? (
                       <>
                         <div className="text-sm font-extrabold text-[var(--ink)]">
                           $
