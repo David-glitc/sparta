@@ -253,7 +253,8 @@ export function OnboardingModal({
         setAvatarId("custom");
         playFillSound();
       };
-      img.src = String(reader.result);
+      if (typeof reader.result !== "string") return;
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };
@@ -316,7 +317,9 @@ export function OnboardingModal({
   return (
     <div
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-md sm:items-center sm:p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         role="dialog"

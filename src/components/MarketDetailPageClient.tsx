@@ -111,7 +111,7 @@ export function MarketDetailPageClient({
 }) {
   const { authenticated: privyAuthenticated, user: privyUser, login: privyLogin } = usePrivy();
   const { wallets: privyWallets } = useSolanaWallets();
-  const { signAndSendTransaction: signAndSendSolanaTx } = useSignAndSendTransaction();
+  const solanaTx = useSignAndSendTransaction();
   const [market, setMarket] = useState<Market>(initialMarket);
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
@@ -403,7 +403,7 @@ export function MarketDetailPageClient({
           amountUsd: stakeUsd,
           slippageBps: 100,
         });
-        const { signature } = await signAndSendSolanaTx({
+        const { signature } = await solanaTx.signAndSendTransaction({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,

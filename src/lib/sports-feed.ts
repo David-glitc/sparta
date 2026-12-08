@@ -1,4 +1,4 @@
-import { type Match, type SportKey } from "./types";
+import { type Match, type ScoreEvent, type SportKey } from "./types";
 
 interface EspnCompetitor {
   homeAway: "home" | "away";
@@ -317,7 +317,7 @@ function mapEspnEvent(
     ev.status?.displayClock ||
     (status === "upcoming" ? "Scheduled" : status === "final" ? "FT" : "LIVE");
 
-  const events = (comp.details ?? []).slice(-6).reverse().map((d, idx) => {
+  const events = (comp.details ?? []).slice(-6).reverse().map((d, idx): ScoreEvent => {
     const typeText = (d.type?.text || "").toLowerCase();
     const isGoal = typeText.includes("goal") || typeText.includes("penalty");
     const isRed = typeText.includes("red");
@@ -333,11 +333,7 @@ function mapEspnEvent(
     return {
       id: `${ev.id}-det-${idx}`,
       minute: d.clock?.displayValue || "",
-      type: (isGoal ? "goal" : isRed ? "red_card" : isYellow ? "yellow_card" : "point") as
-        | "goal"
-        | "red_card"
-        | "yellow_card"
-        | "point",
+      type: isGoal ? "goal" : isRed ? "red_card" : isYellow ? "yellow_card" : "point",
       team: teamSide,
       headline: `${d.type?.text || "Match Event"}${athlete ? ` — ${athlete}` : ""}`,
     };

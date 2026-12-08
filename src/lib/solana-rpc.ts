@@ -42,7 +42,7 @@ export async function devnetRpcCall<T = unknown>(
       if (!res.ok) continue;
       const data = (await res.json()) as { result?: T; error?: unknown };
       if (!data.error && data.result !== undefined) {
-        return data.result as T;
+        return data.result;
       }
     } catch {
       continue;
@@ -66,6 +66,8 @@ function getRpcEndpoints(): string[] {
   return list;
 }
 
+// T is the caller's statement of the RPC method's result shape; nothing in the arguments says it.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 export async function solanaRpcCall<T = unknown>(
   method: string,
   params: unknown[]

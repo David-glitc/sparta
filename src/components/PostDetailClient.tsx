@@ -129,7 +129,7 @@ export function PostDetailClient({
     setTimeout(() => { setToast(null); }, 3000);
   };
 
-  const handleReplySubmit = async (e: React.FormEvent) => {
+  const handleReplySubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!replyText.trim() || submittingReply) return;
     if (!authenticated) {

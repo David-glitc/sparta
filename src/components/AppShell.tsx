@@ -405,7 +405,10 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {/* Account / Privy Sign-In Button */}
             <button
               type="button"
-              onClick={() => { user ? setAuthOpen(true) : login(); }}
+              onClick={() => {
+                  if (user) setAuthOpen(true);
+                  else login();
+                }}
               title={user ? `${user.displayName} (@${user.handle})` : "Sign in with X or Google"}
               className={`gloss-card flex items-center text-left transition ${
                 collapsed

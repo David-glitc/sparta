@@ -20,7 +20,7 @@ export function decodeCursor(raw: string | null): KeysetCursor | null {
   try {
     const bin = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
     const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
     if (!Array.isArray(parsed) || parsed.length !== 2 || typeof parsed[0] !== "string" || typeof parsed[1] !== "string") {
       throw ErrInvalidCursor;
     }

@@ -98,7 +98,9 @@ export function NotificationsDrawer({
       setView("list");
       return;
     }
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => { window.removeEventListener("keydown", onKey); };
   }, [open, onClose]);
@@ -156,7 +158,9 @@ export function NotificationsDrawer({
   return (
     <div
       className="fixed inset-0 z-[100] flex justify-end bg-black/40"
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div
         role="dialog"

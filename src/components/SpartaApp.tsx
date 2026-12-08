@@ -227,7 +227,7 @@ export function SpartaApp({
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const { wallets: spartaWallets } = useSolanaWallets();
-  const { signAndSendTransaction: signAndSendSolanaTx } = useSignAndSendTransaction();
+  const solanaTx = useSignAndSendTransaction();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [payToken, setPayToken] = useState<PayToken>("USDC");
   const [defaultStakeUsd, setDefaultStakeUsd] = useState<number>(25);
@@ -853,7 +853,7 @@ export function SpartaApp({
           amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
           slippageBps: Math.round(slippagePct * 100),
         });
-        const { signature } = await signAndSendSolanaTx({
+        const { signature } = await solanaTx.signAndSendTransaction({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
@@ -944,7 +944,7 @@ export function SpartaApp({
           amountUsd: defaultStakeUsd,
           slippageBps: Math.round(slippagePct * 100),
         });
-        const { signature } = await signAndSendSolanaTx({
+        const { signature } = await solanaTx.signAndSendTransaction({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
@@ -1082,7 +1082,7 @@ export function SpartaApp({
     setTab("create");
   };
 
-  const handlePublishPost = async (e: React.FormEvent) => {
+  const handlePublishPost = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!postBody.trim()) return;
     if (!user) {
@@ -2255,7 +2255,7 @@ export function SpartaApp({
                       oracleAdapter: payload.oracleAdapter,
                       seedCollateralUsd: payload.seedCollateralUsd,
                     });
-                    const { signature } = await signAndSendSolanaTx({
+                    const { signature } = await solanaTx.signAndSendTransaction({
                       transaction: serializeUnsignedTx(launchTx),
                       wallet: connectedWallet,
                       chain: SOLANA_CHAIN,
@@ -3431,7 +3431,9 @@ export function SpartaApp({
         return (
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
-            onMouseDown={(e) => e.target === e.currentTarget && setCreatedMarketModal(null)}
+            onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setCreatedMarketModal(null);
+          }}
           >
             <div
               role="dialog"

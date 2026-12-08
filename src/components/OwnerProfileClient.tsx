@@ -236,7 +236,8 @@ export function OwnerProfileClient() {
         setAvatarUrl(c.toDataURL("image/jpeg", 0.85));
         playFillSound();
       };
-      img.src = String(reader.result);
+      if (typeof reader.result !== "string") return;
+      img.src = reader.result;
     };
     reader.readAsDataURL(file);
   };

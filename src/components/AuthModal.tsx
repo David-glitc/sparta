@@ -110,7 +110,7 @@ export function AuthModal({
         verifiedSignature: verifiedSig || user?.verifiedSignature,
       });
     }
-  }, [ready, authenticated, privyUser, user?.privyId, user?.walletAddress, verifiedSig, onSignIn]);
+  }, [ready, authenticated, privyUser, user?.privyId, user?.walletAddress, user?.verifiedSignature, verifiedSig, onSignIn]);
 
   if (!open) return null;
 

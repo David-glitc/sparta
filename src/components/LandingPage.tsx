@@ -143,7 +143,7 @@ export function LandingPage() {
   const heroPayout = heroStake / Math.max(0.05, heroPrice);
   const heroProfit = Math.max(0, heroPayout - heroStake);
 
-  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!newsletterEmail.trim()) return;
     setNewsletterStatus("sending");

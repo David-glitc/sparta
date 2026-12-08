@@ -1,6 +1,8 @@
 // What this browser knows about the visitor's taste, and how it is sent to /api/feed.
 // Pure apart from localStorage access, which is guarded: no React, no fetch.
 
+import { asRecord } from "@/lib/json-guards";
+
 const ONBOARDING_KEY = "sparta_onboarding_v1";
 const TEAMS_KEY = "sparta_teams_v1";
 const MAX_TEAMS = 20;
@@ -25,10 +27,10 @@ export interface ClientInterests {
   teams: string[];
 }
 
-function readJson<T>(key: string): T | null {
+function readJson(key: string): unknown {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
   }
@@ -44,11 +46,11 @@ export function sportsFromLabels(labels: unknown): string[] {
 }
 
 export function savedSports(): string[] {
-  return sportsFromLabels(readJson<{ favoriteSports?: unknown }>(ONBOARDING_KEY)?.favoriteSports);
+  return sportsFromLabels(asRecord(readJson(ONBOARDING_KEY)).favoriteSports);
 }
 
 export function savedTeams(): string[] {
-  const teams = readJson<unknown>(TEAMS_KEY);
+  const teams = readJson(TEAMS_KEY);
   return Array.isArray(teams) ? teams.filter((t): t is string => typeof t === "string") : [];
 }
 

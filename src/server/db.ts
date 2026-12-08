@@ -37,6 +37,8 @@ export async function write(db: Db, s: Stmt, tx?: Batch): Promise<void> {
 
 interface D1Prepared {
   bind(...values: Param[]): D1Prepared;
+  // Mirrors D1's own signature: the caller names the row type of its SELECT.
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
   all<T>(): Promise<{ results?: T[] }>;
 }
 
