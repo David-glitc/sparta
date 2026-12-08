@@ -1,4 +1,6 @@
 import type { Market } from "./types";
+import { arrayOf, field, optionalNumber, optionalString } from "@/lib/json-guards";
+import { parseGammaList, readGammaMarket } from "@/lib/polymarket-api";
 
 /**
  * SPARTA Live External Betting & Prediction Consensus Feed
@@ -53,27 +55,18 @@ export async function fetchLiveExternalOdds(): Promise<ConsensusOddsQuote[]> {
     );
     clearTimeout(timer);
     if (res.ok) {
-      const rows = (await res.json()) as Array<{
-        question?: string;
-        outcomePrices?: string;
-        volume24hr?: number | string;
-      }>;
-      for (const r of rows) {
+      for (const r of arrayOf(await res.json(), readGammaMarket)) {
         if (!r.question || !r.outcomePrices) continue;
-        try {
-          const prices = JSON.parse(r.outcomePrices) as string[];
-          const yesP = Number(prices[0]);
-          if (!Number.isNaN(yesP) && yesP > 0.01 && yesP < 0.99) {
-            quotes.push({
-              source: "polymarket-gamma",
-              externalQuestion: r.question,
-              impliedYesProb: Number(yesP.toFixed(3)),
-              volume24hUsd: Number(r.volume24hr || 0),
-              updatedAt: nowIso,
-            });
-          }
-        } catch {
-          // skip malformed row
+        // outcomePrices is a JSON list held in a string; a bad one gives [] and the row is skipped.
+        const yesP = Number(parseGammaList(r.outcomePrices)[0]);
+        if (!Number.isNaN(yesP) && yesP > 0.01 && yesP < 0.99) {
+          quotes.push({
+            source: "polymarket-gamma",
+            externalQuestion: r.question,
+            impliedYesProb: Number(yesP.toFixed(3)),
+            volume24hUsd: Number(r.volume24hr || 0),
+            updatedAt: nowIso,
+          });
         }
       }
     }
@@ -93,23 +86,21 @@ export async function fetchLiveExternalOdds(): Promise<ConsensusOddsQuote[]> {
       );
       clearTimeout(timer);
       if (res.ok) {
-        const events = (await res.json()) as Array<{
-          home_team?: string;
-          away_team?: string;
-          bookmakers?: Array<{
-            markets?: Array<{ outcomes?: Array<{ name: string; price: number }> }>;
-          }>;
-        }>;
-        for (const ev of events.slice(0, 8)) {
-          const outcomes = ev.bookmakers?.[0]?.markets?.[0]?.outcomes;
-          const [first, second] = outcomes ?? [];
-          if (!first || !second) continue;
-          const p0 = 1 / Math.max(1.01, first.price);
-          const p1 = 1 / Math.max(1.01, second.price);
+        const body: unknown = await res.json();
+        for (const ev of Array.isArray(body) ? body.slice(0, 8) : []) {
+          // The first bookmaker's head-to-head market: decimal prices for the two sides.
+          const outcomes = field(ev, "bookmakers", "0", "markets", "0", "outcomes");
+          const prices = arrayOf(outcomes, (o) => optionalNumber(field(o, "price")));
+          const [first, second] = prices;
+          const home = optionalString(field(ev, "home_team"));
+          const away = optionalString(field(ev, "away_team"));
+          if (first === undefined || second === undefined || !home || !away) continue;
+          const p0 = 1 / Math.max(1.01, first);
+          const p1 = 1 / Math.max(1.01, second);
           const vigFreeYes = p0 / (p0 + p1);
           quotes.push({
             source: "odds-api",
-            externalQuestion: `${ev.home_team} vs ${ev.away_team}`,
+            externalQuestion: `${home} vs ${away}`,
             impliedYesProb: Number(vigFreeYes.toFixed(3)),
             volume24hUsd: 0,
             updatedAt: nowIso,

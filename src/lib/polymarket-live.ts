@@ -2,43 +2,8 @@ import { getSpartaState } from "@/lib/store";
 import { getDb, stmt } from "@/server/db";
 import type { Market, Match, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
 import { asMarketSport } from "@/lib/sport-keys";
-import { asRecord } from "@/lib/json-guards";
-
-interface GammaMarket {
-  id: string;
-  question?: string;
-  slug?: string;
-  conditionId?: string;
-  outcomes?: string;
-  outcomePrices?: string;
-  clobTokenIds?: string;
-  volume24hr?: number | string;
-  volumeNum?: number | string;
-  volume?: number | string;
-  liquidityNum?: number | string;
-  liquidity?: number | string;
-  endDate?: string;
-  description?: string;
-  active?: boolean;
-  closed?: boolean;
-  acceptingOrders?: boolean;
-}
-
-interface GammaEvent {
-  id: string;
-  title?: string;
-  slug?: string;
-  volume24hr?: number | string;
-  liquidity?: number | string;
-  endDate?: string;
-  markets?: GammaMarket[];
-}
-
-interface ClobBookResponse {
-  bids?: Array<{ price: string; size: string }>;
-  asks?: Array<{ price: string; size: string }>;
-  last_trade_price?: string;
-}
+import { arrayOf, asRecord } from "@/lib/json-guards";
+import { parseGammaList, readClobBook, readGammaEvent } from "@/lib/polymarket-api";
 
 let cachedPolymarkets: { fetchedAt: number; markets: Market[] } | null = null;
 const POLY_CACHE_TTL_MS = 60_000;
@@ -309,15 +274,6 @@ function inferLeagueFromTitle(title: string, sport: Exclude<SportKey, "all">): s
   return defaults[sport];
 }
 
-function parseJsonArray(raw: string | undefined): string[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
 
 export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
   if (cachedPolymarkets && Date.now() - cachedPolymarkets.fetchedAt < POLY_CACHE_TTL_MS) {
@@ -337,14 +293,15 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
     clearTimeout(timer);
 
     if (!res.ok) return cachedPolymarkets?.markets ?? [];
-    const events = (await res.json()) as GammaEvent[];
-    if (!Array.isArray(events)) return cachedPolymarkets?.markets ?? [];
+    const body: unknown = await res.json();
+    if (!Array.isArray(body)) return cachedPolymarkets?.markets ?? [];
+    const events = arrayOf(body, readGammaEvent);
 
     const liveMarkets: Market[] = [];
     const nowIso = new Date().toISOString();
 
     for (const ev of events) {
-      const subMarkets = Array.isArray(ev.markets) ? ev.markets : [];
+      const subMarkets = ev.markets;
       // Pick up to 2 highest-volume active markets per event for rich variety
       const candidates = subMarkets
         .filter((m) => m.active !== false && m.closed !== true && m.acceptingOrders !== false)
@@ -353,8 +310,8 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
       let pickedForEvent = 0;
       for (const m of candidates) {
         if (pickedForEvent >= 1 && liveMarkets.length >= 16) break;
-        const prices = parseJsonArray(m.outcomePrices).map(Number);
-        const tokenIds = parseJsonArray(m.clobTokenIds);
+        const prices = parseGammaList(m.outcomePrices).map(Number);
+        const tokenIds = parseGammaList(m.clobTokenIds);
         // A missing price reads as NaN, which the check below rejects.
         const yesPrice = prices[0] ?? Number.NaN;
         if (
@@ -582,8 +539,19 @@ export async function fetchLiveOrderBookForMarket(market: Market): Promise<Order
       };
     }
 
-    const data = (await res.json()) as ClobBookResponse;
-    const rawBids: OrderBookLevel[] = (data.bids ?? [])
+    const data = readClobBook(await res.json());
+    if (!data) {
+      return {
+        bids: [],
+        asks: [],
+        spreadBps: 0,
+        depthAt2Pct: 0,
+        lastTrade: market.yesPrice,
+        source: "unavailable",
+        tokenId: market.clobTokenId,
+      };
+    }
+    const rawBids: OrderBookLevel[] = data.bids
       .map((b) => ({
         price: Number(b.price),
         size: Math.round(Number(b.size) * Number(b.price)),
@@ -592,7 +560,7 @@ export async function fetchLiveOrderBookForMarket(market: Market): Promise<Order
       .sort((a, b) => b.price - a.price)
       .slice(0, 8);
 
-    const rawAsks: OrderBookLevel[] = (data.asks ?? [])
+    const rawAsks: OrderBookLevel[] = data.asks
       .map((a) => ({
         price: Number(a.price),
         size: Math.round(Number(a.size) * Number(a.price)),
