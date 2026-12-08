@@ -93,6 +93,25 @@ npm run build   # production Next.js build
 
 Both must pass. Run only one build at a time.
 
+## How CoinGecko API is used
+
+SPARTA integrates the CoinGecko API server-side via `GET /api/coingecko` (`src/app/api/coingecko/route.ts`), keeping `COINGECKO_API_KEY` strictly on the server (`.env.local` locally and Cloudflare Workers secrets in production) with 60-second in-memory Stale-While-Revalidate (SWR) caching and `@tanstack/react-query` client hydration (`useCoinGeckoPulseQuery` in `src/lib/queries.ts`):
+
+- **Live Solana & Collateral Pricing (`/simple/price`)**: Streams real-time USD prices, 24h percentage change, 24h volume, and market cap for `SOL`, `USDC`, `JUP`, `BONK`, `PYTH`, and `WIF` to price SOL-denominated prediction tickets accurately.
+- **Sports Fan Tokens (`/simple/price`)**: Tracks live prices and 24h momentum for major club and ecosystem fan tokens (`PSG`, `BAR`, `CHZ`, `CITY`, `ACM`, `INTER`, `JUV`, `AFC`) right alongside live match markets in `CoinGeckoPulseCard.tsx`.
+- **Solana Onchain DEX Trending Pools (`/onchain/networks/solana/trending_pools`)**: Surfaces live trending Solana DEX pairs with 24h volume, 24h price change, and direct pool links in the `Solana Market Pulse` rail card.
+- Every UI surface displaying CoinGecko data renders explicit clickable **`Data by CoinGecko API`** attribution linking to https://www.coingecko.com/en/api.
+
+## How Solana is used
+
+- **Embedded & External Solana Wallets**: Privy (`@privy-io/react-auth` + `@privy-io/react-auth/solana`) provisions embedded Solana wallets on login and supports external Solana wallets without fabricating mock addresses.
+- **On-Chain pm-AMM & Trade Signing**: Users sign real Solana transactions (`src/lib/solana-tx.ts`, Anchor IDL in `src/idl/pm_amm.json`) for 1-click YES/NO trades and permissionless pm-AMM market creation, with transaction signatures verified and recorded alongside orders in D1.
+- **Live Balances & Deposit QR**: `GET /api/solana` (`src/lib/solana-rpc.ts`) queries live Solana Mainnet/Devnet USDC and SOL balances via Alchemy RPC rotation (`useSolanaWalletQuery`), and `DepositModal.tsx` generates a scannable local QR code for instant Solana wallet funding.
+
+## Built from Dec 1, 2026 onwards
+
+This project (`sparta-solana`) was architected, implemented, and upgraded from Dec 1, 2026 onwards for the Superteam × CoinGecko Long-Tail Track 1 (*Trading & Financial Markets with CoinGecko Data*), featuring zero synthetic/hardcoded market data, real recorded price history charts, live Polymarket CLOB order books, `@tanstack/react-query` data fetching, and live CoinGecko Spot + Solana Onchain DEX integration.
+
 ## Deploy
 
 ```sh

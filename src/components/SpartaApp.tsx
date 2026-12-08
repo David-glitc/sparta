@@ -47,6 +47,7 @@ import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
 import { UserHoverCard } from "./UserHoverCard";
 import { McpSetupCard } from "./McpSetupCard";
+import { CoinGeckoPulseCard } from "./CoinGeckoPulseCard";
 import { SettingsToggle } from "./SettingsToggle";
 import { LIVE_SEASONS, type SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
@@ -3231,6 +3232,9 @@ export function SpartaApp({
                 ))}
               </div>
             </div>
+
+            {/* Live CoinGecko Solana & Fan Token Pulse */}
+            <CoinGeckoPulseCard />
 
             {/* Live Scores Widget */}
             <div className="gloss-card squircle-md p-4">

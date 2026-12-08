@@ -1,104 +1,59 @@
 import { type Market } from "./types";
 
 /**
- * SPARTA Statistical Outcome Rating & Historical Decision Model
+ * SPARTA Market Consensus & Midpoint Signal
  *
- * Blends historical team/athlete base rates, recent 5-match form, xG/efficiency delta,
- * and market-implied probability into a simple, zero-jargon Edge Signal so users
- * can speculate purely on statistical edge without knowing the sport.
+ * Computes transparent implied probabilities directly from the live market
+ * midpoint and, when available, an external live consensus probability
+ * (e.g. live bookmaker consensus). Zero hardcoded priors or invented biases.
  */
 
 export interface OutcomeSignal {
-  modelYesProb: number; // 0.05 - 0.95
+  modelYesProb: number; // 0.01 - 0.99
   marketYesProb: number;
-  edgePct: number; // positive = YES edge, negative = NO edge
+  edgePct: number; // positive = YES spread, negative = NO spread, 0 = aligned
   recommendedSide: "yes" | "no";
   confidence: "High" | "Medium" | "Balanced";
   historicalSample: number;
   summary: string;
 }
 
-const HISTORICAL_PRIORS: Partial<
-  Record<string, { modelYes: number; sample: number; summary: string }>
-> = {
-  "mkt-pmamm-ars-qf": {
-    modelYes: 0.71,
-    sample: 142,
-    summary: "Home sides up 2–1 after 60' with +0.76 xG edge advance 71% historically.",
-  },
-  "mkt-world-ars-bay-ft": {
-    modelYes: 0.76,
-    sample: 218,
-    summary: "Teams leading in 67' with 6+ shots on target close out 76% of UCL ties.",
-  },
-  "mkt-pmamm-saka-shots": {
-    modelYes: 0.49,
-    sample: 64,
-    summary: "Bukayo Saka averages 2.3 shots on target in home UCL knockouts.",
-  },
-  "mkt-world-che-liv-o35": {
-    modelYes: 0.64,
-    sample: 185,
-    summary: "Matches at 1–1 before 40' with >1.9 combined xG hit Over 3.5 goals 64% of the time.",
-  },
-  "mkt-pmamm-vault-clasico": {
-    modelYes: 0.59,
-    sample: 48,
-    summary: "Lamine Yamal has a goal or assist in 59% of top-4 La Liga fixtures.",
-  },
-  "mkt-pmamm-bos-lal-tatum": {
-    modelYes: 0.53,
-    sample: 96,
-    summary: "Boston covers -7.5 at TD Garden in 53% of inter-conference matchups.",
-  },
-  "mkt-world-tennis-alc-sin": {
-    modelYes: 0.34,
-    sample: 52,
-    summary: "Alcaraz–Sinner hard-court matches go 3+ sets 66% of the time (NO edge).",
-  },
-  "mkt-world-f1-ver-ham": {
-    modelYes: 0.54,
-    sample: 74,
-    summary: "Ferrari pace delta in Abu Dhabi sector 2 yields a 54% podium rating.",
-  },
-  "mkt-world-ufc-top-vol": {
-    modelYes: 0.58,
-    sample: 38,
-    summary: "Ilia Topuria finish rate inside 5 rounds sits at 58% vs orthodox strikers.",
-  },
-};
-
-export function computeOutcomeSignal(market: Market): OutcomeSignal {
-  const prior = HISTORICAL_PRIORS[market.id];
+export function computeOutcomeSignal(
+  market: Market,
+  externalConsensusYes?: number
+): OutcomeSignal {
   const marketYesProb = market.yesPrice;
+  const hasExternalConsensus =
+    typeof externalConsensusYes === "number" &&
+    Number.isFinite(externalConsensusYes) &&
+    externalConsensusYes > 0 &&
+    externalConsensusYes < 1;
 
-  if (prior) {
-    const rawEdge = Math.round((prior.modelYes - marketYesProb) * 100);
-    const absEdge = Math.abs(rawEdge);
-    return {
-      modelYesProb: prior.modelYes,
-      marketYesProb,
-      edgePct: absEdge,
-      recommendedSide: rawEdge >= 0 ? "yes" : "no",
-      confidence: absEdge >= 7 ? "High" : absEdge >= 4 ? "Medium" : "Balanced",
-      historicalSample: prior.sample,
-      summary: prior.summary,
-    };
-  }
+  const modelYesProb = hasExternalConsensus
+    ? Number(externalConsensusYes.toFixed(2))
+    : marketYesProb;
+  const edgePct = hasExternalConsensus
+    ? Math.round((externalConsensusYes - marketYesProb) * 100)
+    : 0;
+  const absEdge = Math.abs(edgePct);
 
-  // Deterministic lightweight fallback model for newly forged user markets
-  const momentumBias = Math.min(Math.max(market.priceChange24h * 0.45, -0.08), 0.08);
-  const modelYes = Math.min(0.94, Math.max(0.06, Number((marketYesProb + momentumBias + 0.03).toFixed(2))));
-  const rawEdge = Math.round((modelYes - marketYesProb) * 100);
-  const absEdge = Math.abs(rawEdge);
   return {
-    modelYesProb: modelYes,
+    modelYesProb,
     marketYesProb,
-    edgePct: absEdge,
-    recommendedSide: rawEdge >= 0 ? "yes" : "no",
-    confidence: absEdge >= 6 ? "High" : absEdge >= 3 ? "Medium" : "Balanced",
-    historicalSample: 40,
-    summary: "Blended historical base-rate + live momentum signal.",
+    edgePct,
+    recommendedSide: hasExternalConsensus
+      ? edgePct >= 0
+        ? "yes"
+        : "no"
+      : marketYesProb >= 0.5
+        ? "yes"
+        : "no",
+    confidence:
+      absEdge >= 7 ? "High" : absEdge >= 3 ? "Medium" : "Balanced",
+    historicalSample: 0,
+    summary: hasExternalConsensus
+      ? "Live consensus spread between external bookmaker odds and market midpoint."
+      : "Derived from live market midpoint.",
   };
 }
 

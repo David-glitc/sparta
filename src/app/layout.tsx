@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Onest } from "next/font/google";
+import { QueryProvider } from "@/components/QueryProvider";
 import "./globals.css";
 
 const onest = Onest({
@@ -109,7 +110,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased selection:bg-[var(--accent)]/20 selection:text-[var(--ink)]" data-viewport-fit="cover">
-        {children}
+        <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
   );

@@ -5,6 +5,7 @@ out/
 .wrangler/
 .env
 .env.*
+!.env.example
 *.creds
 *.cred
 .DS_Store

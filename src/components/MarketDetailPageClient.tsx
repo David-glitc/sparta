@@ -21,6 +21,8 @@ import { PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { DepositModal } from "./DepositModal";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import type { PriceHistoryRange } from "@/lib/polymarket-live";
+import { useCoinGeckoPulseQuery, useMarketDetailsQuery } from "@/lib/queries";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
 import { ownApiBody } from "@/lib/json-guards";
@@ -43,23 +45,23 @@ interface TapeEvent {
 }
 
 const SOL_PRICE_FALLBACK = 185;
-function buildSeries(market: Market, timeframe: "1H" | "6H" | "24H" | "ALL"): number[] {
-  const base =
-    market.sparkline.length > 3 ? market.sparkline : [0.44, 0.48, 0.51, 0.55, market.yesPrice];
-  const points: number[] = [];
-  const count = timeframe === "1H" ? 24 : timeframe === "6H" ? 34 : timeframe === "24H" ? 44 : 54;
-  for (let i = 0; i < count; i++) {
-    const t = i / (count - 1);
-    const idx = t * (base.length - 1);
-    const lo = Math.floor(idx);
-    const hi = Math.min(base.length - 1, lo + 1);
-    const frac = idx - lo;
-    const interp = base[lo] * (1 - frac) + base[hi] * frac;
-    const wave = Math.sin(i * 1.15 + market.yesPrice * 10) * 0.018 * (1 - t * 0.5);
-    points.push(Math.max(0.04, Math.min(0.96, interp + wave)));
-  }
-  points[points.length - 1] = market.yesPrice;
-  return points;
+
+const TIMEFRAME_TO_RANGE: Record<"1H" | "6H" | "24H" | "ALL", PriceHistoryRange> = {
+  "1H": "1h",
+  "6H": "1d",
+  "24H": "1w",
+  ALL: "max",
+};
+
+function formatHistoryTimestamp(unixSec: number): string {
+  const d = new Date(unixSec * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function formatAgo(iso: string): string {
@@ -113,21 +115,9 @@ export function MarketDetailPageClient({
   const { wallets: privyWallets } = useSolanaWallets();
   const solanaTx = useSignAndSendTransaction();
   const [market, setMarket] = useState<Market>(initialMarket);
-  const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
-  useEffect(() => {
-    const unmounted = new AbortController();
-    void (async () => {
-      try {
-        const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-        if (!unmounted.signal.aborted && price > 0) setSolPriceUsd(price);
-      } catch {
-        // fallback stays SOL_PRICE_FALLBACK
-      }
-    })();
-    return () => {
-      unmounted.abort();
-    };
-  }, []);
+  const coinGeckoPulse = useCoinGeckoPulseQuery();
+  const solPriceUsd =
+    coinGeckoPulse.data?.collateral?.solana?.usd ?? SOL_PRICE_FALLBACK;
   const [usdcBalance, setUsdcBalance] = useState<number>(0);
   const [heldShares, setHeldShares] = useState<{ yes: number; no: number }>({ yes: 0, no: 0 });
   const [depositOpen, setDepositOpen] = useState(false);
@@ -215,8 +205,31 @@ export function MarketDetailPageClient({
     return () => { clearInterval(timer); };
   }, []);
 
-  const yesSeries = useMemo(() => buildSeries(market, timeframe), [market, timeframe]);
-  const noSeries = useMemo(() => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))), [yesSeries]);
+  const historyRange = TIMEFRAME_TO_RANGE[timeframe];
+  const marketDetailsQuery = useMarketDetailsQuery(market.id, historyRange);
+  const recordedHistory = useMemo(
+    () => marketDetailsQuery.data?.history ?? [],
+    [marketDetailsQuery.data?.history]
+  );
+  const hasRecordedHistory = recordedHistory.length >= 2;
+  const activeOrderBook: OrderBook = useMemo(() => {
+    const fetched = marketDetailsQuery.data?.book;
+    if (fetched && (fetched.bids.length > 0 || fetched.asks.length > 0)) {
+      return fetched;
+    }
+    return orderBook;
+  }, [marketDetailsQuery.data?.book, orderBook]);
+
+  const yesSeries = useMemo(() => {
+    if (!hasRecordedHistory) {
+      return [market.yesPrice, market.yesPrice];
+    }
+    return recordedHistory.map((pt) => Math.max(0.01, Math.min(0.99, pt.p)));
+  }, [hasRecordedHistory, recordedHistory, market.yesPrice]);
+  const noSeries = useMemo(
+    () => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))),
+    [yesSeries]
+  );
   const signal = useMemo(() => computeOutcomeSignal(market), [market]);
   const yesPct = Math.round(market.yesPrice * 100);
   const noPct = Math.round(market.noPrice * 100);
@@ -230,17 +243,18 @@ export function MarketDetailPageClient({
     .replace(/\bDevnet\b/gi, "Live");
 
   const momentumBars = useMemo(() => {
-    const sampleCount = 24;
+    if (!hasRecordedHistory) return [];
+    const sampleCount = Math.min(24, yesSeries.length);
     const bars: number[] = [];
     for (let i = 0; i < sampleCount; i++) {
       const idx = Math.min(
         yesSeries.length - 1,
-        Math.round((i / (sampleCount - 1)) * (yesSeries.length - 1))
+        Math.round((i / Math.max(1, sampleCount - 1)) * (yesSeries.length - 1))
       );
       bars.push(yesSeries[idx] ?? market.yesPrice);
     }
     return bars;
-  }, [yesSeries, market.yesPrice]);
+  }, [hasRecordedHistory, yesSeries, market.yesPrice]);
 
   const dominanceMetric = useMemo(() => {
     const st = match?.stats;
@@ -354,11 +368,16 @@ export function MarketDetailPageClient({
   const yesArea = `${yesPath} L ${yesCoords[yesCoords.length - 1].x.toFixed(1)} ${H - PAD_B} L ${yesCoords[0].x.toFixed(1)} ${H - PAD_B} Z`;
   const noArea = `${noPath} L ${noCoords[noCoords.length - 1].x.toFixed(1)} ${H - PAD_B} L ${noCoords[0].x.toFixed(1)} ${H - PAD_B} Z`;
 
-  const idx = hoverIdx !== null ? hoverIdx : yesCoords.length - 1;
+  const idx = hoverIdx !== null && hasRecordedHistory ? Math.min(hoverIdx, yesCoords.length - 1) : yesCoords.length - 1;
   const activeYes = yesCoords[idx];
   const activeNo = noCoords[idx];
+  const activeTimestampLabel =
+    hasRecordedHistory && hoverIdx !== null && recordedHistory[idx]
+      ? formatHistoryTimestamp(recordedHistory[idx].t)
+      : null;
 
   const scrubChart = (clientX: number, el: SVGSVGElement) => {
+    if (!hasRecordedHistory) return;
     const rect = el.getBoundingClientRect();
     const relX = ((clientX - rect.left) / rect.width) * W;
     const i = Math.round(((relX - PAD_L) / plotW) * (yesSeries.length - 1));
@@ -366,8 +385,8 @@ export function MarketDetailPageClient({
   };
 
   const maxDepth = Math.max(
-    ...orderBook.bids.map((b) => b.size),
-    ...orderBook.asks.map((a) => a.size),
+    ...activeOrderBook.bids.map((b) => b.size),
+    ...activeOrderBook.asks.map((a) => a.size),
     1
   );
 
@@ -653,7 +672,11 @@ export function MarketDetailPageClient({
                   No {Math.round(activeNo.v * 100)}¢
                 </span>
                 <span className="hidden text-[12px] text-[var(--muted)] sm:inline">
-                  {hoverIdx !== null ? "Scrubbing history" : "Live odds"}
+                  {marketDetailsQuery.isLoading
+                    ? "Loading recorded history…"
+                    : !hasRecordedHistory
+                      ? `Live on-chain pool · Current price ${yesPct}¢`
+                      : activeTimestampLabel || "Recorded history"}
                 </span>
               </div>
 
@@ -733,44 +756,62 @@ export function MarketDetailPageClient({
                   );
                 })}
 
-                {/* Subtle Bottom Activity Volume Bars */}
-                {yesCoords.map((pt, i) => {
-                  // Rounded so the server and browser print the same number (avoids a hydration mismatch).
-                  const barH = Math.round((6 + ((Math.sin(i * 2.1 + 1.4) + 1) * 0.5) * 18) * 100) / 100;
-                  return (
-                    <rect
-                      key={i}
-                      x={Math.round((pt.x - 2.5) * 100) / 100}
-                      y={Math.round((H - PAD_B - barH) * 100) / 100}
-                      width="5"
-                      height={barH}
-                      rx="2"
-                      fill="var(--accent)"
-                      opacity={hoverIdx === i ? "0.45" : "0.1"}
+                {/* Real recorded curves when history exists; honest flat price indicator otherwise */}
+                {hasRecordedHistory ? (
+                  <>
+                    <path d={yesArea} fill="url(#pmYesGrad)" />
+                    <path d={noArea} fill="url(#pmNoGrad)" />
+                    <path
+                      d={yesPath}
+                      fill="none"
+                      stroke="var(--yes)"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
-                  );
-                })}
-
-                {/* Layered Area Fills + Smooth Dual Curves */}
-                <path d={yesArea} fill="url(#pmYesGrad)" />
-                <path d={noArea} fill="url(#pmNoGrad)" />
-                <path
-                  d={yesPath}
-                  fill="none"
-                  stroke="var(--yes)"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={noPath}
-                  fill="none"
-                  stroke="var(--no)"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeOpacity="0.9"
-                />
+                    <path
+                      d={noPath}
+                      fill="none"
+                      stroke="var(--no)"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeOpacity="0.9"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={mapY(market.yesPrice)}
+                      y2={mapY(market.yesPrice)}
+                      stroke="var(--yes)"
+                      strokeWidth="2.4"
+                      strokeDasharray="6 4"
+                    />
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={mapY(market.noPrice)}
+                      y2={mapY(market.noPrice)}
+                      stroke="var(--no)"
+                      strokeWidth="1.8"
+                      strokeDasharray="4 4"
+                      strokeOpacity="0.65"
+                    />
+                    <text
+                      x={PAD_L + plotW / 2}
+                      y={H - PAD_B - 10}
+                      textAnchor="middle"
+                      className="fill-[var(--muted)] text-[11px] font-semibold"
+                    >
+                      {marketDetailsQuery.isLoading
+                        ? "Loading recorded price history…"
+                        : `Live on-chain pool · Current price ${yesPct}¢`}
+                    </text>
+                  </>
+                )}
 
                 {/* Crosshair + Floating Tooltip Pill + Dual Pulsing Live Beacons */}
                 <line
@@ -903,24 +944,24 @@ export function MarketDetailPageClient({
                 <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    {orderBook.source === "polymarket-clob"
+                    {activeOrderBook.source === "polymarket-clob"
                       ? "Live Polymarket CLOB depth"
                       : "Order book depth"}
                   </span>
                   <span className="tabular-nums">
-                    {orderBook.bids.length > 0 && orderBook.asks.length > 0
-                      ? `Spread ${(orderBook.spreadBps / 100).toFixed(1)}¢`
+                    {activeOrderBook.bids.length > 0 && activeOrderBook.asks.length > 0
+                      ? `Spread ${(activeOrderBook.spreadBps / 100).toFixed(1)}¢`
                       : "No live spread"}
                   </span>
                 </div>
-                {orderBook.bids.length === 0 && orderBook.asks.length === 0 ? (
+                {activeOrderBook.bids.length === 0 && activeOrderBook.asks.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-4 py-6 text-center text-[13px] text-[var(--muted)]">
                     No live CLOB order book depth available for this market yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      {orderBook.bids.slice(0, 5).map((b, i) => (
+                      {activeOrderBook.bids.slice(0, 5).map((b, i) => (
                         <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                           <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
                           <span className="relative text-[var(--yes-ink)]">BID {Math.round(b.price * 100)}¢</span>
@@ -929,7 +970,7 @@ export function MarketDetailPageClient({
                       ))}
                     </div>
                     <div className="space-y-1.5">
-                      {orderBook.asks.slice(0, 5).map((a, i) => (
+                      {activeOrderBook.asks.slice(0, 5).map((a, i) => (
                         <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                           <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
                           <span className="relative text-[var(--no-ink)]">ASK {Math.round(a.price * 100)}¢</span>
@@ -1107,53 +1148,59 @@ export function MarketDetailPageClient({
               </span>
             </div>
 
-            <svg
-              viewBox="0 0 360 64"
-              className="h-16 w-full select-none"
-              role="img"
-              aria-label="Match momentum sparkline"
-            >
-              <line
-                x1="0"
-                x2="360"
-                y1="32"
-                y2="32"
-                stroke="var(--border)"
-                strokeDasharray="3 3"
-              />
-              {momentumBars.map((val, i) => {
-                const delta = val - 0.5;
-                const barH = Math.max(2, Math.round(Math.abs(delta) * 56 * 10) / 10);
-                const x = Math.round((i * (360 / momentumBars.length) + 3) * 10) / 10;
-                const y = delta >= 0 ? Math.round((32 - barH) * 10) / 10 : 32;
-                return (
-                  <rect
-                    key={i}
-                    x={x}
-                    y={y}
-                    width="8"
-                    height={barH}
-                    rx="2"
-                    fill={delta >= 0 ? "var(--accent)" : "var(--ink)"}
-                    fillOpacity={delta >= 0 ? "0.8" : "0.28"}
-                  />
-                );
-              })}
-              <polyline
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={momentumBars
-                  .map((val, i) => {
-                    const x = Math.round((i * (360 / momentumBars.length) + 7) * 10) / 10;
-                    const y = Math.round((58 - val * 52) * 10) / 10;
-                    return `${x},${y}`;
-                  })
-                  .join(" ")}
-              />
-            </svg>
+            {momentumBars.length >= 2 ? (
+              <svg
+                viewBox="0 0 360 64"
+                className="h-16 w-full select-none"
+                role="img"
+                aria-label="Match momentum sparkline"
+              >
+                <line
+                  x1="0"
+                  x2="360"
+                  y1="32"
+                  y2="32"
+                  stroke="var(--border)"
+                  strokeDasharray="3 3"
+                />
+                {momentumBars.map((val, i) => {
+                  const delta = val - 0.5;
+                  const barH = Math.max(2, Math.round(Math.abs(delta) * 56 * 10) / 10);
+                  const x = Math.round((i * (360 / momentumBars.length) + 3) * 10) / 10;
+                  const y = delta >= 0 ? Math.round((32 - barH) * 10) / 10 : 32;
+                  return (
+                    <rect
+                      key={i}
+                      x={x}
+                      y={y}
+                      width="8"
+                      height={barH}
+                      rx="2"
+                      fill={delta >= 0 ? "var(--accent)" : "var(--ink)"}
+                      fillOpacity={delta >= 0 ? "0.8" : "0.28"}
+                    />
+                  );
+                })}
+                <polyline
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={momentumBars
+                    .map((val, i) => {
+                      const x = Math.round((i * (360 / momentumBars.length) + 7) * 10) / 10;
+                      const y = Math.round((58 - val * 52) * 10) / 10;
+                      return `${x},${y}`;
+                    })
+                    .join(" ")}
+                />
+              </svg>
+            ) : (
+              <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)]/60 px-3 text-center text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                Live on-chain pool · Current price {yesPct}¢
+              </div>
+            )}
 
             <div className="space-y-1.5 tabular-nums">
               <div className="flex items-center justify-between text-[12px]">
