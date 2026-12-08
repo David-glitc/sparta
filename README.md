@@ -88,10 +88,15 @@ which git ignores.
 
 ```sh
 npm run check   # tsgo --noEmit, then ESLint with typescript-eslint strict-type-checked
+npm test        # Vitest: unit and route tests, no network or D1 needed
 npm run build   # production Next.js build
 ```
 
-Both must pass. Run only one build at a time.
+All three must pass. Run only one build at a time. Tests live next to the code they cover as
+`*.test.ts`; `npm run test:watch` reruns them on save.
+
+`npm run cf:build` leaves a `.open-next/` folder. Delete it before `npm run check`: `custom-worker.ts`
+imports the generated worker, and its bundle makes `Buffer` type as `any`, so lint fails.
 
 ## Deploy
 
