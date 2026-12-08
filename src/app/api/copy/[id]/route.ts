@@ -1,15 +1,19 @@
 import { type NextRequest } from "next/server";
 import { copyService } from "@/server/copy";
 import { handle, ok } from "@/server/copy/http";
-import { type FollowStatus } from "@/server/copy/model";
+import { pickFields } from "@/lib/json-guards";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {
-    const b = (await req.json()) as Record<string, unknown>;
+    const b = pickFields(await req.json(), {
+      followerHandle: "string",
+      status: ["active", "paused", "stopped"],
+    });
+    if (!b.status) throw new Error("status must be active, paused or stopped.");
     await copyService().setStatus({
       followId: decodeURIComponent((await params).id),
-      followerHandle: String(b.followerHandle ?? ""),
-      status: String(b.status ?? "") as FollowStatus,
+      followerHandle: b.followerHandle ?? "",
+      status: b.status,
     });
 
     return ok({ ok: true });
