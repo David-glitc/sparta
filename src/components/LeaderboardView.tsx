@@ -220,7 +220,7 @@ export function LeaderboardView({
         <div className="gloss-card squircle-md flex flex-wrap items-center justify-between gap-3 border-[var(--accent)]/25 bg-[var(--accent-soft)]/45 px-4 py-3">
           <div className="min-w-0">
             <div className="text-xs font-extrabold text-[var(--ink)]">
-              100% Live Mainnet &amp; D1 Rankings — Zero Synthetic Profiles
+              100% Live Devnet &amp; D1 Rankings — Zero Synthetic Profiles
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-[var(--muted)]">
               Every row below reflects real recorded D1 orders and published predictor takes. Place a live trade or publish a take to climb the board.
@@ -255,7 +255,7 @@ export function LeaderboardView({
             No live trades or takes recorded yet
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs font-medium text-[var(--muted)]">
-            SPARTA ranks verified accounts strictly from live Solana Mainnet orders and D1 predictor posts. Be the first on the board.
+            SPARTA ranks verified accounts strictly from live Solana Devnet orders and D1 predictor posts. Be the first on the board.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <Link

@@ -662,7 +662,7 @@ export function OnboardingModal({
                 <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
-                      <Shield className="h-3 w-3" /> Solana Mainnet · USDC / SOL
+                      <Shield className="h-3 w-3" /> Solana Devnet · SPARTA USDC / SOL
                     </span>
                   </div>
                   {qrDataUrl && (
@@ -670,7 +670,7 @@ export function OnboardingModal({
                       <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5 shadow-xs">
                         <img
                           src={qrDataUrl}
-                          alt="Solana Mainnet wallet QR code"
+                          alt="Solana Devnet wallet QR code"
                           width={160}
                           height={160}
                           className="h-40 w-40 rounded-lg"

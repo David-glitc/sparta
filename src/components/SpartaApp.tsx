@@ -2390,7 +2390,7 @@ export function SpartaApp({
                     </div>
                     <div className="tabular-nums">
                       <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
-                        Mainnet USDC Cash
+                        Devnet USDC Cash
                       </div>
                       <div className="text-xl font-extrabold text-[#0C1220] dark:text-white">
                         ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

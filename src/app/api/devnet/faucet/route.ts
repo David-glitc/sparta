@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import { isValidSolanaAddress } from "@/lib/mcp-security";
+import { devnetRpcCall } from "@/lib/solana-rpc";
 import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
@@ -16,23 +17,11 @@ const SPARTA_DEVNET_USDC_MINT =
 
 async function tryDevnetSolAirdrop(walletAddress: string): Promise<string | null> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => { controller.abort(); }, 5000);
-    const res = await fetch(DEVNET_RPC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "requestAirdrop",
-        params: [walletAddress, DRIP_SOL_LAMPORTS],
-      }),
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const json = (await res.json()) as { result?: string; error?: unknown };
-    return typeof json.result === "string" && json.result.length > 20 ? json.result : null;
+    const sig = await devnetRpcCall<string>("requestAirdrop", [
+      walletAddress,
+      DRIP_SOL_LAMPORTS,
+    ]);
+    return typeof sig === "string" && sig.length > 20 ? sig : null;
   } catch {
     return null;
   }

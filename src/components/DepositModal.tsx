@@ -121,7 +121,7 @@ export function DepositModal({
       );
       const data = ownApiBody<WalletResponse>(await res.json());
       if (!res.ok || !data.ok || !data.wallet) {
-        throw new Error(data.error || "Could not read mainnet balance");
+        throw new Error(data.error || "Could not read Solana Devnet balance");
       }
       const { wallet } = data;
       setUsdc(wallet.usdcBalance);
@@ -157,7 +157,7 @@ export function DepositModal({
 
         <div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
-            <Shield className="h-3 w-3" /> Solana Mainnet · Live USDC
+            <Shield className="h-3 w-3" /> Solana Devnet · SPARTA USDC
           </span>
           <h2 className="mt-2 text-xl font-extrabold tracking-tight text-[var(--ink)]">
             Fund Your SPARTA Wallet
@@ -192,7 +192,7 @@ export function DepositModal({
             <div className="grid grid-cols-2 gap-2.5 tabular-nums">
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
-                  <UsdcIcon size={14} /> Mainnet USDC
+                  <UsdcIcon size={14} /> Devnet USDC
                 </div>
                 <div className="mt-1 text-xl font-extrabold text-[var(--ink)]">
                   ${usdc !== null ? usdc.toLocaleString("en-US", { minimumFractionDigits: 2 }) : "—"}
@@ -200,7 +200,7 @@ export function DepositModal({
               </div>
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--muted)]">
-                  <SolIcon size={14} /> Mainnet SOL
+                  <SolIcon size={14} /> Devnet SOL
                 </div>
                 <div className="mt-1 text-xl font-extrabold text-[var(--ink)]">
                   {sol !== null ? `${sol.toFixed(4)} SOL` : "—"}
@@ -218,7 +218,7 @@ export function DepositModal({
                   <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5 shadow-xs">
                     <img
                       src={qrDataUrl}
-                      alt="Solana Mainnet deposit QR code"
+                      alt="Solana Devnet wallet QR code"
                       width={168}
                       height={168}
                       className="h-[168px] w-[168px] rounded-lg"
@@ -266,7 +266,7 @@ export function DepositModal({
               className="gloss-cta flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              {loading ? "Syncing Solana Mainnet..." : "Refresh On-Chain Balance"}
+              {loading ? "Syncing Solana Devnet..." : "Refresh Devnet Balance"}
             </button>
 
             {/* Starter Funds */}
