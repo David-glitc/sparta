@@ -13,6 +13,8 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { type Reader } from "@/lib/json-guards";
+import { readSimplePrices } from "@/lib/coingecko";
 
 const COINGECKO_BASE = "https://api.coingecko.com/api/v3";
 
@@ -48,7 +50,8 @@ function apiKey(req: NextRequest): string | undefined {
 async function fetchCg<T>(
   path: string,
   key: string,
-  params: Record<string, string> = {}
+  params: Record<string, string>,
+  read: Reader<T>
 ): Promise<T> {
   const qs = new URLSearchParams(params).toString();
   const attempts: Array<{ base: string; header: string }> = [
@@ -66,7 +69,10 @@ async function fetchCg<T>(
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) {
-      return (await res.json()) as T;
+      const body = read(await res.json());
+      if (body !== undefined) return body;
+      lastErr = `CoinGecko ${path} answered with an unexpected body`;
+      continue;
     }
     const body = await res.text().catch(() => "");
     lastErr = `CoinGecko ${path} HTTP ${res.status}${body ? `: ${body.slice(0, 180)}` : ""}`;
@@ -96,7 +102,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const [collateral, fanTokens] = await Promise.all([
-      fetchCg<Record<string, { usd: number; usd_24h_change: number; usd_24h_vol: number }>>(
+      fetchCg(
         "/simple/price",
         key,
         {
@@ -104,9 +110,10 @@ export async function GET(req: NextRequest) {
           vs_currencies: "usd",
           include_24h_change: "true",
           include_24h_vol: "true",
-        }
+        },
+        readSimplePrices
       ),
-      fetchCg<Record<string, { usd: number; usd_24h_change: number; usd_24h_vol: number }>>(
+      fetchCg(
         "/simple/price",
         key,
         {
@@ -114,7 +121,8 @@ export async function GET(req: NextRequest) {
           vs_currencies: "usd",
           include_24h_change: "true",
           include_24h_vol: "true",
-        }
+        },
+        readSimplePrices
       ),
     ]);
 

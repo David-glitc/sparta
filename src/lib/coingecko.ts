@@ -7,12 +7,34 @@
  * unavailable so the UI never breaks.
  */
 
-import { asRecord, optionalNumber } from "@/lib/json-guards";
+import { asRecord, field, isRecord, optionalNumber } from "@/lib/json-guards";
 
 export interface CoinGeckoPrice {
   usd: number;
   usd24hChange: number;
   usd24hVol: number;
+}
+
+export interface CoinGeckoSimplePrice {
+  usd: number;
+  usd_24h_change: number | null;
+  usd_24h_vol: number | null;
+}
+
+/** /simple/price: one entry per coin id; coins without a USD price are left out. */
+export function readSimplePrices(body: unknown): Partial<Record<string, CoinGeckoSimplePrice>> | undefined {
+  if (!isRecord(body)) return undefined;
+  const out: Partial<Record<string, CoinGeckoSimplePrice>> = {};
+  for (const [id, entry] of Object.entries(body)) {
+    const usd = optionalNumber(field(entry, "usd"));
+    if (usd === undefined) continue;
+    out[id] = {
+      usd,
+      usd_24h_change: optionalNumber(field(entry, "usd_24h_change")) ?? null,
+      usd_24h_vol: optionalNumber(field(entry, "usd_24h_vol")) ?? null,
+    };
+  }
+  return out;
 }
 
 const SOL_PRICE_FALLBACK = 185;

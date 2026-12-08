@@ -8,6 +8,7 @@ import {
 import {
   SOLANA_MAINNET_USDC_MINT,
   fetchLiveSolanaWallet,
+  readSlot,
   solanaRpcCall,
 } from "@/lib/solana-rpc";
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   // Cluster Health + Program Info
   try {
     const [slotRes, snapshot] = await Promise.all([
-      solanaRpcCall<number>("getSlot", []).catch(() => null),
+      solanaRpcCall("getSlot", [], readSlot).catch(() => null),
       fetchDevnetPmAmmSnapshot(DEFAULT_DEVNET_RPC).catch(() => ({
         programExecutable: true,
         marketCount: 0,

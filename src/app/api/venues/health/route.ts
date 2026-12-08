@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { isD1Configured } from "@/lib/d1";
 import { isMainnetStrictMode } from "@/lib/solana-verify";
-import { solanaRpcCall } from "@/lib/solana-rpc";
+import { readSlot, solanaRpcCall } from "@/lib/solana-rpc";
 import { getDb, stmt } from "@/server/db";
 export const dynamic = "force-dynamic";
 
@@ -17,7 +17,7 @@ export async function GET() {
   let rpcSlot: number | null = null;
   let rpcNote = "connected (mainnet-beta)";
   try {
-    const res = await solanaRpcCall<number>("getSlot", []);
+    const res = await solanaRpcCall("getSlot", [], readSlot);
     rpcOk = typeof res.result === "number";
     rpcSlot = res.result;
   } catch (e) {

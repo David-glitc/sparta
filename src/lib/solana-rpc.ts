@@ -3,6 +3,8 @@
  * Never exposes API keys to the browser; all mainnet RPC reads run server-side.
  */
 
+import { type Reader, arrayOf, asRecord, field, isRecord, optionalNumber, optionalString } from "@/lib/json-guards";
+
 export const SOLANA_MAINNET_USDC_MINT =
   "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
@@ -24,10 +26,11 @@ export function getDevnetRpcEndpoints(): string[] {
   return derived;
 }
 
-export async function devnetRpcCall<T = unknown>(
-  method: string,
-  params: unknown[]
-): Promise<T | null> {
+/**
+ * Calls a devnet RPC method, trying each endpoint in turn. `read` checks the method's result; an
+ * endpoint whose reply fails the check is skipped like one that errored. null when all fail.
+ */
+export async function devnetRpcCall<T>(method: string, params: unknown[], read: Reader<T>): Promise<T | null> {
   for (const url of getDevnetRpcEndpoints()) {
     try {
       const controller = new AbortController();
@@ -40,10 +43,9 @@ export async function devnetRpcCall<T = unknown>(
       });
       clearTimeout(timer);
       if (!res.ok) continue;
-      const data = (await res.json()) as { result?: T; error?: unknown };
-      if (!data.error && data.result !== undefined) {
-        return data.result;
-      }
+      const data = asRecord(await res.json());
+      const result = data.error === undefined ? read(data.result) : undefined;
+      if (result !== undefined) return result;
     } catch {
       continue;
     }
@@ -66,11 +68,14 @@ function getRpcEndpoints(): string[] {
   return list;
 }
 
-// T is the caller's statement of the RPC method's result shape; nothing in the arguments says it.
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
-export async function solanaRpcCall<T = unknown>(
+/**
+ * Calls a mainnet RPC method, rotating through the configured endpoints. `read` checks the method's
+ * result; a reply that fails the check counts as a failed endpoint. Throws when every endpoint fails.
+ */
+export async function solanaRpcCall<T>(
   method: string,
-  params: unknown[]
+  params: unknown[],
+  read: Reader<T>
 ): Promise<{ result: T; endpointIndex: number }> {
   const endpoints = getRpcEndpoints();
   const start = rrIndex % endpoints.length;
@@ -101,16 +106,17 @@ export async function solanaRpcCall<T = unknown>(
         lastErr = new Error(`RPC HTTP ${res.status}`);
         continue;
       }
-      const data = (await res.json()) as { result?: T; error?: { message?: string } };
-      if (data.error) {
-        lastErr = new Error(data.error.message || "RPC error");
+      const data = asRecord(await res.json());
+      if (data.error !== undefined) {
+        lastErr = new Error(optionalString(field(data.error, "message")) || "RPC error");
         continue;
       }
-      if (data.result === undefined) {
-        lastErr = new Error("RPC reply had no result");
+      const result = read(data.result);
+      if (result === undefined) {
+        lastErr = new Error("RPC reply had no result of the expected shape");
         continue;
       }
-      return { result: data.result, endpointIndex: idx };
+      return { result, endpointIndex: idx };
     } catch (err) {
       lastErr = err instanceof Error ? err : new Error("RPC fetch failed");
     }
@@ -138,70 +144,64 @@ export interface LiveWalletSnapshot {
   updatedAt: string;
 }
 
+/** getSlot: the current slot. */
+export const readSlot: Reader<number> = optionalNumber;
+
+/** getBalance: lamports, in `value`. */
+export function readLamports(result: unknown): number | undefined {
+  return optionalNumber(field(result, "value"));
+}
+
+/** getTokenAccountsByOwner with jsonParsed encoding: each account's UI amount (0 when it has none). */
+export function readTokenUiAmounts(result: unknown): number[] | undefined {
+  const accounts = field(result, "value");
+  if (!Array.isArray(accounts)) return undefined;
+  return accounts.map(
+    (acc) => optionalNumber(field(acc, "account", "data", "parsed", "info", "tokenAmount", "uiAmount")) ?? 0
+  );
+}
+
+/** getSignaturesForAddress: the signatures with a slot; entries missing either are dropped. */
+export function readSignatures(result: unknown): LiveWalletSnapshot["recentSignatures"] | undefined {
+  if (!Array.isArray(result)) return undefined;
+  return arrayOf(result, (entry) => {
+    if (!isRecord(entry)) return undefined;
+    const signature = optionalString(entry.signature);
+    const slot = optionalNumber(entry.slot);
+    if (signature === undefined || slot === undefined) return undefined;
+    return { signature, slot, blockTime: optionalNumber(entry.blockTime) ?? null, err: entry.err ?? null };
+  });
+}
+
+const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
+
 export async function fetchLiveSolanaWallet(
   address: string
 ): Promise<LiveWalletSnapshot> {
-  const [devBal, devUsdc, devSigs, mainBalRes, mainUsdcRes] = await Promise.all([
-    devnetRpcCall<{ value: number }>("getBalance", [
-      address,
-      { commitment: "confirmed" },
-    ]),
-    devnetRpcCall<{
-      value: Array<{
-        account?: {
-          data?: {
-            parsed?: {
-              info?: { tokenAmount?: { uiAmount?: number | null } };
-            };
-          };
-        };
-      }>;
-    }>("getTokenAccountsByOwner", [
-      address,
-      { mint: SPARTA_DEVNET_USDC_MINT },
-      { encoding: "jsonParsed", commitment: "confirmed" },
-    ]),
-    devnetRpcCall<
-      Array<{
-        signature: string;
-        slot: number;
-        blockTime: number | null;
-        err: unknown;
-      }>
-    >("getSignaturesForAddress", [address, { limit: 8 }]),
-    solanaRpcCall<{ value: number }>("getBalance", [
-      address,
-      { commitment: "confirmed" },
-    ]).catch(() => ({ result: { value: 0 }, endpointIndex: 0 })),
-    solanaRpcCall<{
-      value: Array<{
-        account?: {
-          data?: {
-            parsed?: {
-              info?: { tokenAmount?: { uiAmount?: number | null } };
-            };
-          };
-        };
-      }>;
-    }>("getTokenAccountsByOwner", [
-      address,
-      { mint: SOLANA_MAINNET_USDC_MINT },
-      { encoding: "jsonParsed", commitment: "confirmed" },
-    ]).catch(() => ({ result: { value: [] }, endpointIndex: 0 })),
+  const [devLamports, devUsdc, devSigs, mainLamports, mainUsdc] = await Promise.all([
+    devnetRpcCall("getBalance", [address, { commitment: "confirmed" }], readLamports),
+    devnetRpcCall(
+      "getTokenAccountsByOwner",
+      [address, { mint: SPARTA_DEVNET_USDC_MINT }, { encoding: "jsonParsed", commitment: "confirmed" }],
+      readTokenUiAmounts
+    ),
+    devnetRpcCall("getSignaturesForAddress", [address, { limit: 8 }], readSignatures),
+    solanaRpcCall("getBalance", [address, { commitment: "confirmed" }], readLamports)
+      .then((r) => r.result)
+      .catch(() => 0),
+    solanaRpcCall(
+      "getTokenAccountsByOwner",
+      [address, { mint: SOLANA_MAINNET_USDC_MINT }, { encoding: "jsonParsed", commitment: "confirmed" }],
+      readTokenUiAmounts
+    )
+      .then((r) => r.result)
+      .catch((): number[] => []),
   ]);
 
-  const devnetSolBalance = Number(((devBal?.value ?? 0) / 1_000_000_000).toFixed(4));
-  const devnetUsdcBalance = Number(
-    (devUsdc?.value ?? [])
-      .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
-      .toFixed(2)
-  );
-  const mainnetSolBalance = Number((mainBalRes.result.value / 1_000_000_000).toFixed(4));
-  const mainnetUsdcBalance = Number(
-    mainUsdcRes.result.value
-      .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
-      .toFixed(2)
-  );
+  const devnetSolBalance = Number(((devLamports ?? 0) / 1_000_000_000).toFixed(4));
+  const devnetUsdcBalance = Number(sum(devUsdc ?? []).toFixed(2));
+  const mainnetSolBalance = Number((mainLamports / 1_000_000_000).toFixed(4));
+  const mainnetUsdcBalance = Number(sum(mainUsdc).toFixed(2));
 
   return {
     address,

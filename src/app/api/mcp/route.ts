@@ -25,6 +25,7 @@ import {
 import { getDb, stmt } from "@/server/db";
 import { isRecord } from "@/lib/json-guards";
 import { sportsService } from "@/server/sports";
+import { readSimplePrices } from "@/lib/coingecko";
 
 export const dynamic = "force-dynamic";
 
@@ -1252,9 +1253,7 @@ async function executeTool(
             `CoinGecko fan tokens fetch failed (HTTP ${res.status})${body ? `: ${body.slice(0, 200)}` : ""}`
           );
         }
-        const data = (await res.json()) as Partial<
-          Record<string, { usd?: number; usd_24h_change?: number; usd_24h_vol?: number }>
-        >;
+        const data = readSimplePrices(await res.json()) ?? {};
 
         const fanTokens = fanTokenIds.map((id) => {
           const d = data[id];

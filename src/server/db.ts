@@ -1,4 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { field, optionalString } from "@/lib/json-guards";
 
 export type Param = string | number | null;
 
@@ -84,12 +85,15 @@ function restDb(accountId: string, token: string, databaseId: string): Db {
       body: JSON.stringify({ sql: s.sql, params: s.params }),
       signal: AbortSignal.timeout(8000),
     });
-    const json = (await res.json()) as { success?: boolean; errors?: Array<{ message?: string }>; result?: Array<{ results?: T[] }> };
-    if (!res.ok || !json.success) {
-      throw new Error(`d1 rest: ${json.errors?.[0]?.message ?? res.status}`);
+    const json: unknown = await res.json();
+    if (!res.ok || field(json, "success") !== true) {
+      throw new Error(`d1 rest: ${optionalString(field(json, "errors", "0", "message")) ?? res.status}`);
     }
+    const rows = field(json, "result", "0", "results");
+    if (!Array.isArray(rows)) throw new Error("d1 rest: reply had no results list");
 
-    return json.result?.[0]?.results ?? [];
+    // The rows come from our own SELECT; the caller names their type, exactly as with the D1 binding above.
+    return rows as T[];
   };
 
   return {

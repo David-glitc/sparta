@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { pickFields } from "@/lib/json-guards";
+import { asRecord, optionalString } from "@/lib/json-guards";
 
 /**
  * POST /api/auth/privy
@@ -35,12 +36,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, verified: false }, { status: 401 });
     }
 
-    const user = (await res.json()) as { id: string; linked_accounts?: unknown[] };
+    const user = asRecord(await res.json());
+    const verifiedId = optionalString(user.id);
+    // Privy answered 200 but not with a user: don't call that verified.
+    if (verifiedId === undefined) {
+      return NextResponse.json({ ok: false, verified: false }, { status: 502 });
+    }
     return NextResponse.json({
       ok: true,
       verified: true,
-      privyId: user.id,
-      linkedAccountsCount: user.linked_accounts?.length ?? 0,
+      privyId: verifiedId,
+      linkedAccountsCount: Array.isArray(user.linked_accounts) ? user.linked_accounts.length : 0,
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Verification failed" }, { status: 500 });

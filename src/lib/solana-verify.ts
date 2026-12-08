@@ -3,6 +3,21 @@
  * Verifies confirmed Solana Devnet signatures via Alchemy Devnet RPC rotation.
  */
 import { devnetRpcCall } from "@/lib/solana-rpc";
+import { field, isRecord, optionalString } from "@/lib/json-guards";
+
+interface SignatureStatus {
+  err: unknown;
+  confirmationStatus: string | undefined;
+}
+
+/** getSignatureStatuses for one signature: its status, or null while the cluster hasn't seen it. */
+function readFirstSignatureStatus(result: unknown): { status: SignatureStatus | null } | undefined {
+  const list = field(result, "value");
+  if (!Array.isArray(list)) return undefined;
+  const first: unknown = list[0];
+  if (!isRecord(first)) return { status: null };
+  return { status: { err: first.err ?? null, confirmationStatus: optionalString(first.confirmationStatus) } };
+}
 
 export function isMainnetStrictMode(): boolean {
   return process.env.NEXT_PUBLIC_MAINNET_STRICT === "true";
@@ -17,10 +32,12 @@ export async function verifySolanaTxSignature(txSignature: string): Promise<{
     return { verified: false, error: "Invalid Solana transaction signature." };
   }
   try {
-    const result = await devnetRpcCall<{
-      value?: Array<{ err?: unknown; confirmationStatus?: string } | null>;
-    }>("getSignatureStatuses", [[txSignature], { searchTransactionHistory: true }]);
-    const status = result?.value?.[0];
+    const result = await devnetRpcCall(
+      "getSignatureStatuses",
+      [[txSignature], { searchTransactionHistory: true }],
+      readFirstSignatureStatus
+    );
+    const status = result?.status;
     if (!status) {
       return { verified: false, error: "Transaction still propagating on Solana Devnet." };
     }

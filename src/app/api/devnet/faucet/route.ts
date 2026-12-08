@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import { isValidSolanaAddress } from "@/lib/mcp-security";
 import { pickFields } from "@/lib/json-guards";
+import { field, optionalString } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,8 @@ async function tryDevnetSolAirdrop(walletAddress: string): Promise<string | null
     });
     clearTimeout(timer);
     if (!res.ok) return null;
-    const json = (await res.json()) as { result?: string; error?: unknown };
-    return typeof json.result === "string" && json.result.length > 20 ? json.result : null;
+    const signature = optionalString(field(await res.json(), "result"));
+    return signature !== undefined && signature.length > 20 ? signature : null;
   } catch {
     return null;
   }
