@@ -410,7 +410,6 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
       : market.noPrice;
   let shares = req.amountUsd / Math.max(execPrice, 0.01);
   let totalFeeUsd = (req.amountUsd * market.takerFeeBps) / 10_000;
-  const selling = req.side === "sell";
 
   if (side === "sell") {
     const impact = Math.min(0.02, (req.amountUsd / Math.max(market.liquidity, 10_000)) * 0.12);

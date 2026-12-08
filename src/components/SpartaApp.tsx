@@ -9,7 +9,7 @@ import {
   useWallets as useSolanaWallets,
   useSignAndSendTransaction,
 } from "@privy-io/react-auth/solana";
-import { AlertTriangle, ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, LogOut, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
+import { AlertTriangle, ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Copy, Flame, Heart, LogOut, MessageCircle, Moon, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Share2, Sun, TrendingUp, X, Zap } from "@/components/icons";
 import type { LiveSportsNewsItem } from "@/lib/live-news";
 import {
   type AlertItem,
@@ -28,7 +28,6 @@ import {
   buildTradeTransaction,
   serializeUnsignedTx,
 } from "@/lib/solana-tx";
-import { SpartaLogo } from "./SpartaLogo";
 import {
   GoogleIcon,
   KalshiIcon,
@@ -42,8 +41,6 @@ import type { AuthUser } from "./AuthModal";
 import { ClubBadge } from "./ClubBadge";
 import { SportIcon } from "./SportIcons";
 import { OutcomeButton } from "./OutcomeButton";
-import { AsciiMatrixTexture } from "./AsciiMatrixTexture";
-import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
 import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
@@ -179,10 +176,8 @@ export function SpartaApp({
   const [sportFilter, setSportFilter] = useState<"all" | "football" | "basketball" | "motorsport" | "tennis" | "esports">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [dark, setDark] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [localAlerts, setLocalAlerts] = useState<AlertItem[]>([]);
-  const [hideBalance, setHideBalance] = useState(false);
   const [userBalanceUsd, setUserBalanceUsd] = useState<number>(0);
   const [userSolBalance, setUserSolBalance] = useState<number>(0);
   const [liveOrders, setLiveOrders] = useState<
@@ -236,7 +231,6 @@ export function SpartaApp({
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [payToken, setPayToken] = useState<PayToken>("USDC");
   const [defaultStakeUsd, setDefaultStakeUsd] = useState<number>(25);
-  const [signing, setSigning] = useState(false);
   const [slippagePct, setSlippagePct] = useState<number>(1.0);
   const [oneClickEnabled, setOneClickEnabled] = useState<boolean>(true);
   const [liveAlertsEnabled, setLiveAlertsEnabled] = useState<boolean>(true);
@@ -291,8 +285,6 @@ export function SpartaApp({
     try {
       const qParam = new URLSearchParams(window.location.search).get("q");
       if (qParam) setSearchQuery(qParam);
-      const savedCollapsed = localStorage.getItem("sparta_sidebar_collapsed");
-      if (savedCollapsed === "1") setSidebarCollapsed(true);
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
         const parsed = JSON.parse(savedUser) as AuthUser;
@@ -844,34 +836,29 @@ export function SpartaApp({
       // --- Live Privy Solana signing ---
       let txSignature: string | undefined;
       if (user.walletAddress) {
-        setSigning(true);
-        try {
-          const connectedWallet =
-            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
-          const market = marketMap.get(pos.marketId);
-          if (!connectedWallet) {
-            throw new Error("Solana wallet still initializing — please retry in a moment.");
-          }
-          if (!market) {
-            throw new Error("Market not found for position");
-          }
-          const tx = await buildTradeTransaction({
-            wallet: new PublicKey(connectedWallet.address),
-            market,
-            side: "sell",
-            outcome: pos.outcome,
-            amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
-            slippageBps: Math.round(slippagePct * 100),
-          });
-          const { signature } = await signAndSendSolanaTx({
-            transaction: serializeUnsignedTx(tx),
-            wallet: connectedWallet,
-            chain: SOLANA_CHAIN,
-          });
-          txSignature = b58Encode(signature);
-        } finally {
-          setSigning(false);
+        const connectedWallet =
+          spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
+        const market = marketMap.get(pos.marketId);
+        if (!connectedWallet) {
+          throw new Error("Solana wallet still initializing — please retry in a moment.");
         }
+        if (!market) {
+          throw new Error("Market not found for position");
+        }
+        const tx = await buildTradeTransaction({
+          wallet: new PublicKey(connectedWallet.address),
+          market,
+          side: "sell",
+          outcome: pos.outcome,
+          amountUsd: Math.max(1, Number(pos.marketValueUsd.toFixed(2))),
+          slippageBps: Math.round(slippagePct * 100),
+        });
+        const { signature } = await signAndSendSolanaTx({
+          transaction: serializeUnsignedTx(tx),
+          wallet: connectedWallet,
+          chain: SOLANA_CHAIN,
+        });
+        txSignature = b58Encode(signature);
       }
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -944,30 +931,25 @@ export function SpartaApp({
       // --- Live Privy Solana signing ---
       let txSignature: string | undefined;
       if (user.walletAddress) {
-        setSigning(true);
-        try {
-          const connectedWallet =
-            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
-          if (!connectedWallet) {
-            throw new Error("Solana wallet still initializing — please retry in a moment.");
-          }
-          const tx = await buildTradeTransaction({
-            wallet: new PublicKey(connectedWallet.address),
-            market,
-            side: "buy",
-            outcome,
-            amountUsd: defaultStakeUsd,
-            slippageBps: Math.round(slippagePct * 100),
-          });
-          const { signature } = await signAndSendSolanaTx({
-            transaction: serializeUnsignedTx(tx),
-            wallet: connectedWallet,
-            chain: SOLANA_CHAIN,
-          });
-          txSignature = b58Encode(signature);
-        } finally {
-          setSigning(false);
+        const connectedWallet =
+          spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
+        if (!connectedWallet) {
+          throw new Error("Solana wallet still initializing — please retry in a moment.");
         }
+        const tx = await buildTradeTransaction({
+          wallet: new PublicKey(connectedWallet.address),
+          market,
+          side: "buy",
+          outcome,
+          amountUsd: defaultStakeUsd,
+          slippageBps: Math.round(slippagePct * 100),
+        });
+        const { signature } = await signAndSendSolanaTx({
+          transaction: serializeUnsignedTx(tx),
+          wallet: connectedWallet,
+          chain: SOLANA_CHAIN,
+        });
+        txSignature = b58Encode(signature);
       }
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -1154,32 +1136,9 @@ export function SpartaApp({
   const formatStakeChip = (usd: number) =>
     payToken === "SOL" ? `${(usd / solPriceUsd).toFixed(2)} SOL` : `$${usd}`;
 
-  const toggleSidebar = () => {
-    const next = !sidebarCollapsed;
-    setSidebarCollapsed(next);
-    try {
-      localStorage.setItem("sparta_sidebar_collapsed", next ? "1" : "0");
-    } catch {
-      // ignore
-    }
-  };
-
-  const navItems: Array<{ id: AppTab; label: string; icon: React.ElementType }> = [
-    { id: "feed", label: "Feed", icon: Compass },
-    { id: "matches", label: "Live Matches", icon: Radio },
-    { id: "create", label: "Create Market", icon: Flame },
-    { id: "portfolio", label: "Portfolio", icon: Wallet },
-    { id: "rewards", label: "Creator Rewards", icon: Award },
-    { id: "settings", label: "Settings", icon: Settings },
-  ];
-
   const allAlerts = useMemo(
     () => [...localAlerts, ...(feed?.alerts ?? [])],
     [localAlerts, feed?.alerts]
-  );
-  const unreadAlertCount = useMemo(
-    () => allAlerts.filter((a) => !a.read).length,
-    [allAlerts]
   );
 
   const handleMarkAllRead = () => {
@@ -2289,24 +2248,19 @@ export function SpartaApp({
                     spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
                   let launchTxSignature: string | undefined;
                   if (connectedWallet) {
-                    setSigning(true);
-                    try {
-                      const launchTx = await buildCreateMarketTransaction({
-                        wallet: new PublicKey(connectedWallet.address),
-                        question: payload.question,
-                        sport,
-                        oracleAdapter: payload.oracleAdapter,
-                        seedCollateralUsd: payload.seedCollateralUsd,
-                      });
-                      const { signature } = await signAndSendSolanaTx({
-                        transaction: serializeUnsignedTx(launchTx),
-                        wallet: connectedWallet,
-                        chain: SOLANA_CHAIN,
-                      });
-                      launchTxSignature = b58Encode(signature);
-                    } finally {
-                      setSigning(false);
-                    }
+                    const launchTx = await buildCreateMarketTransaction({
+                      wallet: new PublicKey(connectedWallet.address),
+                      question: payload.question,
+                      sport,
+                      oracleAdapter: payload.oracleAdapter,
+                      seedCollateralUsd: payload.seedCollateralUsd,
+                    });
+                    const { signature } = await signAndSendSolanaTx({
+                      transaction: serializeUnsignedTx(launchTx),
+                      wallet: connectedWallet,
+                      chain: SOLANA_CHAIN,
+                    });
+                    launchTxSignature = b58Encode(signature);
                   }
                   const res = await fetch("/api/pmamm/launch", {
                     method: "POST",

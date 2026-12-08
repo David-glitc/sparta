@@ -40,6 +40,8 @@ export function ShareSheet({ open, onClose, title, text, url }: ShareSheetProps)
     }
   }, [title, text, url, onClose]);
 
+  if (!open) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center">
       <div className="gloss-card squircle-lg animate-fill-pop w-full max-w-md p-6 text-left">

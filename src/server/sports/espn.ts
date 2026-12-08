@@ -12,7 +12,7 @@ import {
   type StandingsGroup,
   type Team,
 } from "./model";
-import { BudgetExhausted, DateWindow, type FetchBudget, type SportsProvider } from "./provider";
+import { BudgetExhausted, type FetchBudget, type SportsProvider } from "./provider";
 
 interface EspnTeam {
   id: string;
