@@ -1,5 +1,6 @@
 import { type NextRequest } from "next/server";
 import { copyService } from "@/server/copy";
+import { ErrInvalidStatus } from "@/server/copy/errors";
 import { handle, ok } from "@/server/copy/http";
 import { pickFields } from "@/lib/json-guards";
 
@@ -9,7 +10,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       followerHandle: "string",
       status: ["active", "paused", "stopped"],
     });
-    if (!b.status) throw new Error("status must be active, paused or stopped.");
+    // The copy routes map their sentinel errors to 4xx; a plain Error would be a 500.
+    if (!b.status) throw ErrInvalidStatus;
     await copyService().setStatus({
       followId: decodeURIComponent((await params).id),
       followerHandle: b.followerHandle ?? "",
