@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Shield as ShieldCheck, TrendingUp, X, Zap } from "@/components/icons";
-import { type Market } from "@/lib/types";
-import { getVenueAdapter } from "@/lib/venues";
-import { computeOutcomeSignal } from "@/lib/outcome-model";
+import { type Market, type OrderBook, type VenueId } from "@/lib/types";
+import { type MarketLiveResponse } from "@/lib/api-responses";
+import { isRecord } from "@/lib/json-guards";
 import { WorldIcon } from "./BrandIcons";
 import { itemAt } from "@/lib/arrays";
 
@@ -15,7 +15,32 @@ interface MarketDetailDrawerProps {
   onOneClickBet: (market: Market, outcome: "yes" | "no") => void;
 }
 
-type Timeframe = "15M" | "1H" | "24H" | "ALL";
+// Button label -> range the CLOB price-history API understands.
+const TIMEFRAMES = { "1H": "1h", "24H": "1d", "1W": "1w", ALL: "max" } as const;
+type Timeframe = keyof typeof TIMEFRAMES;
+
+const VENUE_LABELS: Record<VenueId, string> = {
+  "pm-amm": "Creator Market",
+  world: "World",
+  polymarket: "Polymarket",
+  kalshi: "Kalshi",
+};
+
+type LiveData =
+  | { state: "loading" }
+  | { state: "error" }
+  | { state: "ready"; history: MarketLiveResponse["history"]; book: OrderBook };
+
+function isLiveResponse(body: unknown): body is MarketLiveResponse {
+  return isRecord(body) && Array.isArray(body.history) && isRecord(body.book);
+}
+
+function pointLabel(unixSeconds: number, timeframe: Timeframe): string {
+  const d = new Date(unixSeconds * 1000);
+  return timeframe === "1H" || timeframe === "24H"
+    ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleDateString([], { month: "short", day: "numeric" });
+}
 
 export function MarketDetailDrawer({
   market,
@@ -25,73 +50,61 @@ export function MarketDetailDrawer({
 }: MarketDetailDrawerProps) {
   const [timeframe, setTimeframe] = useState<Timeframe>("24H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [live, setLive] = useState<LiveData>({ state: "loading" });
+  const marketId = market?.id;
 
-  const series = useMemo(() => {
-    if (!market) return [];
-    const base = market.sparkline.length >= 4 ? market.sparkline : [0.48, 0.52, 0.55, market.yesPrice];
-    const mult = timeframe === "15M" ? 0.35 : timeframe === "1H" ? 0.65 : timeframe === "24H" ? 1 : 1.3;
-    const pts: Array<{ label: string; price: number; event?: string }> = [];
-    const total = 18;
-    for (let i = 0; i < total; i++) {
-      const t = i / (total - 1);
-      const srcIdx = Math.min(Math.floor(t * (base.length - 1)), base.length - 1);
-      const wave = Math.sin(i * 1.1) * 0.018 * mult;
-      const val =
-        i === total - 1
-          ? market.yesPrice
-          : Math.min(0.97, Math.max(0.03, base[srcIdx] + wave));
-      const label =
-        timeframe === "15M"
-          ? `${total - 1 - i}m ago`
-          : timeframe === "1H"
-            ? `${(total - 1 - i) * 3}m ago`
-            : `${total - 1 - i}h ago`;
-      const event =
-        i === 12
-          ? "Sharp move · Live goal / play"
-          : i === 6
-            ? "Large order filled"
-            : undefined;
-      pts.push({ label: i === total - 1 ? "Now" : label, price: Number(val.toFixed(3)), event });
-    }
-    return pts;
-  }, [market, timeframe]);
+  // Recorded prices and the order book come from the server; nothing here is drawn from a guess.
+  useEffect(() => {
+    if (!marketId) return;
+    const controller = new AbortController();
+    setLive({ state: "loading" });
+    setHoverIdx(null);
+    fetch(`/api/markets/${encodeURIComponent(marketId)}?range=${TIMEFRAMES[timeframe]}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const body: unknown = res.ok ? await res.json() : null;
+        setLive(isLiveResponse(body) ? { state: "ready", history: body.history, book: body.book } : { state: "error" });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLive({ state: "error" });
+      });
+    return () => { controller.abort(); };
+  }, [marketId, timeframe]);
 
-  const book = useMemo(() => {
-    if (!market) return null;
-    return getVenueAdapter(market.venue).getOrderBook(market);
-  }, [market]);
+  if (!market) return null;
 
-  const signal = useMemo(() => (market ? computeOutcomeSignal(market) : null), [market]);
-
-  if (!market || !book) return null;
+  const series = live.state === "ready"
+    ? live.history.map((pt) => ({ label: pointLabel(pt.t, timeframe), price: pt.p }))
+    : [];
+  const book = live.state === "ready" && live.book.source !== "unavailable" ? live.book : null;
 
   const w = 440;
   const h = 170;
   const pad = 12;
-  const minP = Math.max(0.02, Math.min(...series.map((s) => s.price)) - 0.06);
-  const maxP = Math.min(0.98, Math.max(...series.map((s) => s.price)) + 0.06);
+  const prices = series.map((pt) => pt.price);
+  const minP = Math.max(0, Math.min(...prices) - 0.06);
+  const maxP = Math.min(1, Math.max(...prices) + 0.06);
   const range = Math.max(maxP - minP, 0.05);
 
   const coords = series.map((pt, i) => ({
-    x: pad + (i / (series.length - 1)) * (w - pad * 2),
+    x: pad + (series.length > 1 ? i / (series.length - 1) : 1) * (w - pad * 2),
     y: h - pad - ((pt.price - minP) / range) * (h - pad * 2),
     ...pt,
   }));
+  const hasChart = coords.length >= 2;
 
   const linePath = coords
     .map((c, i) => `${i === 0 ? "M" : "L"} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
     .join(" ");
   const areaPath = `${linePath} L ${(w - pad).toFixed(1)} ${h - pad} L ${pad} ${h - pad} Z`;
 
-  const activePoint = itemAt(coords, hoverIdx ?? coords.length - 1);
-  // The series always has points when there is a market; this keeps an empty one from crashing.
-  if (!activePoint) return null;
-  const maxBookSize = Math.max(
-    ...book.bids.map((b) => b.size),
-    ...book.asks.map((a) => a.size),
-    1
-  );
+  const hovered = hoverIdx == null ? undefined : itemAt(coords, hoverIdx);
+  const shownPrice = hovered?.price ?? market.yesPrice;
+  const shownLabel = hovered?.label ?? "Now";
+  const maxBookSize = book
+    ? Math.max(...book.bids.map((b) => b.size), ...book.asks.map((a) => a.size), 1)
+    : 1;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-sm">
@@ -104,7 +117,7 @@ export function MarketDetailDrawer({
               <span>·</span>
               <span className="inline-flex items-center gap-1 text-[var(--ink-2)]">
                 <WorldIcon size={12} className="text-[var(--yes-ink)]" />
-                {market.venue === "world" ? "World" : "Creator Market"}
+                {VENUE_LABELS[market.venue]}
               </span>
             </div>
             <h2 className="mt-1.5 text-xl font-extrabold leading-snug text-[var(--ink)]">
@@ -126,22 +139,17 @@ export function MarketDetailDrawer({
             <div>
               <div className="flex items-baseline gap-2 tabular-nums">
                 <span className="text-3xl font-extrabold text-[var(--ink)]">
-                  {Math.round(activePoint.price * 100)}¢
+                  {Math.round(shownPrice * 100)}¢
                 </span>
                 <span className="inline-flex items-center gap-0.5 text-xs font-bold text-[var(--yes-ink)]">
                   <TrendingUp className="h-3.5 w-3.5" />
-                  YES implied · {activePoint.label}
+                  YES implied · {shownLabel}
                 </span>
               </div>
-              {activePoint.event && (
-                <div className="mt-0.5 text-[11px] font-semibold text-[var(--accent)]">
-                  ● {activePoint.event}
-                </div>
-              )}
             </div>
 
             <div className="flex items-center gap-1 rounded-full bg-[var(--surface-2)] p-1">
-              {(["15M", "1H", "24H", "ALL"] as Timeframe[]).map((tf) => (
+              {(Object.keys(TIMEFRAMES) as Timeframe[]).map((tf) => (
                 <button
                   key={tf}
                   onClick={() => { setTimeframe(tf); }}
@@ -158,6 +166,17 @@ export function MarketDetailDrawer({
           </div>
 
           <div className="mt-3 w-full overflow-hidden">
+            {!hasChart ? (
+              <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-[var(--border)] px-6 text-center text-xs font-medium text-[var(--muted)]">
+                {live.state === "loading"
+                  ? "Loading price history…"
+                  : live.state === "error"
+                    ? "Couldn't load price history. Showing the current price."
+                    : market.clobTokenId
+                      ? "No trades recorded in this range."
+                      : "No price history for this market yet. Showing the current price."}
+              </div>
+            ) : (
             <svg
               viewBox={`0 0 ${w} ${h}`}
               className="h-44 w-full select-none"
@@ -197,27 +216,12 @@ export function MarketDetailDrawer({
                 className="animate-chart-draw"
               />
 
-              {/* Sharp event dots */}
-              {coords.map((c, i) =>
-                c.event ? (
-                  <circle
-                    key={i}
-                    cx={c.x}
-                    cy={c.y}
-                    r="4"
-                    fill="var(--surface)"
-                    stroke="var(--yes)"
-                    strokeWidth="2"
-                  />
-                ) : null
-              )}
-
               {/* Hover crosshair & dot */}
-              {(
+              {hovered && (
                 <>
                   <line
-                    x1={activePoint.x}
-                    x2={activePoint.x}
+                    x1={hovered.x}
+                    x2={hovered.x}
                     y1={pad}
                     y2={h - pad}
                     stroke="var(--muted)"
@@ -225,8 +229,8 @@ export function MarketDetailDrawer({
                     strokeDasharray="2 3"
                   />
                   <circle
-                    cx={activePoint.x}
-                    cy={activePoint.y}
+                    cx={hovered.x}
+                    cy={hovered.y}
                     r="5"
                     fill="var(--accent)"
                     stroke="var(--surface)"
@@ -248,6 +252,7 @@ export function MarketDetailDrawer({
                 />
               ))}
             </svg>
+            )}
           </div>
         </div>
 
@@ -277,11 +282,18 @@ export function MarketDetailDrawer({
         <div className="gloss-card squircle-lg mt-4 p-4">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="uppercase tracking-wider text-[var(--muted)]">Order Book (YES)</span>
-            <span className="text-[var(--ink-2)] tabular-nums">
-              Spread {(book.spreadBps / 100).toFixed(1)}¢ · Depth ${(book.depthAt2Pct / 1000).toFixed(1)}k
-            </span>
+            {book && (
+              <span className="text-[var(--ink-2)] tabular-nums">
+                Spread {(book.spreadBps / 100).toFixed(1)}¢ · Depth ${(book.depthAt2Pct / 1000).toFixed(1)}k
+              </span>
+            )}
           </div>
 
+          {!book ? (
+            <p className="mt-3 text-xs font-medium text-[var(--muted)]">
+              {live.state === "loading" ? "Loading order book…" : "No live order book for this market."}
+            </p>
+          ) : (
           <div className="mt-3 grid grid-cols-2 gap-4 text-xs tabular-nums">
             {/* Bids */}
             <div>
@@ -337,26 +349,8 @@ export function MarketDetailDrawer({
               </div>
             </div>
           </div>
+          )}
         </div>
-
-        {/* Statistical Outcome Rating & Historical Decision Model */}
-        {signal && (
-          <div className="gloss-card squircle-md mt-4 p-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold uppercase tracking-wider text-[var(--accent)]">
-                SPARTA Outcome Rating · {signal.confidence} Confidence
-              </span>
-              <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-bold text-[var(--accent)] tabular-nums">
-                Model {Math.round(signal.modelYesProb * 100)}% YES · +{signal.edgePct}%{" "}
-                {signal.recommendedSide.toUpperCase()} Edge
-              </span>
-            </div>
-            <p className="mt-2 leading-relaxed text-[var(--ink-2)]">{signal.summary}</p>
-            <div className="mt-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-              Historical sample: {signal.historicalSample} comparable fixtures · Built for pure edge speculation
-            </div>
-          </div>
-        )}
 
         {/* Oracle Verifier Rules */}
         <div className="gloss-card squircle-md mt-4 p-4 text-xs">
