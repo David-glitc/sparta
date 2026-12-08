@@ -30,9 +30,7 @@ export default async function ProfileOgImage({
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
             <img src={OG_HELMET.src} width={64} height={Math.round((64 * OG_HELMET.height) / OG_HELMET.width)} alt="" />
-            {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
             <img src={OG_WORDMARK.src} width={190} height={Math.round((190 * OG_WORDMARK.height) / OG_WORDMARK.width)} alt="SPARTA" />
           </div>
           <div

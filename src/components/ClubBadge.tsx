@@ -69,7 +69,6 @@ export function ClubBadge({
   return (
     <span className={`inline-flex min-w-0 items-center gap-1.5 select-none ${className}`}>
       {useRealLogo ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={logoUrl}
           alt={displayLabel}

@@ -25,10 +25,8 @@ export default function Image() {
         {/* Left Brand Column */}
         <div style={{ display: "flex", flexDirection: "column", width: "54%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
             <img src={OG_HELMET.src} width={92} height={Math.round((92 * OG_HELMET.height) / OG_HELMET.width)} alt="" />
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
               <img src={OG_WORDMARK.src} width={230} height={Math.round((230 * OG_WORDMARK.height) / OG_WORDMARK.width)} alt="SPARTA" />
               <span style={{ fontSize: "15px", color: "#60A5FA", fontWeight: 600 }}>
                 All-Year Social Sports Prediction
