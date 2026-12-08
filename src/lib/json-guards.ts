@@ -28,6 +28,50 @@ export function parseStringArray(text: string | null | undefined): string[] {
   }
 }
 
+/**
+ * Checks one untrusted value and returns it typed, or undefined when it doesn't have the expected
+ * shape. Responses from outside services are read through these instead of being cast.
+ */
+export type Reader<T> = (value: unknown) => T | undefined;
+
+/**
+ * The value at a path of keys, or undefined as soon as a step is missing. A key steps into an object
+ * by name or into an array by index ("0" is the first item).
+ */
+export function field(value: unknown, ...keys: string[]): unknown {
+  let current = value;
+  for (const key of keys) {
+    if (Array.isArray(current)) {
+      const index = Number(key);
+      if (!Number.isInteger(index) || index < 0) return undefined;
+      current = current[index];
+    } else if (isRecord(current)) {
+      current = current[key];
+    } else {
+      return undefined;
+    }
+  }
+  return current;
+}
+
+/** The items of an array that the reader accepts; anything that isn't an array gives []. */
+export function arrayOf<T>(value: unknown, read: Reader<T>): T[] {
+  if (!Array.isArray(value)) return [];
+  const out: T[] = [];
+  for (const item of value) {
+    const checked = read(item);
+    if (checked !== undefined) out.push(checked);
+  }
+  return out;
+}
+
+/** A number, or a numeric string as some APIs send amounts; anything else gives undefined. */
+export function numberOrNumericString(value: unknown): number | string | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))) return value;
+  return undefined;
+}
+
 export function optionalString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
@@ -90,6 +134,18 @@ export function pickFields<const S extends Record<string, FieldKind>>(value: unk
 export function ownArrayField<T>(body: unknown, key: string): T[] | undefined {
   const value = asRecord(body)[key];
   return Array.isArray(value) ? (value as T[]) : undefined;
+}
+
+/**
+ * JSON this app wrote itself, such as a D1 text column filled by our own ingest, typed by its writer.
+ * Like ownArrayField, this trusts our own code rather than checking; never use it for outside input.
+ * Bad JSON throws, as JSON.parse does.
+ */
+// T is the writer's statement of what it stored; there is nothing to infer it from.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+export function parseOwnJson<T>(text: string): T {
+  // The one sanctioned cast: see the doc comment above.
+  return JSON.parse(text) as T;
 }
 
 /**

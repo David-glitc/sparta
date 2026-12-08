@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  arrayOf,
   asRecord,
+  field,
   isRecord,
+  numberOrNumericString,
   optionalNumber,
   optionalString,
   ownApiBody,
@@ -119,5 +122,44 @@ describe("ownArrayField and ownApiBody", () => {
   it("give {} for a body that isn't an object", () => {
     expect(ownApiBody<{ ok: boolean }>(null)).toEqual({});
     expect(ownApiBody<{ ok: boolean }>("<html>")).toEqual({});
+  });
+});
+
+describe("field", () => {
+  const body = { a: { b: [{ c: "x" }, { c: "y" }] } };
+
+  it("follows object keys and array indexes", () => {
+    expect(field(body, "a", "b", "1", "c")).toBe("y");
+  });
+
+  it("gives undefined for a missing step, a bad index or a primitive in the way", () => {
+    expect(field(body, "a", "missing", "c")).toBeUndefined();
+    expect(field(body, "a", "b", "5", "c")).toBeUndefined();
+    expect(field(body, "a", "b", "-1")).toBeUndefined();
+    expect(field(body, "a", "b", "first")).toBeUndefined();
+    expect(field("text", "length")).toBeUndefined();
+  });
+});
+
+describe("arrayOf", () => {
+  it("keeps the items the reader accepts", () => {
+    expect(arrayOf([1, "2", 3, null], optionalNumber)).toEqual([1, 3]);
+  });
+
+  it("gives [] for a value that isn't an array", () => {
+    expect(arrayOf({ 0: 1 }, optionalNumber)).toEqual([]);
+  });
+});
+
+describe("numberOrNumericString", () => {
+  it("keeps finite numbers and numeric strings as they are", () => {
+    expect(numberOrNumericString(12.5)).toBe(12.5);
+    expect(numberOrNumericString("12.5")).toBe("12.5");
+  });
+
+  it("rejects text, blanks and non-finite numbers", () => {
+    expect(numberOrNumericString("lots")).toBeUndefined();
+    expect(numberOrNumericString(" ")).toBeUndefined();
+    expect(numberOrNumericString(Number.NaN)).toBeUndefined();
   });
 });
