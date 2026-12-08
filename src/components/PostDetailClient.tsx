@@ -363,11 +363,11 @@ export function PostDetailClient({
                         <span className="font-bold text-[var(--muted)]">{mk.league}</span>
                         {mt && (
                           <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ink)] tabular-nums">
-                            <ClubBadge code={mt.home.abbr} size={18} />
+                            <ClubBadge code={mt.home.abbr} logo={mt.home.logo} size={18} />
                             <span>
                               {mt.home.score !== null ? `${mt.home.score}–${mt.away.score}` : "vs"}
                             </span>
-                            <ClubBadge code={mt.away.abbr} size={18} />
+                            <ClubBadge code={mt.away.abbr} logo={mt.away.logo} size={18} />
                           </span>
                         )}
                       </div>

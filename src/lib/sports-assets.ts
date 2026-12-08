@@ -13,6 +13,8 @@ export interface ClubAsset {
   sport: Exclude<SportKey, "all">;
   league: string;
   colors: [string, string, string]; // 3-color circular flag bands
+  /** Official crest on the ESPN CDN, checked by eye. Only clubs have one; athletes and F1 teams do not. */
+  logo?: string;
   stars: string[];
 }
 
@@ -20,6 +22,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   // Football
   MCI: {
     code: "MCI",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/382.png",
     name: "Manchester City",
     shortName: "Man City",
     sport: "football",
@@ -29,6 +32,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   ARS: {
     code: "ARS",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/359.png",
     name: "Arsenal",
     shortName: "Arsenal",
     sport: "football",
@@ -38,6 +42,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   FCB: {
     code: "FCB",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/132.png",
     name: "Bayern Munich",
     shortName: "Bayern",
     sport: "football",
@@ -47,6 +52,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   CHE: {
     code: "CHE",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/363.png",
     name: "Chelsea",
     shortName: "Chelsea",
     sport: "football",
@@ -56,6 +62,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   LIV: {
     code: "LIV",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/364.png",
     name: "Liverpool",
     shortName: "Liverpool",
     sport: "football",
@@ -65,6 +72,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   RMA: {
     code: "RMA",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/86.png",
     name: "Real Madrid",
     shortName: "Real Madrid",
     sport: "football",
@@ -74,6 +82,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   BAR: {
     code: "BAR",
+    logo: "https://a.espncdn.com/i/teamlogos/soccer/500/83.png",
     name: "FC Barcelona",
     shortName: "Barcelona",
     sport: "football",
@@ -84,6 +93,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   // Basketball
   BOS: {
     code: "BOS",
+    logo: "https://a.espncdn.com/i/teamlogos/nba/500/bos.png",
     name: "Boston Celtics",
     shortName: "Celtics",
     sport: "basketball",
@@ -93,6 +103,7 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
   LAL: {
     code: "LAL",
+    logo: "https://a.espncdn.com/i/teamlogos/nba/500/lal.png",
     name: "Los Angeles Lakers",
     shortName: "Lakers",
     sport: "basketball",

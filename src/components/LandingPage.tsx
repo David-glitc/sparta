@@ -542,8 +542,8 @@ export function LandingPage() {
 
                   <div>
                     <div className="flex items-center gap-2 text-xs font-bold text-slate-300">
-                      <ClubBadge code={card.homeCode} size={20} />
-                      <ClubBadge code={card.awayCode} size={20} />
+                      <ClubBadge code={card.homeCode} size={20} className="[&_span]:text-white" />
+                      <ClubBadge code={card.awayCode} size={20} className="[&_span]:text-white" />
                       <span className="tabular-nums">{card.matchup}</span>
                     </div>
                     <div className="mt-2 text-xs font-semibold text-blue-300">{card.athletes}</div>

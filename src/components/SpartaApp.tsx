@@ -1410,7 +1410,7 @@ export function SpartaApp({
                               {heroMt && (
                                 <div className="mt-3 flex items-center justify-between gap-2">
                                   <ClubBadge
-                                    code={heroMt.home.abbr}
+                                    code={heroMt.home.abbr} logo={heroMt.home.logo}
                                     name={heroMt.home.shortName || heroMt.home.name}
                                     sport={heroMt.sport}
                                     size={18}
@@ -1420,7 +1420,7 @@ export function SpartaApp({
                                     {formatMatchScoreBadge(heroMt)}
                                   </span>
                                   <ClubBadge
-                                    code={heroMt.away.abbr}
+                                    code={heroMt.away.abbr} logo={heroMt.away.logo}
                                     name={heroMt.away.shortName || heroMt.away.name}
                                     sport={heroMt.sport}
                                     size={18}
@@ -1884,9 +1884,9 @@ export function SpartaApp({
                                         onClick={() => setSelectedMatch(mt)}
                                         className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
                                       >
-                                        <ClubBadge code={mt.home.abbr} name={mt.home.abbr} sport={mt.sport} size={16} />
+                                        <ClubBadge code={mt.home.abbr} logo={mt.home.logo} name={mt.home.abbr} sport={mt.sport} size={16} />
                                         <span className="font-semibold text-[var(--ink)]">{formatMatchScoreBadge(mt)}</span>
-                                        <ClubBadge code={mt.away.abbr} name={mt.away.abbr} sport={mt.sport} size={16} />
+                                        <ClubBadge code={mt.away.abbr} logo={mt.away.logo} name={mt.away.abbr} sport={mt.sport} size={16} />
                                       </button>
                                     ) : (
                                       <span className="truncate font-medium">{mk.league}</span>
@@ -3264,11 +3264,11 @@ export function SpartaApp({
                       </span>
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-1 text-xs font-bold text-[var(--ink)] tabular-nums">
-                      <ClubBadge code={m.home.abbr} name={m.home.shortName || m.home.name} sport={m.sport} size={18} />
+                      <ClubBadge code={m.home.abbr} logo={m.home.logo} name={m.home.shortName || m.home.name} sport={m.sport} size={18} />
                       <span className="shrink-0">
                         {formatMatchScoreBadge(m)}
                       </span>
-                      <ClubBadge code={m.away.abbr} name={m.away.shortName || m.away.name} sport={m.sport} size={18} />
+                      <ClubBadge code={m.away.abbr} logo={m.away.logo} name={m.away.shortName || m.away.name} sport={m.sport} size={18} />
                     </div>
                   </button>
                 ))}

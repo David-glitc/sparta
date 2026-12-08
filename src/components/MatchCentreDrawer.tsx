@@ -53,7 +53,7 @@ export function MatchCentreDrawer({
         <div className="gloss-card squircle-lg p-5">
           <div className="grid grid-cols-3 items-center text-center">
             <div className="flex flex-col items-center gap-1.5">
-              <ClubBadge code={match.home.abbr} size={36} showCode={false} />
+              <ClubBadge code={match.home.abbr} logo={match.home.logo} size={36} showCode={false} />
               <div className="text-sm font-extrabold text-[var(--ink)]">{match.home.shortName}</div>
             </div>
             <div>
@@ -66,7 +66,7 @@ export function MatchCentreDrawer({
               </div>
             </div>
             <div className="flex flex-col items-center gap-1.5">
-              <ClubBadge code={match.away.abbr} size={36} showCode={false} />
+              <ClubBadge code={match.away.abbr} logo={match.away.logo} size={36} showCode={false} />
               <div className="text-sm font-extrabold text-[var(--ink)]">{match.away.shortName}</div>
             </div>
           </div>
