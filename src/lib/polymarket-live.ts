@@ -2,6 +2,7 @@ import { getSpartaState } from "@/lib/store";
 import { getDb, stmt } from "@/server/db";
 import type { Market, Match, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
 import { asMarketSport } from "@/lib/sport-keys";
+import { asRecord } from "@/lib/json-guards";
 
 interface GammaMarket {
   id: string;
@@ -646,4 +647,40 @@ export function matchMarketToFixture(market: Market, matches: Match[]): Match | 
       .map((t) => t.toLowerCase());
     return homeTerms.some((t) => q.includes(t)) || awayTerms.some((t) => q.includes(t));
   });
+}
+
+export const PRICE_HISTORY_RANGES = ["1h", "1d", "1w", "max"] as const;
+export type PriceHistoryRange = (typeof PRICE_HISTORY_RANGES)[number];
+
+export interface PricePoint {
+  /** Unix time in seconds. */
+  t: number;
+  /** YES price, 0 to 1. */
+  p: number;
+}
+
+// Points per range: about 60 per chart keeps the line readable and the response small.
+const FIDELITY_MINUTES: Record<PriceHistoryRange, number> = { "1h": 1, "1d": 30, "1w": 180, max: 1440 };
+
+/**
+ * Recorded YES prices for a Polymarket market from the CLOB. Returns [] when the market has no
+ * CLOB token or the CLOB doesn't answer: callers show "no history" rather than drawing a guess.
+ */
+export async function fetchPriceHistory(market: Market, range: PriceHistoryRange): Promise<PricePoint[]> {
+  if (!market.clobTokenId) return [];
+  const url =
+    `https://clob.polymarket.com/prices-history?market=${encodeURIComponent(market.clobTokenId)}` +
+    `&interval=${range}&fidelity=${String(FIDELITY_MINUTES[range])}`;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000), headers: { Accept: "application/json" } });
+    if (!res.ok) return [];
+    const history = asRecord(await res.json()).history;
+    if (!Array.isArray(history)) return [];
+    return history.flatMap((row): PricePoint[] => {
+      const { t, p } = asRecord(row);
+      return typeof t === "number" && typeof p === "number" && p >= 0 && p <= 1 ? [{ t, p }] : [];
+    });
+  } catch {
+    return [];
+  }
 }
