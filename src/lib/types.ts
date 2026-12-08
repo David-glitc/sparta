@@ -254,6 +254,11 @@ export interface SocialPost {
     url: string;
     imageUrl?: string;
     source: string;
+    suggestedQuestion?: string;
+    suggestedLeague?: string;
+    suggestedSport?: Exclude<SportKey, "all">;
+    suggestedOracleAdapter?: string;
+    matchedEntityNames?: string[];
   };
 }
 

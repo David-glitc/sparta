@@ -7,13 +7,14 @@ import type { Market, Match, SportKey } from "@/lib/types";
 import { ClubBadge } from "./ClubBadge";
 import { PolymarketIcon, WorldIcon } from "./BrandIcons";
 import { playClickSound } from "@/lib/sound";
+import { extractSportsEntities } from "@/lib/sports-entity-index";
 
 interface LiveEventsHubProps {
   matches: Match[];
   markets: Market[];
   defaultStakeUsd: number;
   onQuickTrade: (market: Market, outcome: "yes" | "no") => void;
-  onLaunchPmAmm: (market: Market) => Promise<void>;
+  onLaunchPmAmm: (market: Market) => void | Promise<void>;
   onOpenMatchDrawer: (match: Match) => void;
 }
 
@@ -204,24 +205,36 @@ export function LiveEventsHub({
             {pmAmmMarkets.map((mk) => {
               const yesPct = Math.round(mk.yesPrice * 100);
               const noPct = Math.round(mk.noPrice * 100);
+              const yesPayout = Math.round(defaultStakeUsd / Math.max(0.05, yesPct / 100));
+              const noPayout = Math.round(defaultStakeUsd / Math.max(0.05, noPct / 100));
+              const entities = extractSportsEntities(mk.question)
+                .filter((e) => e.sport === mk.sport && (e.kind === "club" || e.kind === "athlete"))
+                .map((e) => e.name)
+                .slice(0, 2);
               return (
                 <div
                   key={mk.id}
                   className="flex flex-col gap-3 p-4 transition hover:bg-[var(--surface-2)]/60 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
-                      <span className="font-bold uppercase tracking-wider text-[var(--accent)]">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                      <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-bold uppercase tracking-wider text-[var(--ink-2)]">
                         {mk.league}
                       </span>
-                      <span>·</span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--yes-ink)]">
+                        <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                        Live
+                      </span>
+                      {entities.map((ent) => (
+                        <span
+                          key={ent}
+                          className="inline-flex items-center rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)]/70 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]"
+                        >
+                          {ent}
+                        </span>
+                      ))}
                       <span className="inline-flex items-center gap-1 font-medium">
                         <Clock className="h-3 w-3" /> {formatSettlement(mk.closeAt)}
-                      </span>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Shield className="h-3 w-3 text-[var(--yes-ink)]" />
-                        {mk.resolutionSource.split("·")[0].trim()}
                       </span>
                     </div>
                     <Link
@@ -230,32 +243,41 @@ export function LiveEventsHub({
                     >
                       {mk.question}
                     </Link>
-                    <div className="flex items-center gap-3 text-[11px] font-medium text-[var(--muted)] tabular-nums">
-                      <span>Liquidity ${mk.liquidity.toLocaleString()}</span>
+                    <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                      <span>Liq ${mk.liquidity.toLocaleString()}</span>
                       <span>·</span>
-                      <span className="text-[var(--yes-ink)]">Live</span>
+                      <span>Vol ${mk.volume24h.toLocaleString()}</span>
+                      <span>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Shield className="h-3 w-3 text-[var(--yes-ink)]" />
+                        {mk.resolutionSource.split("·")[0].trim()}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Clean Inline YES / NO 1-Click Trade Pills */}
+                  {/* Clean Inline YES / NO 1-Click Trade Pills with Payouts */}
                   <div className="flex shrink-0 items-center gap-2 tabular-nums">
                     <button
                       type="button"
                       onClick={() => { onQuickTrade(mk, "yes"); }}
-                      className="flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-xl border border-[var(--yes)]/30 bg-[var(--yes-soft)] px-3 text-xs font-extrabold text-[var(--yes-ink)] transition hover:bg-[var(--yes)] hover:text-white"
+                      className="flex min-w-[104px] flex-col items-center justify-center rounded-xl border border-[var(--yes)]/30 bg-[var(--yes-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--yes-ink)] transition hover:bg-[var(--yes)] hover:text-white"
                       title={`Buy $${defaultStakeUsd} YES`}
                     >
-                      <span>Yes</span>
-                      <span>{yesPct}¢</span>
+                      <span>Yes {yesPct}¢</span>
+                      <span className="text-[10px] font-semibold opacity-80">
+                        ${defaultStakeUsd} → ${yesPayout}
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => { onQuickTrade(mk, "no"); }}
-                      className="flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)] px-3 text-xs font-extrabold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
+                      className="flex min-w-[104px] flex-col items-center justify-center rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
                       title={`Buy $${defaultStakeUsd} NO`}
                     >
-                      <span>No</span>
-                      <span>{noPct}¢</span>
+                      <span>No {noPct}¢</span>
+                      <span className="text-[10px] font-semibold opacity-80">
+                        ${defaultStakeUsd} → ${noPayout}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -281,21 +303,33 @@ export function LiveEventsHub({
           <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
             {externalMarkets.slice(0, 12).map((mk) => {
               const yesPct = Math.round(mk.yesPrice * 100);
+              const entities = extractSportsEntities(mk.question)
+                .filter((e) => e.sport === mk.sport && (e.kind === "club" || e.kind === "athlete"))
+                .map((e) => e.name)
+                .slice(0, 2);
               return (
                 <div
                   key={mk.id}
                   className="flex flex-col gap-3 p-4 transition hover:bg-[var(--surface-2)]/60 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 text-[11px] text-[var(--muted)]">
-                      <span className="inline-flex items-center gap-1 font-bold text-[var(--ink-2)]">
-                        {mk.venue === "world" ? <WorldIcon size={12} /> : <PolymarketIcon size={12} />}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]">
+                        {mk.venue === "world" ? <WorldIcon size={11} /> : <PolymarketIcon size={11} />}
                         {mk.venue === "world" ? "World" : "Polymarket"}
                       </span>
-                      <span>·</span>
-                      <span className="font-semibold">{mk.league}</span>
-                      <span>·</span>
-                      <span className="tabular-nums">${mk.volume24h.toLocaleString()} 24h vol</span>
+                      <span className="rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-bold uppercase tracking-wider text-[var(--ink-2)]">
+                        {mk.league}
+                      </span>
+                      {entities.map((ent) => (
+                        <span
+                          key={ent}
+                          className="inline-flex items-center rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)]/70 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]"
+                        >
+                          {ent}
+                        </span>
+                      ))}
+                      <span className="tabular-nums">Liq ${mk.liquidity.toLocaleString()} · Vol ${mk.volume24h.toLocaleString()}</span>
                     </div>
                     <Link
                       href={`/app/market/${encodeURIComponent(mk.id)}`}

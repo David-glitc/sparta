@@ -426,6 +426,7 @@ export function MarketDetailPageClient({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
+          options: { skipSimulation: true, optimisticBroadcast: true },
         });
         txSignature = b58Encode(signature);
       }

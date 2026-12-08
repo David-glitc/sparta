@@ -61,8 +61,11 @@ export function b58Encode(bytes: Uint8Array): string {
   return bs58.encode(bytes);
 }
 
-/** Resolve the Devnet RPC URL for building transactions. */
+/** Resolve the Devnet RPC URL for building transactions (uses server Alchemy Devnet proxy in browser). */
 export function solanaRpcUrl(): string {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}/api/solana/rpc`;
+  }
   return DEVNET_RPC;
 }
 

@@ -5,6 +5,11 @@ import {
   type LiveSportsNewsItem,
   type NewsNetwork,
 } from "@/lib/live-news";
+import {
+  extractSportsEntities,
+  findBestMatchingMarket,
+  suggestMarketFromNews,
+} from "@/lib/sports-entity-index";
 import { getDb, stmt } from "@/server/db";
 import type { Market, OrderReceipt, Position, SocialPost } from "@/lib/types";
 
@@ -42,86 +47,18 @@ export function mapD1PostsToSocial(d1Rows: Awaited<ReturnType<typeof fetchPostsF
   });
 }
 
-const NEWS_STOPWORDS = new Set([
-  "with", "from", "that", "this", "over", "will", "after", "report", "reports",
-  "match", "matches", "game", "games", "win", "wins", "winning", "loss", "losses",
-  "lose", "losing", "draw", "beat", "beats", "into", "have", "been", "were", "they",
-  "their", "them", "what", "when", "where", "which", "while", "about", "could",
-  "would", "should", "there", "these", "those", "than", "then", "also", "more",
-  "most", "some", "such", "only", "just", "very", "even", "back", "down", "make",
-  "made", "take", "took", "give", "gave", "good", "best", "last", "next", "first",
-  "second", "third", "still", "says", "said", "told", "amid", "before", "during",
-  "under", "against", "between", "through", "without", "because", "being", "other",
-  "year", "years", "week", "weeks", "time", "today", "tonight", "ahead", "since",
-  "until", "going", "come", "coming", "look", "looking", "want", "wants", "need",
-  "needs", "know", "think", "score", "scores", "scoring", "goal", "goals", "point",
-  "points", "play", "plays", "player", "players", "team", "teams", "club", "clubs",
-  "coach", "manager", "season", "league", "sport", "sports", "live", "news",
-  "update", "latest", "breaking", "final", "finals", "round", "title", "star",
-  "stars", "injury", "injured", "return", "returns", "deal", "sign", "signs",
-  "signed", "contract", "trade", "transfer", "draft", "open", "close", "home",
-  "away", "half", "full", "high", "total", "spread", "moneyline", "odds", "market",
-  "world", "espn", "football", "soccer", "basketball", "tennis", "motorsport",
-  "formula", "racing", "esports", "combat",
-]);
-
-function extractMeaningfulTokens(text: string): Set<string> {
-  const normalized = text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  const parts = normalized.split(/[^a-z0-9]+/);
-  const tokens = new Set<string>();
-  for (const part of parts) {
-    if (part.length < 4) continue;
-    if (/^\d+$/.test(part)) continue;
-    if (NEWS_STOPWORDS.has(part)) continue;
-    tokens.add(part);
-  }
-  return tokens;
-}
-
 export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Market[]): SocialPost[] {
   return news.map((item) => {
     const marketSport = NEWS_SPORT_TO_MARKET_SPORT[item.sport];
-    const matchingMarkets = markets.filter((m) => m.sport === marketSport && m.status !== "resolved");
-    const newsTokens = extractMeaningfulTokens(`${item.headline} ${item.description}`);
+    const matchedEntities = extractSportsEntities(`${item.headline} ${item.description}`);
+    const matchedEntityNames = matchedEntities
+      .filter((e) => e.sport === marketSport && (e.kind === "club" || e.kind === "athlete"))
+      .map((e) => e.name)
+      .slice(0, 3);
 
-    let bestMarket: Market | undefined;
-    let bestScore = 0;
-
-    if (newsTokens.size > 0 && matchingMarkets.length > 0) {
-      for (const market of matchingMarkets) {
-        const questionTokens = extractMeaningfulTokens(market.question);
-        const leagueTokens = extractMeaningfulTokens(market.league);
-        let overlapCount = 0;
-        let weightedScore = 0;
-
-        for (const token of newsTokens) {
-          if (questionTokens.has(token)) {
-            overlapCount += 1;
-            weightedScore += 2;
-          } else if (leagueTokens.has(token)) {
-            overlapCount += 1;
-            weightedScore += 1;
-          }
-        }
-
-        if (overlapCount >= 1) {
-          if (
-            weightedScore > bestScore ||
-            (weightedScore === bestScore &&
-              bestMarket &&
-              market.volume24h > bestMarket.volume24h)
-          ) {
-            bestScore = weightedScore;
-            bestMarket = market;
-          }
-        }
-      }
-    }
-
+    const bestMarket = findBestMatchingMarket(item.headline, item.description, marketSport, markets);
     const attachedIds = bestMarket ? [bestMarket.id] : [];
+    const suggestion = suggestMarketFromNews(item.headline, marketSport, matchedEntities);
 
     const sourceName = item.source;
 
@@ -143,6 +80,11 @@ export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Mark
         url: item.url,
         imageUrl: item.imageUrl,
         source: sourceName,
+        suggestedQuestion: suggestion.question,
+        suggestedLeague: suggestion.league,
+        suggestedSport: marketSport,
+        suggestedOracleAdapter: suggestion.oracleAdapter,
+        matchedEntityNames,
       },
     };
   });
@@ -269,8 +211,39 @@ export async function buildLiveFeedPosts(
   const userPosts = mapD1PostsToSocial(d1Rows);
   const newsPosts = mapLiveNewsToFeedPosts(liveNews, markets);
 
-  // Real D1 user posts first (newest first), followed by live breaking multi-network sports news cards
-  const combined = [...userPosts, ...newsPosts];
+  // Ensure EVERY launched Solana Devnet market (sparta_pmamm_markets) is clearly
+  // represented in the feed even if no user post or breaking news story tagged it yet.
+  const representedMarketIds = new Set<string>();
+  for (const post of userPosts) {
+    for (const id of post.taggedMarketIds) representedMarketIds.add(id);
+  }
+  for (const post of newsPosts) {
+    for (const id of post.taggedMarketIds) representedMarketIds.add(id);
+  }
+
+  const launchedMarketPosts: SocialPost[] = markets
+    .filter(
+      (m) =>
+        m.venue === "pm-amm" &&
+        m.status !== "resolved" &&
+        m.status !== "void" &&
+        !representedMarketIds.has(m.id)
+    )
+    .map((m) => ({
+      id: `pmamm-post-${m.id}`,
+      authorHandle: m.creatorHandle || "sparta_trader",
+      authorName: m.creatorHandle ? `@${m.creatorHandle}` : "SPARTA Live",
+      authorTier: "Verified",
+      brierScore: 0.14,
+      body: `Live Solana Devnet market (${m.league}): "${m.question}" — 1-click Yes/No trading open now.`,
+      taggedMarketIds: [m.id],
+      likes: 0,
+      replies: 0,
+      createdAt: m.createdAt,
+    }));
+
+  // Real D1 user posts & launched Devnet markets first, followed by live multi-network sports news cards
+  const combined = [...userPosts, ...launchedMarketPosts, ...newsPosts];
   const seen = new Set<string>();
   return combined.filter((p) => {
     if (seen.has(p.id)) return false;
