@@ -47,7 +47,7 @@ export function LeaderboardView({
   accruals?: CreatorAccrual[];
 }) {
   const [sortBy, setSortBy] = useState<"volume" | "predictors">("volume");
-  const [followed, setFollowed] = useState<Record<string, boolean>>({});
+  const [followed, setFollowed] = useState<Partial<Record<string, boolean>>>({});
   const [posts, setPosts] = useState<SocialPost[]>(initialPosts);
   const [accruals, setAccruals] = useState<CreatorAccrual[]>(initialAccruals);
   const [orders, setOrders] = useState<LiveOrderItem[]>([]);

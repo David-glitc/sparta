@@ -252,9 +252,9 @@ export function SpartaApp({
   const [postBody, setPostBody] = useState("");
   const [taggedMarketId, setTaggedMarketId] = useState("");
   const [posting, setPosting] = useState(false);
-  const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
-  const [repostedIds, setRepostedIds] = useState<Record<string, boolean>>({});
-  const [followedHandles, setFollowedHandles] = useState<Record<string, boolean>>({});
+  const [likedIds, setLikedIds] = useState<Partial<Record<string, boolean>>>({});
+  const [repostedIds, setRepostedIds] = useState<Partial<Record<string, boolean>>>({});
+  const [followedHandles, setFollowedHandles] = useState<Partial<Record<string, boolean>>>({});
   const [tipOpenPostId, setTipOpenPostId] = useState<string | null>(null);
   const [shareOpenPostId, setShareOpenPostId] = useState<string | null>(null);
   const [postTipBoostUsd, setPostTipBoostUsd] = useState<Record<string, number>>({});

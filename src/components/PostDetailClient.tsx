@@ -59,7 +59,7 @@ export function PostDetailClient({
 
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loadingComments, setLoadingComments] = useState(true);
-  const [likedCommentIds, setLikedCommentIds] = useState<Record<string, boolean>>({});
+  const [likedCommentIds, setLikedCommentIds] = useState<Partial<Record<string, boolean>>>({});
   const [replyText, setReplyText] = useState("");
   const [submittingReply, setSubmittingReply] = useState(false);
 
