@@ -24,8 +24,9 @@ import { PublicKey } from "@solana/web3.js";
 import {
   SOLANA_CHAIN,
   b58Encode,
-  buildCreateMarketTransaction,
+  buildCreateMarketTransactions,
   buildTradeTransaction,
+  confirmDevnetTx,
   serializeUnsignedTx,
 } from "@/lib/solana-tx";
 import {
@@ -2247,20 +2248,38 @@ export function SpartaApp({
                   const connectedWallet =
                     spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
                   let launchTxSignature: string | undefined;
+                  let onChainMarketId: number | undefined;
                   if (connectedWallet) {
-                    const launchTx = await buildCreateMarketTransaction({
+                    const built = await buildCreateMarketTransactions({
                       wallet: new PublicKey(connectedWallet.address),
                       question: payload.question,
                       sport,
                       oracleAdapter: payload.oracleAdapter,
+                      closeAtIso: payload.closeAt,
+                      initialYesPrice: payload.initialYesPrice,
                       seedCollateralUsd: payload.seedCollateralUsd,
                     });
-                    const { signature } = await solanaTx.signAndSendTransaction({
-                      transaction: serializeUnsignedTx(launchTx),
+                    onChainMarketId = built.onChainMarketId;
+                    const { signature: createSig } = await solanaTx.signAndSendTransaction({
+                      transaction: serializeUnsignedTx(built.createMarketTx),
                       wallet: connectedWallet,
                       chain: SOLANA_CHAIN,
                     });
-                    launchTxSignature = b58Encode(signature);
+                    launchTxSignature = b58Encode(createSig);
+                    await confirmDevnetTx(launchTxSignature);
+                    const poolTx = await built.buildInitPoolTx();
+                    if (poolTx) {
+                      try {
+                        const { signature: poolSig } = await solanaTx.signAndSendTransaction({
+                          transaction: serializeUnsignedTx(poolTx),
+                          wallet: connectedWallet,
+                          chain: SOLANA_CHAIN,
+                        });
+                        launchTxSignature = b58Encode(poolSig);
+                      } catch {
+                        // Market is already created on-chain; pool init can be funded later
+                      }
+                    }
                   }
                   const res = await fetch("/api/pmamm/launch", {
                     method: "POST",
@@ -2275,6 +2294,7 @@ export function SpartaApp({
                       creatorWallet: connectedWallet?.address ?? user.walletAddress,
                       oracleAdapter: payload.oracleAdapter,
                       closeAt: payload.closeAt,
+                      onChainMarketId,
                       txSignature: launchTxSignature,
                     }),
                   });

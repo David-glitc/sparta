@@ -468,6 +468,8 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
       const liq = Math.max(500, r.liquidity_usd || 5000);
       const oracle = r.oracle_adapter || "ESPN Official Box Score";
       const cleanId = toCleanMarketSlug(r.question, r.id);
+      const numSuffix = r.id.match(/-(\d+)$/);
+      const onChainMarketId = numSuffix ? Number(numSuffix[1]) : undefined;
       const cleanLeague = (r.league || "SPARTA Live")
         .replace(/pm-?amm/gi, "Live")
         .replace(/On-Chain Devnet Pool/gi, "Live")
@@ -498,6 +500,7 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         takerFeeBps: 50,
         pmAmm: {
           programId: r.program_id || "EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV",
+          marketId: onChainMarketId,
           isDynamic: true,
           liquidityL: Math.round(liq * 0.6),
           initialL: Math.round(liq * 0.6),
