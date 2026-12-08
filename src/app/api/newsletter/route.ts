@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { persistNewsletterToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { pickFields } from "@/lib/json-guards";
 
 const subscribers = new Set<string>();
 
@@ -11,9 +12,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as { email?: string; source?: string };
-    const email = String(body.email || "").trim().toLowerCase();
-    const source = String(body.source || "landing").slice(0, 40);
+    const body = pickFields(await req.json(), { email: "string", source: "string" });
+    const email = (body.email ?? "").trim().toLowerCase();
+    const source = (body.source || "landing").slice(0, 40);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
     }

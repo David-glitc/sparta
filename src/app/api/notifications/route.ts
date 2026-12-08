@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -65,15 +66,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as {
-      action?: "create" | "mark_read";
-      walletAddress?: string;
-      handle?: string;
-      type?: string;
-      title?: string;
-      body?: string;
-      href?: string;
-    };
+    const body = pickFields(await req.json(), {
+      action: ["create", "mark_read"],
+      walletAddress: "string",
+      handle: "string",
+      type: "string",
+      title: "string",
+      body: "string",
+      href: "string",
+    });
 
     const wallet = (body.walletAddress ?? "").trim();
     const db = getDb();

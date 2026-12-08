@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { fetchProfileFromD1, upsertProfileInD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { parseStringArray } from "@/lib/json-guards";
+import { parseStringArray, pickFields } from "@/lib/json-guards";
 import { getDb, stmt } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -34,30 +34,30 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
   try {
-    const body = (await req.json()) as {
-      handle?: string;
-      displayName?: string;
-      bio?: string;
-      avatarUrl?: string;
-      favoriteClubs?: string[];
-      favoritePlayers?: string[];
-      favoriteSports?: string[];
-      referralCode?: string;
-    };
-    const handle = String(body.handle || "alex_sports").replace(/^@/, "").trim().toLowerCase().slice(0, 28);
+    const body = pickFields(await req.json(), {
+      handle: "string",
+      displayName: "string",
+      bio: "string",
+      avatarUrl: "string",
+      favoriteClubs: "string[]",
+      favoritePlayers: "string[]",
+      favoriteSports: "string[]",
+      referralCode: "string",
+    });
+    const handle = (body.handle ?? "").replace(/^@/, "").trim().toLowerCase().slice(0, 28);
     if (!handle) {
       return NextResponse.json({ error: "Handle is required" }, { status: 400 });
     }
-    const avatarUrl = String(body.avatarUrl || "/avatars/av-1.jpg").slice(0, 120_000);
+    const avatarUrl = (body.avatarUrl || "/avatars/av-1.jpg").slice(0, 120_000);
     const savedToD1 = await upsertProfileInD1({
       handle,
-      displayName: String(body.displayName || handle).slice(0, 48),
-      bio: String(body.bio || "").slice(0, 220),
+      displayName: (body.displayName || handle).slice(0, 48),
+      bio: (body.bio ?? "").slice(0, 220),
       avatarUrl,
-      favoriteClubs: Array.isArray(body.favoriteClubs) ? body.favoriteClubs.slice(0, 6) : [],
-      favoritePlayers: Array.isArray(body.favoritePlayers) ? body.favoritePlayers.slice(0, 6) : [],
-      favoriteSports: Array.isArray(body.favoriteSports) ? body.favoriteSports.slice(0, 5) : [],
-      referralCode: String(body.referralCode || `SPARTA-${handle.toUpperCase().slice(0, 8)}`).slice(0, 24),
+      favoriteClubs: (body.favoriteClubs ?? []).slice(0, 6),
+      favoritePlayers: (body.favoritePlayers ?? []).slice(0, 6),
+      favoriteSports: (body.favoriteSports ?? []).slice(0, 5),
+      referralCode: (body.referralCode || `SPARTA-${handle.toUpperCase().slice(0, 8)}`).slice(0, 24),
     });
     return NextResponse.json({ ok: true, savedToD1, handle });
   } catch {

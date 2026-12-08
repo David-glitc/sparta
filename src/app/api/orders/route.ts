@@ -7,7 +7,8 @@ import { getDb, stmt } from "@/server/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import type { OrderListItem } from "@/lib/api-responses";
 import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
-import { type OrderReceipt, type OrderRequest } from "@/lib/types";
+import { type OrderReceipt } from "@/lib/types";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -123,13 +124,26 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as Partial<OrderRequest>;
+    const body = pickFields(await req.json(), {
+      idempotencyKey: "string",
+      marketId: "string",
+      side: ["buy", "sell"],
+      outcome: ["yes", "no"],
+      type: ["market", "limit"],
+      amountUsd: "number",
+      limitPrice: "number",
+      maxSlippageBps: "number",
+      walletAddress: "string",
+      txSignature: "string",
+      mode: ["solana-devnet", "simulation"],
+      traderHandle: "string",
+    });
     const idempotencyKey =
       req.headers.get("Idempotency-Key") ||
       body.idempotencyKey ||
       `idem_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    if (!body.marketId || !body.outcome || !body.amountUsd) {
+    if (!body.marketId || !body.outcome || !body.amountUsd || body.amountUsd < 0) {
       return NextResponse.json(
         { error: "Missing required fields: marketId, outcome, amountUsd" },
         { status: 400 }
@@ -165,7 +179,7 @@ export async function POST(req: NextRequest) {
         walletAddress: body.walletAddress,
         marketId: body.marketId,
         outcome: body.outcome,
-        amountUsd: Number(body.amountUsd),
+        amountUsd: body.amountUsd,
         price: liveMarket ? (body.outcome === "no" ? liveMarket.noPrice : liveMarket.yesPrice) : undefined,
       });
       if (refusal) return NextResponse.json({ error: refusal }, { status: 400 });
@@ -178,7 +192,7 @@ export async function POST(req: NextRequest) {
         side,
         outcome: body.outcome,
         type: body.type ?? "market",
-        amountUsd: Number(body.amountUsd),
+        amountUsd: body.amountUsd,
         limitPrice: body.limitPrice,
         maxSlippageBps: body.maxSlippageBps ?? 100,
         walletAddress: body.walletAddress,
@@ -207,7 +221,7 @@ export async function POST(req: NextRequest) {
       createdAt: receipt.createdAt,
     });
 
-    const copiesFilled = body.traderHandle ? await mirrorToCopiers(String(body.traderHandle), receipt) : 0;
+    const copiesFilled = body.traderHandle ? await mirrorToCopiers(body.traderHandle, receipt) : 0;
 
     return NextResponse.json({ ...receipt, onChainVerified, copiesFilled }, { status: 201 });
   } catch (err) {

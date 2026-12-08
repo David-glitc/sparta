@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { pickFields } from "@/lib/json-guards";
 
 /**
  * POST /api/auth/privy
@@ -7,7 +8,7 @@ import { NextResponse } from "next/server";
  */
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { privyId?: string };
+    const body = pickFields(await request.json(), { privyId: "string" });
     const privyId = (body.privyId || "").trim();
     if (!privyId) {
       return NextResponse.json({ ok: false, error: "privyId required" }, { status: 400 });

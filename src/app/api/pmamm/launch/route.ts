@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import type { Market, SportKey } from "@/lib/types";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -9,18 +10,18 @@ const VALID_SPORTS = new Set(["football", "basketball", "tennis", "motorsport", 
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as {
-      sourceMarketId?: string;
-      sport?: string;
-      league?: string;
-      question?: string;
-      yesPrice?: number;
-      liquidityUsd?: number;
-      creatorHandle?: string;
-      creatorWallet?: string;
-      oracleAdapter?: string;
-      closeAt?: string;
-    };
+    const body = pickFields(await req.json(), {
+      sourceMarketId: "string",
+      sport: "string",
+      league: "string",
+      question: "string",
+      yesPrice: "number",
+      liquidityUsd: "number",
+      creatorHandle: "string",
+      creatorWallet: "string",
+      oracleAdapter: "string",
+      closeAt: "string",
+    });
 
     const question = (body.question ?? "").trim().slice(0, 220);
     if (question.length < 8) {

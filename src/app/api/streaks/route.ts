@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -103,11 +104,11 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as {
-      walletAddress?: string;
-      handle?: string;
-      eventType?: string;
-    };
+    const body = pickFields(await req.json(), {
+      walletAddress: "string",
+      handle: "string",
+      eventType: "string",
+    });
     const wallet = (body.walletAddress ?? "").trim();
     if (!wallet) {
       return NextResponse.json({ error: "walletAddress is required" }, { status: 400 });

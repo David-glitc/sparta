@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createSocialPost } from "@/lib/store";
 import { incrementPostReactionD1, persistPostToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { asRecord, optionalString, stringArray } from "@/lib/json-guards";
+import { asRecord, optionalString, pickFields, stringArray } from "@/lib/json-guards";
 
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(req, "posts", 20, 60_000);
@@ -44,10 +44,10 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
   try {
-    const body = (await req.json()) as {
-      postId?: string;
-      action?: "like" | "unlike" | "repost" | "unrepost";
-    };
+    const body = pickFields(await req.json(), {
+      postId: "string",
+      action: ["like", "unlike", "repost", "unrepost"],
+    });
     if (!body.postId || !body.action) {
       return NextResponse.json({ error: "postId and action required" }, { status: 400 });
     }

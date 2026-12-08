@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { pickFields } from "@/lib/json-guards";
 
 /**
  * POST /api/mm/register
@@ -7,12 +8,12 @@ import { NextResponse } from "next/server";
  */
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
-      firmName?: string;
-      solanaPubkey?: string;
-      contactEmail?: string;
-      sports?: string[];
-    };
+    const body = pickFields(await request.json(), {
+      firmName: "string",
+      solanaPubkey: "string",
+      contactEmail: "string",
+      sports: "string[]",
+    });
 
     const firmName = (body.firmName || "").trim();
     const solanaPubkey = (body.solanaPubkey || "").trim();

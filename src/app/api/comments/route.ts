@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchCommentsFromD1, persistCommentToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -39,22 +40,22 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as {
-      postId?: string;
-      authorName?: string;
-      authorHandle?: string;
-      body?: string;
-    };
-    const postId = String(body.postId || "").trim();
-    const text = String(body.body || "").trim().slice(0, 500);
+    const body = pickFields(await req.json(), {
+      postId: "string",
+      authorName: "string",
+      authorHandle: "string",
+      body: "string",
+    });
+    const postId = (body.postId ?? "").trim();
+    const text = (body.body ?? "").trim().slice(0, 500);
     if (!postId || !text) {
       return NextResponse.json({ error: "postId and body are required." }, { status: 400 });
     }
     const comment = {
       id: `cmt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       postId,
-      authorName: String(body.authorName || "Spartan").slice(0, 40),
-      authorHandle: String(body.authorHandle || "spartan").replace(/^@/, "").slice(0, 28),
+      authorName: (body.authorName || "Spartan").slice(0, 40),
+      authorHandle: (body.authorHandle || "spartan").replace(/^@/, "").slice(0, 28),
       body: text,
       createdAt: new Date().toISOString(),
     };

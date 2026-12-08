@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import { isValidSolanaAddress } from "@/lib/mcp-security";
+import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +117,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { walletAddress?: string };
+    const body = pickFields(await req.json(), { walletAddress: "string" });
     const wallet = (body.walletAddress ?? "").trim();
     if (!isValidSolanaAddress(wallet)) {
       return NextResponse.json(
