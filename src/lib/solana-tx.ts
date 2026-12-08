@@ -112,6 +112,9 @@ interface PmAmmTypedProgram {
     registry: {
       fetch: (pda: PublicKey) => Promise<{ marketCount: BN }>;
     };
+    market: {
+      fetch: (pda: PublicKey) => Promise<{ resolutionTime: BN; resolved: boolean }>;
+    };
     pool: {
       fetch: (
         pda: PublicKey
@@ -362,71 +365,88 @@ export async function buildTradeTransaction(params: TradeTxParams): Promise<Tran
     const userNo = getAssociatedTokenAddressSync(noMint, wallet, false, TOKEN_PROGRAM_ID);
 
     if (side === "buy") {
-      // Ensure user's YES and NO outcome ATAs exist atomically
-      tx.add(
-        createAssociatedTokenAccountIdempotentInstruction(
-          wallet,
-          userYes,
-          wallet,
-          yesMint,
-          TOKEN_PROGRAM_ID
-        ),
-        createAssociatedTokenAccountIdempotentInstruction(
-          wallet,
-          userNo,
-          wallet,
-          noMint,
-          TOKEN_PROGRAM_ID
-        )
-      );
-
-      // 1. Real on-chain PREDICT Spark `buy_outcome_tokens`
-      const buyIx = await program.methods
-        .buyOutcomeTokens(new BN(microUsdc))
-        .accounts({
-          user: wallet,
-          market: marketPda,
-          pool: poolPda,
-          collateralReserve,
-          yesMint,
-          noMint,
-          userCollateral,
-          userYes,
-          userNo,
-          collateralMint: SPARTA_DEVNET_USDC_MINT,
-          tokenProgram: TOKEN_PROGRAM_ID,
-          collateralTokenProgram: TOKEN_PROGRAM_ID,
-        })
-        .instruction();
-      tx.add(buyIx);
-
-      // 2. Real on-chain Gaussian pm-AMM `swap` to skew position toward chosen outcome
+      // Pre-flight check: verify on-chain market is active (not expired) and user holds SPARTA Devnet USDC
+      let canRunOnChainBuy = false;
       try {
-        const poolAcc = await program.account.pool.fetch(poolPda);
-        const isYesToNo = outcome === "no";
-        const swapIn = Math.max(100_000, Math.round(microUsdc * 0.5));
-        const swapIx = await program.methods
-          .swap(new BN(swapIn), new BN(1), isYesToNo)
+        const [mktAcc, colBal] = await Promise.all([
+          program.account.market.fetch(marketPda),
+          connection.getTokenAccountBalance(userCollateral, "confirmed"),
+        ]);
+        const nowSec = Math.floor(Date.now() / 1000);
+        const notExpired = !mktAcc.resolved && Number(mktAcc.resolutionTime.toString()) > nowSec + 30;
+        const hasUsdc = BigInt(colBal.value.amount || "0") >= BigInt(microUsdc);
+        canRunOnChainBuy = notExpired && hasUsdc;
+      } catch {
+        canRunOnChainBuy = false;
+      }
+
+      if (canRunOnChainBuy) {
+        // Ensure user's YES and NO outcome ATAs exist atomically
+        tx.add(
+          createAssociatedTokenAccountIdempotentInstruction(
+            wallet,
+            userYes,
+            wallet,
+            yesMint,
+            TOKEN_PROGRAM_ID
+          ),
+          createAssociatedTokenAccountIdempotentInstruction(
+            wallet,
+            userNo,
+            wallet,
+            noMint,
+            TOKEN_PROGRAM_ID
+          )
+        );
+
+        // 1. Real on-chain PREDICT Spark `buy_outcome_tokens`
+        const buyIx = await program.methods
+          .buyOutcomeTokens(new BN(microUsdc))
           .accounts({
             user: wallet,
             market: marketPda,
             pool: poolPda,
-            yesReserve: poolAcc.yesReserve,
-            noReserve: poolAcc.noReserve,
-            userYes,
-            userNo,
+            collateralReserve,
             yesMint,
             noMint,
-            collateralReserve: poolAcc.collateralReserve,
+            userCollateral,
+            userYes,
+            userNo,
+            collateralMint: SPARTA_DEVNET_USDC_MINT,
             tokenProgram: TOKEN_PROGRAM_ID,
+            collateralTokenProgram: TOKEN_PROGRAM_ID,
           })
           .instruction();
-        tx.add(swapIx);
-      } catch {
-        // Pool account not initialized yet; buyOutcomeTokens alone still mints YES/NO on-chain
-      }
+        tx.add(buyIx);
 
-      return tx;
+        // 2. Real on-chain Gaussian pm-AMM `swap` to skew position toward chosen outcome
+        try {
+          const poolAcc = await program.account.pool.fetch(poolPda);
+          const isYesToNo = outcome === "no";
+          const swapIn = Math.max(100_000, Math.round(microUsdc * 0.5));
+          const swapIx = await program.methods
+            .swap(new BN(swapIn), new BN(1), isYesToNo)
+            .accounts({
+              user: wallet,
+              market: marketPda,
+              pool: poolPda,
+              yesReserve: poolAcc.yesReserve,
+              noReserve: poolAcc.noReserve,
+              userYes,
+              userNo,
+              yesMint,
+              noMint,
+              collateralReserve: poolAcc.collateralReserve,
+              tokenProgram: TOKEN_PROGRAM_ID,
+            })
+            .instruction();
+          tx.add(swapIx);
+        } catch {
+          // Pool account not initialized yet; buyOutcomeTokens alone still mints YES/NO on-chain
+        }
+
+        return tx;
+      }
     }
 
     // On Sell: swap held outcome tokens on-chain if balance exists

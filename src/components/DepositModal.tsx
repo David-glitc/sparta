@@ -156,14 +156,35 @@ export function DepositModal({
         </button>
 
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
-            <Shield className="h-3 w-3" /> Solana Devnet · SPARTA USDC
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
+              <Shield className="h-3 w-3" /> Solana Devnet · SPARTA USDC
+            </span>
+            {/* Network Toggle (Devnet active; Mainnet disabled for now) */}
+            <div
+              role="group"
+              aria-label="Solana network"
+              className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-[11px] font-bold"
+            >
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[var(--yes-ink)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                Devnet
+              </span>
+              <button
+                type="button"
+                disabled
+                title="Mainnet launches after Devnet beta"
+                className="cursor-not-allowed rounded-full px-2.5 py-0.5 text-[var(--muted)] opacity-55"
+              >
+                Mainnet <span className="text-[9px] uppercase">Soon</span>
+              </button>
+            </div>
+          </div>
           <h2 className="mt-2 text-xl font-extrabold tracking-tight text-[var(--ink)]">
             Fund Your SPARTA Wallet
           </h2>
           <p className="mt-0.5 text-xs text-[var(--muted)]">
-            Send Solana USDC or SOL directly to your SPARTA wallet. Balances sync live on-chain.
+            Claim free Devnet Starter Funds or send Devnet SOL/USDC directly to your SPARTA wallet.
           </p>
         </div>
 
