@@ -21,6 +21,8 @@ export async function POST(req: NextRequest) {
       creatorWallet: "string",
       oracleAdapter: "string",
       closeAt: "string",
+      onChainMarketId: "number",
+      txSignature: "string",
     });
 
     const question = (body.question ?? "").trim().slice(0, 220);
@@ -52,8 +54,14 @@ export async function POST(req: NextRequest) {
       .replace(/-+/g, "-")
       .slice(0, 44)
       .replace(/-$/, "");
-    const shortSuffix = Math.random().toString(36).slice(2, 6);
-    const id = slugBase ? `${slugBase}-${shortSuffix}` : `market-${Date.now().toString(36).slice(-4)}-${shortSuffix}`;
+    const onChainMarketId =
+      typeof body.onChainMarketId === "number" &&
+      Number.isInteger(body.onChainMarketId) &&
+      body.onChainMarketId > 0
+        ? body.onChainMarketId
+        : undefined;
+    const shortSuffix = onChainMarketId ? String(onChainMarketId) : Math.random().toString(36).slice(2, 6);
+    const id = slugBase ? `${slugBase}-${shortSuffix}` : `market-${shortSuffix}`;
     const nowIso = new Date().toISOString();
 
     const db = getDb();
@@ -122,6 +130,7 @@ export async function POST(req: NextRequest) {
       takerFeeBps: 50,
       pmAmm: {
         programId: PM_AMM_PROGRAM_ID,
+        marketId: onChainMarketId,
         isDynamic: true,
         liquidityL: Math.round(liquidityUsd * 0.6),
         initialL: Math.round(liquidityUsd * 0.6),
