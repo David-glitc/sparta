@@ -13,6 +13,7 @@ import {
   type Team,
 } from "./model";
 import { BudgetExhausted, type FetchBudget, type SportsProvider } from "./provider";
+import { type Reader, arrayOf, field, isRecord, pickFields } from "@/lib/json-guards";
 
 interface EspnTeam {
   id: string;
@@ -96,6 +97,181 @@ interface EspnStandingsNode {
     }>;
   };
   children?: EspnStandingsNode[];
+}
+
+// Readers for ESPN's JSON. A team, competitor, competition or event without its id (and name, where
+// the type needs one) is dropped; every other field is optional and left out when it has the wrong type.
+
+function readHref(value: unknown): { href?: string } | undefined {
+  return isRecord(value) ? pickFields(value, { href: "string" }) : undefined;
+}
+
+function readTeam(value: unknown): EspnTeam | undefined {
+  const t = pickFields(value, {
+    id: "string",
+    abbreviation: "string",
+    displayName: "string",
+    shortDisplayName: "string",
+    color: "string",
+    alternateColor: "string",
+    logo: "string",
+  });
+  if (t.id === undefined || t.displayName === undefined) return undefined;
+  return { ...t, id: t.id, displayName: t.displayName, logos: arrayOf(field(value, "logos"), readHref) };
+}
+
+function readAthlete(value: unknown): EspnAthlete | undefined {
+  if (!isRecord(value)) return undefined;
+  return {
+    ...pickFields(value, {
+      id: "string",
+      fullName: "string",
+      displayName: "string",
+      shortName: "string",
+      jersey: "string",
+      citizenship: "string",
+    }),
+    position: pickFields(value.position, { abbreviation: "string", displayName: "string" }),
+    headshot: pickFields(value.headshot, { href: "string" }),
+    flag: pickFields(value.flag, { alt: "string", href: "string" }),
+  };
+}
+
+function readScore(value: unknown): EspnCompetitor["score"] {
+  if (typeof value === "string" || value === null) return value;
+  return isRecord(value) ? pickFields(value, { displayValue: "string" }) : undefined;
+}
+
+function readCompetitor(value: unknown): EspnCompetitor | undefined {
+  if (!isRecord(value) || typeof value.id !== "string") return undefined;
+  return {
+    id: value.id,
+    ...pickFields(value, { homeAway: ["home", "away"], winner: "boolean", order: "number" }),
+    score: readScore(value.score),
+    team: readTeam(value.team),
+    athlete: readAthlete(value.athlete),
+    statistics: arrayOf(value.statistics, (st) =>
+      isRecord(st) ? pickFields(st, { name: "string", displayValue: "string" }) : undefined
+    ),
+    linescores: arrayOf(value.linescores, (l) => (isRecord(l) ? pickFields(l, { value: "number" }) : undefined)),
+  };
+}
+
+function readStatus(value: unknown): EspnStatus | undefined {
+  if (!isRecord(value)) return undefined;
+  return {
+    ...pickFields(value, { period: "number" }),
+    type: pickFields(value.type, { state: ["pre", "in", "post"], name: "string", shortDetail: "string" }),
+  };
+}
+
+function readCompetition(value: unknown): EspnCompetition | undefined {
+  if (!isRecord(value) || typeof value.id !== "string") return undefined;
+  return {
+    id: value.id,
+    ...pickFields(value, { date: "string" }),
+    venue: isRecord(value.venue)
+      ? { ...pickFields(value.venue, { fullName: "string" }), address: pickFields(value.venue.address, { city: "string" }) }
+      : undefined,
+    status: readStatus(value.status),
+    type: pickFields(value.type, { abbreviation: "string", text: "string" }),
+    competitors: arrayOf(value.competitors, readCompetitor),
+    details: arrayOf(value.details, (d) =>
+      isRecord(d)
+        ? {
+            clock: pickFields(d.clock, { displayValue: "string" }),
+            type: pickFields(d.type, { text: "string" }),
+            team: pickFields(d.team, { id: "string" }),
+            athletesInvolved: arrayOf(d.athletesInvolved, (a) =>
+              isRecord(a) ? pickFields(a, { displayName: "string" }) : undefined
+            ),
+          }
+        : undefined
+    ),
+  };
+}
+
+function readEvent(value: unknown): EspnEvent | undefined {
+  const e = pickFields(value, { id: "string", date: "string", name: "string", shortName: "string" });
+  if (e.id === undefined || e.date === undefined || e.name === undefined) return undefined;
+  return {
+    ...e,
+    id: e.id,
+    date: e.date,
+    name: e.name,
+    status: readStatus(field(value, "status")),
+    competitions: arrayOf(field(value, "competitions"), readCompetition),
+    groupings: arrayOf(field(value, "groupings"), (g) =>
+      isRecord(g)
+        ? {
+            grouping: pickFields(g.grouping, { displayName: "string" }),
+            competitions: arrayOf(g.competitions, readCompetition),
+          }
+        : undefined
+    ),
+  };
+}
+
+function readScoreboard(value: unknown): EspnScoreboard | undefined {
+  if (!isRecord(value)) return undefined;
+  return {
+    leagues: arrayOf(value.leagues, (l) =>
+      isRecord(l)
+        ? {
+            season: pickFields(l.season, {
+              year: "number",
+              displayName: "string",
+              startDate: "string",
+              endDate: "string",
+            }),
+            logos: arrayOf(l.logos, readHref),
+          }
+        : undefined
+    ),
+    events: arrayOf(value.events, readEvent),
+  };
+}
+
+function readStandingsNode(value: unknown): EspnStandingsNode | undefined {
+  if (!isRecord(value)) return undefined;
+  const standings = value.standings;
+  return {
+    ...pickFields(value, { name: "string" }),
+    standings: isRecord(standings)
+      ? {
+          entries: arrayOf(standings.entries, (entry) =>
+            isRecord(entry)
+              ? {
+                  team: readTeam(entry.team),
+                  stats: arrayOf(entry.stats, (st) =>
+                    isRecord(st)
+                      ? pickFields(st, { name: "string", abbreviation: "string", displayValue: "string", value: "number" })
+                      : undefined
+                  ),
+                }
+              : undefined
+          ),
+        }
+      : undefined,
+    children: arrayOf(value.children, readStandingsNode),
+  };
+}
+
+/** /teams: the league's teams. */
+function readTeamList(value: unknown): EspnTeam[] | undefined {
+  const teams = field(value, "sports", "0", "leagues", "0", "teams");
+  if (!Array.isArray(teams)) return isRecord(value) ? [] : undefined;
+  return arrayOf(teams, (t) => readTeam(field(t, "team")));
+}
+
+/** /roster: athletes, either flat or grouped by position under `items`. */
+function readRoster(value: unknown): { athletes: Array<EspnAthlete | { items: EspnAthlete[] }> } | undefined {
+  if (!isRecord(value)) return undefined;
+  return {
+    athletes: arrayOf(value.athletes, (a): EspnAthlete | { items: EspnAthlete[] } | undefined =>
+      isRecord(a) && Array.isArray(a.items) ? { items: arrayOf(a.items, readAthlete) } : readAthlete(a)
+    ),
+  };
 }
 
 const SPORT_FOR_CLUB_ASSETS: Record<string, string> = { football: "football", basketball: "basketball" };
@@ -396,39 +572,34 @@ export function mapStandings(league: League, json: EspnStandingsNode): Standings
 }
 
 export function newEspnProvider(baseUrl: string, budget: FetchBudget): SportsProvider {
-  const get = async <T>(url: string): Promise<T> => {
+  const get = async <T>(url: string, read: Reader<T>): Promise<T> => {
     if (!budget.take()) throw new BudgetExhausted();
     const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { Accept: "application/json" } });
     if (!res.ok) throw new Error(`espn ${res.status} ${new URL(url).pathname}`);
+    const body = read(await res.json());
+    if (body === undefined) throw new Error(`espn returned an unexpected body for ${new URL(url).pathname}`);
 
-    return (await res.json()) as T;
+    return body;
   };
 
   return {
     async scoreboard(league, window, now) {
       const url = `${baseUrl}/site/v2/sports/${league.providerPath}/scoreboard?limit=300&dates=${ymd(window.from)}-${ymd(window.to)}`;
 
-      return mapScoreboard(league, await get<EspnScoreboard>(url), now);
+      return mapScoreboard(league, await get(url, readScoreboard), now);
     },
     async teams(league, now) {
-      const json = await get<{ sports?: Array<{ leagues?: Array<{ teams?: Array<{ team?: EspnTeam }> }> }> }>(
-        `${baseUrl}/site/v2/sports/${league.providerPath}/teams?limit=500`
-      );
-      const list = json.sports?.[0]?.leagues?.[0]?.teams ?? [];
+      const teams = await get(`${baseUrl}/site/v2/sports/${league.providerPath}/teams?limit=500`, readTeamList);
 
-      return list.flatMap((t) => (t.team ? [mapTeam(league, t.team, now)] : []));
+      return teams.map((t) => mapTeam(league, t, now));
     },
     async roster(league, team, now) {
-      const json = await get<{ athletes?: Array<EspnAthlete | { items?: EspnAthlete[] }> }>(
-        `${baseUrl}/site/v2/sports/${league.providerPath}/teams/${team.providerId}/roster`
-      );
+      const json = await get(`${baseUrl}/site/v2/sports/${league.providerPath}/teams/${team.providerId}/roster`, readRoster);
 
       return mapRoster(league, team, json, now);
     },
     async standings(league, season) {
-      const json = await get<EspnStandingsNode>(
-        `${baseUrl}/v2/sports/${league.providerPath}/standings?season=${season.year}`
-      );
+      const json = await get(`${baseUrl}/v2/sports/${league.providerPath}/standings?season=${season.year}`, readStandingsNode);
 
       return mapStandings(league, json);
     },

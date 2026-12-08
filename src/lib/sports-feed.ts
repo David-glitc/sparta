@@ -1,9 +1,10 @@
 import { type Match, type ScoreEvent, type SportKey } from "./types";
+import { arrayOf, field, isRecord, pickFields } from "@/lib/json-guards";
 
 interface EspnCompetitor {
   homeAway: "home" | "away";
   score?: string;
-  statistics?: Array<{ name?: string; displayValue?: string; label?: string }>;
+  statistics: Array<{ name?: string; displayValue?: string; label?: string }>;
   team: {
     id: string;
     displayName: string;
@@ -11,6 +12,13 @@ interface EspnCompetitor {
     abbreviation?: string;
     logo?: string;
   };
+}
+
+interface EspnDetail {
+  clock?: { displayValue?: string };
+  type?: { text?: string };
+  athletesInvolved: Array<{ displayName?: string }>;
+  team?: { id?: string };
 }
 
 interface EspnEvent {
@@ -24,16 +32,72 @@ interface EspnEvent {
       shortDetail?: string;
     };
   };
-  competitions?: Array<{
+  competitions: Array<{
     venue?: { fullName?: string };
-    competitors?: EspnCompetitor[];
-    details?: Array<{
-      clock?: { displayValue?: string };
-      type?: { text?: string };
-      athletesInvolved?: Array<{ displayName?: string }>;
-      team?: { id?: string };
-    }>;
+    competitors: EspnCompetitor[];
+    details: EspnDetail[];
   }>;
+}
+
+// Readers for ESPN's scoreboard JSON. Required fields (ids, names, home/away) drop the item when
+// missing; everything else is optional and left out when it has the wrong type.
+
+function readCompetitor(value: unknown): EspnCompetitor | undefined {
+  const c = pickFields(value, { homeAway: ["home", "away"], score: "string" });
+  const team = pickFields(field(value, "team"), {
+    id: "string",
+    displayName: "string",
+    shortDisplayName: "string",
+    abbreviation: "string",
+    logo: "string",
+  });
+  if (!c.homeAway || team.id === undefined || team.displayName === undefined) return undefined;
+  return {
+    homeAway: c.homeAway,
+    score: c.score,
+    statistics: arrayOf(field(value, "statistics"), (st) =>
+      isRecord(st) ? pickFields(st, { name: "string", displayValue: "string", label: "string" }) : undefined
+    ),
+    team: { ...team, id: team.id, displayName: team.displayName },
+  };
+}
+
+function readDetail(value: unknown): EspnDetail | undefined {
+  if (!isRecord(value)) return undefined;
+  return {
+    clock: pickFields(value.clock, { displayValue: "string" }),
+    type: pickFields(value.type, { text: "string" }),
+    athletesInvolved: arrayOf(value.athletesInvolved, (a) =>
+      isRecord(a) ? pickFields(a, { displayName: "string" }) : undefined
+    ),
+    team: pickFields(value.team, { id: "string" }),
+  };
+}
+
+function readEspnEvent(value: unknown): EspnEvent | undefined {
+  const e = pickFields(value, { id: "string", date: "string", name: "string" });
+  if (e.id === undefined || e.date === undefined || e.name === undefined) return undefined;
+  const status = field(value, "status");
+  return {
+    id: e.id,
+    date: e.date,
+    name: e.name,
+    status: isRecord(status)
+      ? {
+          ...pickFields(status, { displayClock: "string" }),
+          type: pickFields(status.type, { state: ["pre", "in", "post"], shortDetail: "string" }),
+        }
+      : undefined,
+    competitions: arrayOf(field(value, "competitions"), (comp) =>
+      isRecord(comp)
+        ? {
+            venue: pickFields(comp.venue, { fullName: "string" }),
+            competitors: arrayOf(comp.competitors, readCompetitor),
+            details: arrayOf(comp.details, readDetail),
+          }
+        : undefined
+    ),
+  };
 }
 
 const ESPN_LEAGUES: Array<{
@@ -301,7 +365,7 @@ function mapEspnEvent(
   league: string,
   leagueSlug: string
 ): Match | null {
-  const comp = ev.competitions?.[0];
+  const comp = ev.competitions[0];
   const competitors = comp?.competitors;
   if (!competitors || competitors.length < 2) return null;
 
@@ -318,12 +382,12 @@ function mapEspnEvent(
     ev.status?.displayClock ||
     (status === "upcoming" ? "Scheduled" : status === "final" ? "FT" : "LIVE");
 
-  const events = (comp.details ?? []).slice(-6).reverse().map((d, idx): ScoreEvent => {
+  const events = comp.details.slice(-6).reverse().map((d, idx): ScoreEvent => {
     const typeText = (d.type?.text || "").toLowerCase();
     const isGoal = typeText.includes("goal") || typeText.includes("penalty");
     const isRed = typeText.includes("red");
     const isYellow = typeText.includes("yellow");
-    const athlete = d.athletesInvolved?.[0]?.displayName;
+    const athlete = d.athletesInvolved[0]?.displayName;
     const teamSide: "home" | "away" | "neutral" =
       d.team?.id === homeC.team.id
         ? "home"
@@ -341,7 +405,7 @@ function mapEspnEvent(
   });
 
   const statNum = (c: EspnCompetitor, names: string[]): number | undefined => {
-    const found = c.statistics?.find((s) =>
+    const found = c.statistics.find((s) =>
       names.includes((s.name || "").toLowerCase())
     );
     if (!found?.displayValue) return undefined;
@@ -418,8 +482,7 @@ export async function fetchLiveSportsMatches(): Promise<Match[]> {
           signal: AbortSignal.timeout(4500),
         });
         if (!res.ok) return [];
-        const json = (await res.json()) as { events?: EspnEvent[] };
-        return (json.events ?? [])
+        return arrayOf(field(await res.json(), "events"), readEspnEvent)
           .slice(0, 10)
           .map((e) => mapEspnEvent(e, cfg.sport, cfg.league, cfg.slug))
           .filter((m): m is Match => m !== null);

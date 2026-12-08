@@ -5,6 +5,8 @@
  * Uses sub-second Stale-While-Revalidate (SWR) in-memory caching.
  */
 
+import { arrayOf, field, optionalString, pickFields } from "@/lib/json-guards";
+
 export const NEWS_NETWORKS = [
   "ESPN",
   "BBC Sport",
@@ -319,35 +321,43 @@ async function fetchWithTimeout(url: string, accept: string): Promise<Response |
   }
 }
 
+interface EspnArticle {
+  headline: string;
+  dataSourceIdentifier?: string;
+  description?: string;
+  published?: string;
+  url?: string;
+  imageUrl?: string;
+}
+
+/** An ESPN news article; one without a headline is dropped. */
+function readEspnArticle(value: unknown): EspnArticle | undefined {
+  const a = pickFields(value, { headline: "string", dataSourceIdentifier: "string", description: "string", published: "string" });
+  if (!a.headline) return undefined;
+  return {
+    ...a,
+    headline: a.headline,
+    url: optionalString(field(value, "links", "web", "href")),
+    imageUrl: optionalString(field(value, "images", "0", "url")),
+  };
+}
+
 async function fetchEspnFeed(feed: { sport: NewsSport; url: string }): Promise<LiveSportsNewsItem[]> {
   const res = await fetchWithTimeout(feed.url, "application/json");
   if (!res) return [];
-  const data = (await res.json()) as {
-    articles?: Array<{
-      dataSourceIdentifier?: string;
-      headline?: string;
-      description?: string;
-      published?: string;
-      links?: { web?: { href?: string } };
-      images?: Array<{ url?: string }>;
-    }>;
-  };
-  return (data.articles ?? [])
-    .filter((a) => Boolean(a.headline))
-    .map((a, idx): LiveSportsNewsItem => {
-      const headline = (a.headline || "Live sports update").trim();
-      const url = a.links?.web?.href || "https://www.espn.com";
-      return {
-        id: a.dataSourceIdentifier || stableId("ESPN", `${feed.sport}-${idx}-${headline}`),
-        sport: feed.sport,
-        source: "ESPN",
-        headline,
-        description: (a.description || "").trim(),
-        publishedAt: parseIsoDate(a.published || ""),
-        url,
-        imageUrl: a.images?.[0]?.url,
-      };
-    });
+  return arrayOf(field(await res.json(), "articles"), readEspnArticle).map((a, idx): LiveSportsNewsItem => {
+    const headline = a.headline.trim();
+    return {
+      id: a.dataSourceIdentifier || stableId("ESPN", `${feed.sport}-${idx}-${headline}`),
+      sport: feed.sport,
+      source: "ESPN",
+      headline,
+      description: (a.description || "").trim(),
+      publishedAt: parseIsoDate(a.published || ""),
+      url: a.url || "https://www.espn.com",
+      imageUrl: a.imageUrl,
+    };
+  });
 }
 
 async function fetchRssFeed(
