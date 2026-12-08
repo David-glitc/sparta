@@ -48,7 +48,8 @@ export default tseslint.config(
       "@next/next/no-img-element": "off",
 
       "react-hooks/exhaustive-deps": "error",
-      eqeqeq: ["error", "always"],
+      // `x != null` is the one loose comparison allowed: it means "not null and not undefined".
+      eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": ["error", { allow: ["warn", "error"] }],
     },
   },
