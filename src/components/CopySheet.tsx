@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Copy, X } from "@/components/icons";
-import { isRecord } from "@/lib/json-guards";
+import { isRecord, ownApiBody } from "@/lib/json-guards";
 
 interface LeaderOrder {
   orderId: string;
@@ -123,7 +123,7 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ followerHandle, leaderHandle, perTradeUsd: perTrade, budgetUsd: budget, maxPrice: maxPriceCents / 100 }),
       });
-      const json = (await res.json()) as { error?: string };
+      const json = ownApiBody<{ error: string }>(await res.json());
       if (!res.ok) {
         setSave({ kind: "error", message: json.error ?? "Couldn't start copying. Try again." });
         return;

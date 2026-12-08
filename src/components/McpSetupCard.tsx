@@ -16,6 +16,7 @@ import {
 } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
+import { ownApiBody } from "@/lib/json-guards";
 
 const MCP_URL = "https://sparta.kierkegaard.space/api/mcp";
 
@@ -90,12 +91,12 @@ export function McpSetupCard({
         `/api/mcp/keys?wallet=${encodeURIComponent(walletAddress)}`,
         { cache: "no-store" }
       );
-      const data = (await res.json()) as {
-        ok?: boolean;
-        keys?: AgentKeyItem[];
-        pendingIntents?: PendingIntentItem[];
-        error?: string;
-      };
+      const data = ownApiBody<{
+        ok: boolean;
+        keys: AgentKeyItem[];
+        pendingIntents: PendingIntentItem[];
+        error: string;
+      }>(await res.json());
       if (!res.ok || !data.ok) {
         setError(data.error || "Unable to load agent keys.");
       } else {
@@ -131,12 +132,12 @@ export function McpSetupCard({
           label: keyLabel.trim() || "Personal AI Agent",
         }),
       });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        apiKey?: string;
-        key?: AgentKeyItem;
-        error?: string;
-      };
+      const data = ownApiBody<{
+        ok: boolean;
+        apiKey: string;
+        key: AgentKeyItem;
+        error: string;
+      }>(await res.json());
       if (!res.ok || !data.ok || !data.apiKey) {
         setError(data.error || "Failed to generate agent key.");
       } else {
@@ -168,7 +169,7 @@ export function McpSetupCard({
         `/api/mcp/keys?id=${encodeURIComponent(id)}&wallet=${encodeURIComponent(walletAddress)}`,
         { method: "DELETE" }
       );
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = ownApiBody<{ ok: boolean; error: string }>(await res.json());
       if (!res.ok || !data.ok) {
         setError(data.error || "Failed to revoke key.");
       } else {
@@ -199,7 +200,7 @@ export function McpSetupCard({
           intentId,
         }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string };
+      const data = ownApiBody<{ ok: boolean; error: string }>(await res.json());
       if (!res.ok || !data.ok) {
         setError(data.error || "Failed to update order intent.");
       } else {

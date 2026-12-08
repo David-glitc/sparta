@@ -1,5 +1,6 @@
 import { type Batch, type Db, stmt, write } from "@/server/db";
 import { type Season, type Standings, type StandingsGroup } from "../model";
+import { parseOwnJson } from "@/lib/json-guards";
 
 export interface SeasonsDao {
   current(leagueId: string): Promise<Season | null>;
@@ -65,7 +66,7 @@ export function newSeasonsDao(db: Db): SeasonsDao {
       return {
         seasonId: r.id,
         leagueId: r.league_id,
-        groups: JSON.parse(r.standings_json) as StandingsGroup[],
+        groups: parseOwnJson<StandingsGroup[]>(r.standings_json),
         updatedAt: r.standings_updated_at,
       };
     },

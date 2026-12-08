@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Copy, Pause, Play, X } from "@/components/icons";
+import { ownArrayField } from "@/lib/json-guards";
 
 interface CopyFollowView {
   id: string;
@@ -38,8 +39,11 @@ export function CopyingPanel({ followerHandle, refreshKey }: { followerHandle: s
     try {
       const res = await fetch(`/api/copy?follower=${encodeURIComponent(followerHandle)}`, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      const json = (await res.json()) as { follows: CopyFollowView[]; recentFills: CopyFill[] };
-      setLoad({ kind: "ready", follows: json.follows, fills: json.recentFills });
+      const json: unknown = await res.json();
+      const follows = ownArrayField<CopyFollowView>(json, "follows");
+      const fills = ownArrayField<CopyFill>(json, "recentFills");
+      if (!follows || !fills) throw new Error("unexpected /api/copy body");
+      setLoad({ kind: "ready", follows, fills });
     } catch {
       setLoad({ kind: "error" });
     }

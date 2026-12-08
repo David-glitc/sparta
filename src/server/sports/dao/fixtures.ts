@@ -1,6 +1,7 @@
 import { type Batch, type Db, stmt, write } from "@/server/db";
 import { type Competitor, type Fixture, type FixtureEvent, type FixtureListParams, type FixtureWrite } from "../model";
 import { addClause, addKeyset, newWhere, whereSql } from "./keyset";
+import { parseOwnJson } from "@/lib/json-guards";
 
 export interface FixturesDao {
   get(id: string): Promise<(Fixture & Pick<FixtureWrite, "stats" | "events">) | null>;
@@ -55,7 +56,7 @@ function toFixture(r: FixtureRow): Fixture {
     awayTeamId: r.away_team_id,
     homeScore: r.home_score,
     awayScore: r.away_score,
-    competitors: JSON.parse(r.competitors_json) as Competitor[],
+    competitors: parseOwnJson<Competitor[]>(r.competitors_json),
     updatedAt: r.updated_at,
   };
 }
@@ -71,8 +72,8 @@ export function newFixturesDao(db: Db): FixturesDao {
 
       return {
         ...toFixture(r),
-        stats: r.stats_json ? (JSON.parse(r.stats_json) as FixtureWrite["stats"]) : null,
-        events: r.events_json ? (JSON.parse(r.events_json) as FixtureEvent[]) : [],
+        stats: r.stats_json ? parseOwnJson<FixtureWrite["stats"]>(r.stats_json) : null,
+        events: r.events_json ? parseOwnJson<FixtureEvent[]>(r.events_json) : [],
       };
     },
     async list(p) {

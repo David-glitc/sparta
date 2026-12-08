@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { asRecord } from "@/lib/json-guards";
 import { sanitizeUntrustedText, sha256Hex } from "@/lib/mcp-security";
 import { getDb, stmt } from "@/server/db";
 
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   let body: Record<string, unknown>;
   try {
-    body = (await req.json()) as Record<string, unknown>;
+    body = asRecord(await req.json());
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid JSON payload." }, { status: 400 });
   }

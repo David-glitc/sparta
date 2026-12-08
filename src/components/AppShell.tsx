@@ -34,6 +34,7 @@ import { PwaInstallPill } from "./PwaInstallPill";
 import { playClickSound } from "@/lib/sound";
 import { asRecord, isRecord } from "@/lib/json-guards";
 import type { AuthUser } from "./AuthModal";
+import { readAuthUser } from "@/lib/session";
 import { type AlertItem } from "@/lib/types";
 
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
@@ -75,8 +76,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       if (localStorage.getItem("sparta_sidebar_collapsed") === "1") setCollapsed(true);
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
-        const parsed = JSON.parse(savedUser) as AuthUser;
-        if (parsed.walletAddress && parsed.walletAddress !== "7xSP...9kR2") {
+        const parsed = readAuthUser(JSON.parse(savedUser));
+        if (parsed?.walletAddress && parsed.walletAddress !== "7xSP...9kR2") {
           setUser(parsed);
         }
       }

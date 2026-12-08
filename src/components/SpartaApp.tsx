@@ -39,6 +39,7 @@ import {
   XLogoIcon,
 } from "./BrandIcons";
 import type { AuthUser } from "./AuthModal";
+import { readAuthUser } from "@/lib/session";
 import { ClubBadge } from "./ClubBadge";
 import { SportIcon } from "./SportIcons";
 import { OutcomeButton } from "./OutcomeButton";
@@ -59,7 +60,7 @@ import { DepositModal } from "./DepositModal";
 import { PullToRefresh } from "./PullToRefresh";
 import { ShareSheet } from "./ShareSheet";
 import { copyText } from "@/lib/clipboard";
-import { asRecord, ownApiBody, ownArrayField } from "@/lib/json-guards";
+import { asRecord, isRecord, ownApiBody, ownArrayField } from "@/lib/json-guards";
 import type {
   FaucetResponse,
   LaunchResponse,
@@ -119,6 +120,13 @@ export interface FeedPayload {
   accruals: CreatorAccrual[];
   alerts: AlertItem[];
   venues: VenueCapabilities[];
+}
+
+const FEED_LISTS = ["matches", "markets", "posts", "positions", "accruals", "alerts", "venues"] as const;
+
+/** Whether a /api/feed body has every list the feed needs; the items come from our own server. */
+function isFeedPayload(body: unknown): body is FeedPayload {
+  return isRecord(body) && FEED_LISTS.every((key) => Array.isArray(body[key]));
 }
 
 interface ToastNotice {
@@ -288,8 +296,9 @@ export function SpartaApp({
       if (qParam) setSearchQuery(qParam);
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
-        const parsed = JSON.parse(savedUser) as AuthUser;
+        const parsed = readAuthUser(JSON.parse(savedUser));
         if (
+          parsed &&
           parsed.walletAddress !== "7xSP...9kR2" &&
           !(typeof parsed.walletAddress === "string" && parsed.walletAddress.includes("...")) &&
           parsed.handle !== "alex_sports"
@@ -622,9 +631,9 @@ export function SpartaApp({
       const sep = qs ? "&" : "?";
       const url = forceRefresh ? `/api/feed${qs}${sep}refresh=1` : `/api/feed${qs}`;
       const res = await fetch(url, { cache: "no-store" });
-      if (res.ok) {
-        setFeed((await res.json()) as FeedPayload);
-      }
+      const body: unknown = res.ok ? await res.json() : null;
+      // A body that isn't a feed (an error page, a half-deployed route) keeps the last good feed.
+      if (isFeedPayload(body)) setFeed(body);
     } catch {
       // Offline or a dropped connection: keep showing the last feed; the next tick retries.
     } finally {
@@ -878,7 +887,7 @@ export function SpartaApp({
           traderHandle: user.handle,
         }),
       });
-      const data = (await res.json()) as { error?: string; orderId?: string };
+      const data = ownApiBody<{ error: string; orderId: string }>(await res.json());
       if (!res.ok) {
         showToast("Cash out failed", data.error || "Please try again", "gold");
         return;
