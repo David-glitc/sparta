@@ -11,7 +11,7 @@ import {
   suggestMarketFromNews,
 } from "@/lib/sports-entity-index";
 import { getDb, stmt } from "@/server/db";
-import type { Market, OrderReceipt, Position, SocialPost } from "@/lib/types";
+import type { CreatorAccrual, Market, OrderReceipt, Position, SocialPost } from "@/lib/types";
 
 const NEWS_SPORT_TO_MARKET_SPORT: Record<LiveSportsNewsItem["sport"], Market["sport"]> = {
   Football: "football",
@@ -477,4 +477,66 @@ export async function buildLiveFeedPosts(
     seen.add(p.id);
     return true;
   });
+}
+
+/**
+ * Aggregate live creator fee accruals (0.10% fee share) directly from confirmed D1 orders.
+ */
+export async function fetchLiveCreatorAccrualsFromD1(markets: Market[]): Promise<CreatorAccrual[]> {
+  const db = getDb();
+  if (!db) return [];
+  try {
+    const rows = await db.all<{
+      market_id: string;
+      creator_handle: string;
+      taker_volume_usd: number;
+      accrued_usd: number;
+      latest_at: string;
+    }>(
+      stmt(
+        `SELECT market_id,
+                creator_handle,
+                SUM(amount_usd) AS taker_volume_usd,
+                SUM(creator_fee_usd) AS accrued_usd,
+                MAX(created_at) AS latest_at
+         FROM sparta_orders
+         GROUP BY market_id, creator_handle
+         HAVING SUM(creator_fee_usd) > 0
+         ORDER BY accrued_usd DESC
+         LIMIT 40`
+      )
+    );
+
+    const byId = new Map<string, Market>(markets.map((m) => [m.id, m]));
+    const bySuffix = new Map<string, Market>();
+    for (const m of markets) {
+      const match = /-(\d+)$/.exec(m.id);
+      if (match?.[1]) bySuffix.set(match[1], m);
+    }
+
+    const nowMs = Date.now();
+    return rows.map((r, idx) => {
+      const suffix = /-(\d+)$/.exec(r.market_id)?.[1];
+      const matched = byId.get(r.market_id) ?? (suffix ? bySuffix.get(suffix) : undefined);
+      const latestMs = new Date(r.latest_at).getTime();
+      const isPayable = !Number.isNaN(latestMs) && nowMs - latestMs > 3600_000;
+      const vestMs = !Number.isNaN(latestMs) ? latestMs + 86400_000 : nowMs + 86400_000;
+      const handle = (r.creator_handle || matched?.creatorHandle || "sparta_creator")
+        .replace(/^@/, "")
+        .trim();
+      return {
+        id: `accrual_${idx}_${r.market_id}`,
+        creatorHandle: handle,
+        marketId: matched?.id ?? r.market_id,
+        marketQuestion: matched?.question ?? r.market_id,
+        takerVolumeUsd: Number((r.taker_volume_usd || 0).toFixed(2)),
+        accruedUsd: Number((r.accrued_usd || 0).toFixed(4)),
+        state: isPayable ? "payable" : "vesting",
+        vestAt: new Date(vestMs).toISOString(),
+        washRejectedUsd: 0,
+      };
+    });
+  } catch {
+    return [];
+  }
 }
