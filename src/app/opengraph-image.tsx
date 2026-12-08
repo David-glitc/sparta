@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { OG_HELMET, OG_WORDMARK } from "./og-brand";
 
 export const alt = "SPARTA — Trade the Game · Social Sports Prediction";
 export const size = { width: 1200, height: 630 };
@@ -16,35 +17,19 @@ export default async function Image() {
           alignItems: "center",
           justifyContent: "space-between",
           padding: "56px 64px",
-          background: "linear-gradient(135deg, #03050A 0%, #0D1730 58%, #05070D 100%)",
+          background: "#070A12",
           fontFamily: "system-ui, -apple-system, sans-serif",
           color: "#F8FAFC",
         }}
       >
         {/* Left Brand Column */}
         <div style={{ display: "flex", flexDirection: "column", width: "54%" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            <div
-              style={{
-                width: "60px",
-                height: "60px",
-                borderRadius: "18px",
-                background: "#000000",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: "2px solid #3B82F6",
-                color: "#60A5FA",
-                fontSize: "32px",
-                fontWeight: 800,
-              }}
-            >
-              Λ
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "30px", fontWeight: 800, letterSpacing: "0.2em" }}>
-                SPΛRTΛ
-              </span>
+          <div style={{ display: "flex", alignItems: "center", gap: "18px" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
+            <img src={OG_HELMET.src} width={92} height={Math.round((92 * OG_HELMET.height) / OG_HELMET.width)} alt="" />
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- next/og renders plain <img> only */}
+              <img src={OG_WORDMARK.src} width={230} height={Math.round((230 * OG_WORDMARK.height) / OG_WORDMARK.width)} alt="SPARTA" />
               <span style={{ fontSize: "15px", color: "#60A5FA", fontWeight: 600 }}>
                 All-Year Social Sports Prediction
               </span>
