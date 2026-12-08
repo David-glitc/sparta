@@ -1,4 +1,4 @@
-import { Athlete, League, ScoreboardSnapshot, Season, StandingsGroup, Team } from "./model";
+import { type Athlete, type League, type ScoreboardSnapshot, type Season, type StandingsGroup, type Team } from "./model";
 
 export interface DateWindow {
   from: Date;

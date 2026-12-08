@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import {
   DEFAULT_DEVNET_RPC,
   PM_AMM_PROGRAM_ID,

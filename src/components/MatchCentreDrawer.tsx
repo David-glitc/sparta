@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Activity, Clock, MapPin, Radio, X } from "@/components/icons";
-import { Market, Match } from "@/lib/types";
+import { type Market, type Match } from "@/lib/types";
 import { MarketCard } from "./MarketCard";
 import { ClubBadge } from "./ClubBadge";
 

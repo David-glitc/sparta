@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Shield as ShieldCheck, TrendingUp, X, Zap } from "@/components/icons";
-import { Market } from "@/lib/types";
+import { type Market } from "@/lib/types";
 import { getVenueAdapter } from "@/lib/venues";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { WorldIcon } from "./BrandIcons";
@@ -141,7 +141,7 @@ export function MarketDetailDrawer({
               {(["15M", "1H", "24H", "ALL"] as Timeframe[]).map((tf) => (
                 <button
                   key={tf}
-                  onClick={() => setTimeframe(tf)}
+                  onClick={() => { setTimeframe(tf); }}
                   className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
                     timeframe === tf
                       ? "bg-[var(--ink)] text-[var(--bg)]"
@@ -158,7 +158,7 @@ export function MarketDetailDrawer({
             <svg
               viewBox={`0 0 ${w} ${h}`}
               className="h-44 w-full select-none"
-              onMouseLeave={() => setHoverIdx(null)}
+              onMouseLeave={() => { setHoverIdx(null); }}
             >
               <defs>
                 <linearGradient id="spartaChartFill" x1="0" y1="0" x2="0" y2="1">
@@ -241,7 +241,7 @@ export function MarketDetailDrawer({
                   width={w / coords.length}
                   height={h}
                   fill="transparent"
-                  onMouseEnter={() => setHoverIdx(i)}
+                  onMouseEnter={() => { setHoverIdx(i); }}
                 />
               ))}
             </svg>
@@ -251,7 +251,7 @@ export function MarketDetailDrawer({
         {/* 1-Click Action Strip */}
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button
-            onClick={() => onOneClickBet(market, "yes")}
+            onClick={() => { onOneClickBet(market, "yes"); }}
             className="gloss-pill-yes squircle-md flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
           >
             <span className="inline-flex items-center gap-1.5">
@@ -260,7 +260,7 @@ export function MarketDetailDrawer({
             <span>{Math.round(market.yesPrice * 100)}¢</span>
           </button>
           <button
-            onClick={() => onOneClickBet(market, "no")}
+            onClick={() => { onOneClickBet(market, "no"); }}
             className="gloss-pill-no squircle-md flex items-center justify-between px-4 py-3 text-sm font-extrabold tabular-nums"
           >
             <span className="inline-flex items-center gap-1.5">

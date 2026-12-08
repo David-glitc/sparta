@@ -9,7 +9,7 @@ export function ReferralCopyBox({ referralUrl }: { referralUrl: string }) {
   const handleCopy = () => {
     navigator.clipboard?.writeText(referralUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    setTimeout(() => { setCopied(false); }, 1800);
   };
 
   return (

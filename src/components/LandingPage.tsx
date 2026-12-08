@@ -310,7 +310,7 @@ export function LandingPage() {
                     <button
                       key={s.id}
                       type="button"
-                      onClick={() => setHeroMatchIdx(idx)}
+                      onClick={() => { setHeroMatchIdx(idx); }}
                       className={`rounded-lg px-3 py-1.5 text-[11px] font-extrabold transition ${
                         heroMatchIdx === idx
                           ? "bg-[var(--ink)] text-[var(--bg)] shadow-xs"
@@ -394,7 +394,7 @@ export function LandingPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setHeroSide("yes")}
+                    onClick={() => { setHeroSide("yes"); }}
                     className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
                       heroSide === "yes"
                         ? "border-[var(--yes)] bg-[var(--yes)] text-white shadow-md"
@@ -408,7 +408,7 @@ export function LandingPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setHeroSide("no")}
+                    onClick={() => { setHeroSide("no"); }}
                     className={`squircle-sm flex items-center justify-between border px-3.5 py-2.5 text-sm font-extrabold tabular-nums transition ${
                       heroSide === "no"
                         ? "border-[var(--no)] bg-[var(--no)] text-white shadow-md"
@@ -429,7 +429,7 @@ export function LandingPage() {
                       <button
                         key={amt}
                         type="button"
-                        onClick={() => setHeroStake(amt)}
+                        onClick={() => { setHeroStake(amt); }}
                         className={`rounded-lg px-2.5 py-1 text-xs font-extrabold tabular-nums transition ${
                           heroStake === amt
                             ? "bg-[var(--ink)] text-[var(--bg)]"
@@ -496,14 +496,14 @@ export function LandingPage() {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => scrollCarousel(-1)}
+                  onClick={() => { scrollCarousel(-1); }}
                   className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
                   aria-label="Scroll sports left"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
                 <button
-                  onClick={() => scrollCarousel(1)}
+                  onClick={() => { scrollCarousel(1); }}
                   className="gloss-card flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)] hover:text-[var(--accent)]"
                   aria-label="Scroll sports right"
                 >

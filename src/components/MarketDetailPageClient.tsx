@@ -9,7 +9,7 @@ import {
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
 import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
-import { Market, Match, OrderBook } from "@/lib/types";
+import { type Market, type Match, type OrderBook } from "@/lib/types";
 import { PublicKey } from "@solana/web3.js";
 import {
   SOLANA_CHAIN,
@@ -206,8 +206,8 @@ export function MarketDetailPageClient({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
-    const timer = setInterval(() => setNowMs(Date.now()), 1000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => { setNowMs(Date.now()); }, 1000);
+    return () => { clearInterval(timer); };
   }, []);
 
   const yesSeries = useMemo(() => buildSeries(market, timeframe), [market, timeframe]);
@@ -470,10 +470,10 @@ export function MarketDetailPageClient({
       setToast(
         `${tradeSide === "buy" ? "Bought" : "Sold"} ${outcome.toUpperCase()} @ ${filledCents}¢ · ${Number(data.shares).toFixed(1)} shares`
       );
-      setTimeout(() => setToast(null), 3200);
+      setTimeout(() => { setToast(null); }, 3200);
     } catch (err) {
       setToast(err instanceof Error && err.message ? err.message : "Order could not fill");
-      setTimeout(() => setToast(null), 4200);
+      setTimeout(() => { setToast(null); }, 4200);
     } finally {
       setSubmitting(false);
     }
@@ -487,7 +487,7 @@ export function MarketDetailPageClient({
           <Link
             href="/app"
             prefetch
-            onClick={() => playClickSound()}
+            onClick={() => { playClickSound(); }}
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[13px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-2)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -521,7 +521,7 @@ export function MarketDetailPageClient({
                   }
                 } catch {
                   setToast("Could not create market");
-                  setTimeout(() => setToast(null), 3000);
+                  setTimeout(() => { setToast(null); }, 3000);
                 }
               }}
               className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--accent)] px-3 text-[12px] font-bold text-white transition hover:brightness-110"
@@ -683,15 +683,15 @@ export function MarketDetailPageClient({
               <svg
                 viewBox={`0 0 ${W} ${H}`}
                 className="h-64 w-full cursor-crosshair select-none"
-                onMouseLeave={() => setHoverIdx(null)}
-                onMouseMove={(e) => scrubChart(e.clientX, e.currentTarget)}
+                onMouseLeave={() => { setHoverIdx(null); }}
+                onMouseMove={(e) => { scrubChart(e.clientX, e.currentTarget); }}
                 onTouchStart={(e) => {
                   if (e.touches[0]) scrubChart(e.touches[0].clientX, e.currentTarget);
                 }}
                 onTouchMove={(e) => {
                   if (e.touches[0]) scrubChart(e.touches[0].clientX, e.currentTarget);
                 }}
-                onTouchEnd={() => setHoverIdx(null)}
+                onTouchEnd={() => { setHoverIdx(null); }}
               >
                 <defs>
                   <linearGradient id="pmYesGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1344,10 +1344,10 @@ export function MarketDetailPageClient({
 
       <DepositModal
         open={depositOpen}
-        onClose={() => setDepositOpen(false)}
+        onClose={() => { setDepositOpen(false); }}
         walletAddress={walletAddress}
-        onOpenAuth={() => privyLogin()}
-        onBalanceSynced={(usdc) => setUsdcBalance(usdc)}
+        onOpenAuth={() => { privyLogin(); }}
+        onBalanceSynced={(usdc) => { setUsdcBalance(usdc); }}
       />
     </div>
   );
@@ -1528,7 +1528,7 @@ function TradeTicketCard({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setLimitCents((c) => Math.max(1, c - 1))}
+                onClick={() => { setLimitCents((c) => Math.max(1, c - 1)); }}
                 className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
               >
                 −
@@ -1536,7 +1536,7 @@ function TradeTicketCard({
               <span className="w-10 text-center font-semibold text-[var(--ink)]">{limitCents}¢</span>
               <button
                 type="button"
-                onClick={() => setLimitCents((c) => Math.min(99, c + 1))}
+                onClick={() => { setLimitCents((c) => Math.min(99, c + 1)); }}
                 className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
               >
                 +

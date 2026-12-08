@@ -1,6 +1,6 @@
 import { rankMarkets } from "@/lib/ranking";
 import type { Market, Match, SocialPost } from "@/lib/types";
-import { hasInterests, Interests, Sport } from "./model";
+import { hasInterests, type Interests, type Sport } from "./model";
 
 // Pure ranking: no I/O, no clock unless passed in, so every rule here is unit-testable.
 

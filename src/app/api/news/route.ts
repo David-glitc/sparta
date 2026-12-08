@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { fetchLiveSportsNews } from "@/lib/live-news";
 
 export const dynamic = "force-dynamic";

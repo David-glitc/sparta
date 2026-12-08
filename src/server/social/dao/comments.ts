@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { CommentRow, NewComment } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type CommentRow, type NewComment } from "../model";
 
 export interface CommentsDao {
   insert(c: NewComment, tx?: Batch): Promise<void>;

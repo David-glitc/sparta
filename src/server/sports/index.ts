@@ -2,7 +2,7 @@ import { getDb } from "@/server/db";
 import { newEspnProvider } from "./espn";
 import { ErrIndexUnavailable } from "./errors";
 import { newRepository } from "./repository";
-import { IngestLimits, SportsService, newSportsService } from "./service";
+import { type IngestLimits, type SportsService, newSportsService } from "./service";
 
 export const ESPN_BASE_URL = "https://site.api.espn.com/apis";
 

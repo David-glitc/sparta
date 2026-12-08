@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { NewTip } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type NewTip } from "../model";
 
 export interface TipsDao {
   insert(t: NewTip, tx?: Batch): Promise<void>;

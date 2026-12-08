@@ -36,7 +36,7 @@ export function ProfileCopyButton({ leaderHandle }: { leaderHandle: string }) {
         <CopySheet
           leaderHandle={leaderHandle}
           followerHandle={me}
-          onClose={() => setOpen(false)}
+          onClose={() => { setOpen(false); }}
           onSaved={(summary) => {
             setSaved(summary);
             setOpen(false);

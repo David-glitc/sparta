@@ -46,7 +46,7 @@ export async function fetchLiveExternalOdds(): Promise<ConsensusOddsQuote[]> {
   // 1. Polymarket Gamma API (public, no key required)
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => { controller.abort(); }, 3500);
     const res = await fetch(
       "https://gamma-api.polymarket.com/markets?closed=false&active=true&limit=12&order=volume24hr&ascending=false",
       { signal: controller.signal, headers: { Accept: "application/json" } }
@@ -86,7 +86,7 @@ export async function fetchLiveExternalOdds(): Promise<ConsensusOddsQuote[]> {
   if (oddsKey) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
+      const timer = setTimeout(() => { controller.abort(); }, 3500);
       const res = await fetch(
         `https://api.the-odds-api.com/v4/sports/upcoming/odds/?apiKey=${encodeURIComponent(oddsKey)}&regions=eu,us&markets=h2h&oddsFormat=decimal`,
         { signal: controller.signal }

@@ -493,7 +493,7 @@ export function CreateMarketFlow({
             <input
               type="text"
               value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              onChange={(e) => { setQuestion(e.target.value); }}
               className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2.5 text-sm font-bold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
             />
           </div>
@@ -506,7 +506,7 @@ export function CreateMarketFlow({
               <input
                 type="text"
                 value={league}
-                onChange={(e) => setLeague(e.target.value)}
+                onChange={(e) => { setLeague(e.target.value); }}
                 className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
               />
             </div>
@@ -517,7 +517,7 @@ export function CreateMarketFlow({
               <input
                 type="text"
                 value={source}
-                onChange={(e) => setSource(e.target.value)}
+                onChange={(e) => { setSource(e.target.value); }}
                 className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-semibold text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
               />
             </div>
@@ -530,7 +530,7 @@ export function CreateMarketFlow({
             <textarea
               rows={2}
               value={rule}
-              onChange={(e) => setRule(e.target.value)}
+              onChange={(e) => { setRule(e.target.value); }}
               className="mt-1 w-full rounded-xl border border-[#D7DDE8] bg-[#F8FAFC] px-3.5 py-2 text-sm font-medium text-[#0C1220] outline-none focus:border-[#4F7DF3] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-white"
             />
           </div>
@@ -619,7 +619,7 @@ export function CreateMarketFlow({
               min={10}
               max={90}
               value={odds}
-              onChange={(e) => setOdds(Number(e.target.value))}
+              onChange={(e) => { setOdds(Number(e.target.value)); }}
               className="mt-3 w-full accent-[#4F7DF3]"
             />
           </div>

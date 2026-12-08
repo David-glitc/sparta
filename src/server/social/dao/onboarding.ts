@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { NewOnboarding } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type NewOnboarding } from "../model";
 
 export interface OnboardingDao {
   insert(o: NewOnboarding, tx?: Batch): Promise<void>;

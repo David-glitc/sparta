@@ -58,7 +58,7 @@ function Chips({
           type="button"
           role="radio"
           aria-checked={value === v}
-          onClick={() => onChange(v)}
+          onClick={() => { onChange(v); }}
           className={`min-h-11 rounded-xl text-sm font-bold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
             value === v
               ? "bg-[var(--ink)] text-[var(--bg)]"
@@ -135,7 +135,7 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
         role="dialog"
         aria-modal="true"
         aria-labelledby="copy-sheet-title"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => { e.stopPropagation(); }}
         className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-3xl"
       >
         <div className="flex items-start justify-between gap-3">
@@ -197,7 +197,7 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
               <span className="text-sm font-bold text-[var(--ink)]">Total budget</span>
               <span className="text-xs text-[var(--muted)]">Copying stops when it&apos;s used</span>
             </div>
-            <Chips label="Total budget" values={BUDGETS} value={budget} onChange={(b) => setBudget(Math.max(b, perTrade))} />
+            <Chips label="Total budget" values={BUDGETS} value={budget} onChange={(b) => { setBudget(Math.max(b, perTrade)); }} />
           </div>
 
           <div>
@@ -213,7 +213,7 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
               min={5}
               max={99}
               value={maxPriceCents}
-              onChange={(e) => setMaxPriceCents(Number(e.target.value))}
+              onChange={(e) => { setMaxPriceCents(Number(e.target.value)); }}
               aria-describedby="copy-max-price-hint"
               className="h-11 w-full accent-[var(--accent)]"
             />

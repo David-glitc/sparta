@@ -1,7 +1,7 @@
-import { NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { copyService } from "@/server/copy";
 import { handle, ok } from "@/server/copy/http";
-import { FollowStatus } from "@/server/copy/model";
+import { type FollowStatus } from "@/server/copy/model";
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return handle(async () => {

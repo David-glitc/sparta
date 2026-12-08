@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { createSocialPost } from "@/lib/store";
 import { incrementPostReactionD1, persistPostToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";

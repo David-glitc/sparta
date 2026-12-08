@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { fetchProfileFromD1, upsertProfileInD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getDb, stmt } from "@/server/db";

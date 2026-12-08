@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { NamedListParams, Team } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type NamedListParams, type Team } from "../model";
 import { addClause, addKeyset, likePattern, newWhere, whereSql } from "./keyset";
 
 export interface TeamsDao {

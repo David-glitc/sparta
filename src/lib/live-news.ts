@@ -302,7 +302,7 @@ function parseRssXml(
 
 async function fetchWithTimeout(url: string, accept: string): Promise<Response | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+  const timer = setTimeout(() => { controller.abort(); }, FEED_TIMEOUT_MS);
   try {
     const res = await fetch(url, {
       signal: controller.signal,

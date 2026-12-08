@@ -1,4 +1,4 @@
-import { League, Sport } from "./model";
+import { type League, type Sport } from "./model";
 
 export const SPORTS: Sport[] = [
   { id: "football", name: "Football", displayOrder: 1 },

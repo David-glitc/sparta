@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { League, Sport } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type League, type Sport } from "../model";
 
 export interface SportsDao {
   list(): Promise<Sport[]>;

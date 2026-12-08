@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { executeOrder } from "@/lib/store";
 import { findLiveMarketById, getAllLiveMarkets } from "@/lib/polymarket-live";
 import { copyService } from "@/server/copy";
@@ -6,7 +6,7 @@ import { persistOrderToD1 } from "@/lib/d1";
 import { getDb, stmt } from "@/server/db";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
-import { OrderReceipt, OrderRequest } from "@/lib/types";
+import { type OrderReceipt, type OrderRequest } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 

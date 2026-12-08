@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { fetchLiveSportsMatches } from "@/lib/sports-feed";
 import { getSpartaState } from "@/lib/store";
 import { getAllLiveMarkets } from "@/lib/polymarket-live";

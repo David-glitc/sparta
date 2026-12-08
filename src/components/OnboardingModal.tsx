@@ -135,7 +135,7 @@ export function OnboardingModal({
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); };
   }, [open, onClose]);
 
   // Query live /api/sports/teams and /api/sports/athletes when on Step 2
@@ -434,7 +434,7 @@ export function OnboardingModal({
                 <input
                   id={`${titleId}-name`}
                   value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
+                  onChange={(e) => { setDisplayName(e.target.value); }}
                   maxLength={48}
                   placeholder="Your display name"
                   className="mt-1.5 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 text-sm font-semibold text-[var(--ink)] outline-none focus:border-[var(--accent)]"
@@ -456,7 +456,7 @@ export function OnboardingModal({
                     ref={handleRef}
                     id={`${titleId}-handle`}
                     value={handle}
-                    onChange={(e) => setHandle(e.target.value)}
+                    onChange={(e) => { setHandle(e.target.value); }}
                     maxLength={24}
                     autoCapitalize="none"
                     spellCheck={false}
@@ -500,7 +500,7 @@ export function OnboardingModal({
                     <button
                       key={label}
                       type="button"
-                      onClick={() => toggleSport(label)}
+                      onClick={() => { toggleSport(label); }}
                       aria-pressed={active}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition ${
                         active
@@ -530,14 +530,14 @@ export function OnboardingModal({
                   <input
                     type="text"
                     value={indexQuery}
-                    onChange={(e) => setIndexQuery(e.target.value)}
+                    onChange={(e) => { setIndexQuery(e.target.value); }}
                     placeholder="Search Arsenal, Lakers, Ferrari, Saka, Tatum, Alcaraz..."
                     className="w-full bg-transparent text-xs font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                   />
                   {indexQuery && (
                     <button
                       type="button"
-                      onClick={() => setIndexQuery("")}
+                      onClick={() => { setIndexQuery(""); }}
                       className="text-[11px] font-bold text-[var(--muted)] hover:text-[var(--ink)]"
                     >
                       Clear
@@ -553,7 +553,7 @@ export function OnboardingModal({
                     <button
                       key={`club-${c}`}
                       type="button"
-                      onClick={() => toggleClub(c)}
+                      onClick={() => { toggleClub(c); }}
                       className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-bold text-white"
                     >
                       {c}
@@ -564,7 +564,7 @@ export function OnboardingModal({
                     <button
                       key={`player-${p}`}
                       type="button"
-                      onClick={() => togglePlayer(p)}
+                      onClick={() => { togglePlayer(p); }}
                       className="inline-flex items-center gap-1 rounded-full bg-[var(--yes)] px-2.5 py-1 text-[11px] font-bold text-white"
                     >
                       {p}
@@ -587,7 +587,7 @@ export function OnboardingModal({
                         <button
                           key={t.id}
                           type="button"
-                          onClick={() => toggleClub(t.name)}
+                          onClick={() => { toggleClub(t.name); }}
                           className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                             selected
                               ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -617,7 +617,7 @@ export function OnboardingModal({
                         <button
                           key={a.id}
                           type="button"
-                          onClick={() => togglePlayer(a.fullName)}
+                          onClick={() => { togglePlayer(a.fullName); }}
                           className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
                             selected
                               ? "border-[var(--yes)] bg-[var(--yes-soft)] text-[var(--yes-ink)]"
@@ -681,7 +681,7 @@ export function OnboardingModal({
                         navigator.clipboard?.writeText(walletAddress);
                         playClickSound();
                         setCopied(true);
-                        setTimeout(() => setCopied(false), 1800);
+                        setTimeout(() => { setCopied(false); }, 1800);
                       }}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-[11px] font-extrabold text-white"
                     >
@@ -728,7 +728,7 @@ export function OnboardingModal({
           ) : (
             <button
               type="button"
-              onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+              onClick={() => { setStep((s) => (s === 3 ? 2 : 1)); }}
               className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-[var(--ink-2)] transition hover:bg-[var(--surface-2)]"
             >
               <ArrowLeft className="h-4 w-4" />

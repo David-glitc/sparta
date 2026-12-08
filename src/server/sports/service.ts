@@ -1,25 +1,25 @@
 import { LEAGUES, SPORTS } from "./catalog";
 import { ErrFixtureNotFound, ErrLeagueNotFound, ErrStandingsNotFound, ErrTeamNotFound } from "./errors";
 import {
-  Athlete,
-  Fixture,
-  FixtureDetail,
-  FixtureListParams,
-  IngestReport,
-  IngestState,
-  League,
-  NamedListParams,
-  OracleVerifier,
-  Page,
-  Season,
-  Sport,
-  Standings,
-  Team,
-  VerifierView,
+  type Athlete,
+  type Fixture,
+  type FixtureDetail,
+  type FixtureListParams,
+  type IngestReport,
+  type IngestState,
+  type League,
+  type NamedListParams,
+  type OracleVerifier,
+  type Page,
+  type Season,
+  type Sport,
+  type Standings,
+  type Team,
+  type VerifierView,
 } from "./model";
 import { encodeCursor } from "./params";
-import { BudgetExhausted, FetchBudget, SportsProvider } from "./provider";
-import { Repository } from "./repository";
+import { BudgetExhausted, FetchBudget, type SportsProvider } from "./provider";
+import { type Repository } from "./repository";
 
 export interface SportsService {
   catalog(): Promise<Array<Sport & { leagues: League[] }>>;

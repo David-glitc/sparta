@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { ProfileRow, ProfileUpsert } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type ProfileRow, type ProfileUpsert } from "../model";
 
 export interface ProfilesDao {
   getByHandle(handle: string): Promise<ProfileRow | null>;

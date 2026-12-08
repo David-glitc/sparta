@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { copyService } from "@/server/copy";
 import { handle, ok } from "@/server/copy/http";
 import { checkRateLimit } from "@/lib/rate-limit";

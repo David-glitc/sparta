@@ -1,5 +1,5 @@
-import { Param } from "@/server/db";
-import { KeysetCursor, SortOrder } from "../model";
+import { type Param } from "@/server/db";
+import { type KeysetCursor, type SortOrder } from "../model";
 
 export interface Where {
   clauses: string[];

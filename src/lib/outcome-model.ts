@@ -1,4 +1,4 @@
-import { Market } from "./types";
+import { type Market } from "./types";
 
 /**
  * SPARTA Statistical Outcome Rating & Historical Decision Model

@@ -241,7 +241,7 @@ export function LiveEventsHub({
                   <div className="flex shrink-0 items-center gap-2 tabular-nums">
                     <button
                       type="button"
-                      onClick={() => onQuickTrade(mk, "yes")}
+                      onClick={() => { onQuickTrade(mk, "yes"); }}
                       className="flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-xl border border-[var(--yes)]/30 bg-[var(--yes-soft)] px-3 text-xs font-extrabold text-[var(--yes-ink)] transition hover:bg-[var(--yes)] hover:text-white"
                       title={`Buy $${defaultStakeUsd} YES`}
                     >
@@ -250,7 +250,7 @@ export function LiveEventsHub({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onQuickTrade(mk, "no")}
+                      onClick={() => { onQuickTrade(mk, "no"); }}
                       className="flex h-10 min-w-[92px] items-center justify-center gap-1.5 rounded-xl border border-[var(--no)]/30 bg-[var(--no-soft)] px-3 text-xs font-extrabold text-[var(--no-ink)] transition hover:bg-[var(--no)] hover:text-white"
                       title={`Buy $${defaultStakeUsd} NO`}
                     >

@@ -324,7 +324,7 @@ export async function fetchLivePolymarketSportsMarkets(): Promise<Market[]> {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => { controller.abort(); }, 4500);
     const res = await fetch(
       "https://gamma-api.polymarket.com/events?active=true&closed=false&tag_slug=sports&limit=24&order=volume24hr&ascending=false",
       {
@@ -554,7 +554,7 @@ export async function fetchLiveOrderBookForMarket(market: Market): Promise<Order
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => { controller.abort(); }, 3500);
     const res = await fetch(
       `https://clob.polymarket.com/book?token_id=${encodeURIComponent(market.clobTokenId)}`,
       {

@@ -262,7 +262,7 @@ export function McpSetupCard({
             <input
               type="text"
               value={keyLabel}
-              onChange={(e) => setKeyLabel(e.target.value)}
+              onChange={(e) => { setKeyLabel(e.target.value); }}
               maxLength={48}
               disabled={!hasWallet || creating}
               placeholder="Key label (e.g. Claude Desktop)"
@@ -301,7 +301,7 @@ export function McpSetupCard({
             </div>
             <button
               type="button"
-              onClick={() => setNewApiKey(null)}
+              onClick={() => { setNewApiKey(null); }}
               aria-label="Dismiss key notice"
               className="rounded-md p-0.5 text-[var(--yes-ink)]/70 hover:bg-black/5 hover:text-[var(--yes-ink)]"
             >
@@ -318,7 +318,7 @@ export function McpSetupCard({
                 navigator.clipboard?.writeText(newApiKey);
                 playClickSound();
                 setCopiedKey(true);
-                setTimeout(() => setCopiedKey(false), 1800);
+                setTimeout(() => { setCopiedKey(false); }, 1800);
               }}
               className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--yes)] px-2.5 py-1 text-[11px] font-extrabold text-white"
             >
@@ -460,7 +460,7 @@ export function McpSetupCard({
             navigator.clipboard?.writeText(MCP_URL);
             playClickSound();
             setCopiedUrl(true);
-            setTimeout(() => setCopiedUrl(false), 1800);
+            setTimeout(() => { setCopiedUrl(false); }, 1800);
           }}
           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
         >
@@ -479,7 +479,7 @@ export function McpSetupCard({
               navigator.clipboard?.writeText(mcpJsonSnippet);
               playClickSound();
               setCopiedJson(true);
-              setTimeout(() => setCopiedJson(false), 1800);
+              setTimeout(() => { setCopiedJson(false); }, 1800);
             }}
             className="inline-flex items-center gap-1 font-bold text-[var(--accent)] hover:underline"
           >

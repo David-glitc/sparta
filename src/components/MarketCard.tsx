@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Flame, TrendingDown, TrendingUp, Zap } from "@/components/icons";
-import { Market, Match } from "@/lib/types";
+import { type Market, type Match } from "@/lib/types";
 import { WorldIcon } from "./BrandIcons";
 
 interface MarketCardProps {
@@ -91,7 +91,7 @@ export function MarketCard({
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2.5">
           <button
-            onClick={() => onTrade(market, "yes")}
+            onClick={() => { onTrade(market, "yes"); }}
             className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-bold tabular-nums"
           >
             <span className="inline-flex items-center gap-1">
@@ -100,7 +100,7 @@ export function MarketCard({
             <span>{yesPct}¢</span>
           </button>
           <button
-            onClick={() => onTrade(market, "no")}
+            onClick={() => { onTrade(market, "no"); }}
             className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-bold tabular-nums"
           >
             <span className="inline-flex items-center gap-1">

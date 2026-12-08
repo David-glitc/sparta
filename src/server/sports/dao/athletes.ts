@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { Athlete, NamedListParams } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type Athlete, type NamedListParams } from "../model";
 import { addClause, addKeyset, likePattern, newWhere, whereSql } from "./keyset";
 
 export interface AthletesDao {

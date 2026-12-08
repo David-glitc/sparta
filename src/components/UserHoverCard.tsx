@@ -35,15 +35,15 @@ export function UserHoverCard({
   return (
     <span
       className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={() => { setOpen(true); }}
+      onMouseLeave={() => { setOpen(false); }}
     >
       {children}
       {open && (
         <div
           className="absolute top-full left-0 z-50 mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-xl"
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => setOpen(false)}
+          onMouseEnter={() => { setOpen(true); }}
+          onMouseLeave={() => { setOpen(false); }}
         >
           <div className="flex items-start justify-between gap-2">
             {avatarUrl ? (

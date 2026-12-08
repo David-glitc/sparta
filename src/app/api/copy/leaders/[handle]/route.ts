@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { copyService } from "@/server/copy";
 import { handle, ok } from "@/server/copy/http";
 

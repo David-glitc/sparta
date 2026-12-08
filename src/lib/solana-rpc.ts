@@ -31,7 +31,7 @@ export async function devnetRpcCall<T = unknown>(
   for (const url of getDevnetRpcEndpoints()) {
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 5000);
+      const timer = setTimeout(() => { controller.abort(); }, 5000);
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -80,7 +80,7 @@ export async function solanaRpcCall<T = unknown>(
     const url = endpoints[idx];
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6000);
+      const timer = setTimeout(() => { controller.abort(); }, 6000);
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

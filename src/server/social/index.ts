@@ -1,11 +1,11 @@
 import { getDb } from "@/server/db";
-import { CommentsDao, newCommentsDao } from "./dao/comments";
-import { NewsletterDao, newNewsletterDao } from "./dao/newsletter";
-import { OnboardingDao, newOnboardingDao } from "./dao/onboarding";
-import { OrdersDao, newOrdersDao } from "./dao/orders";
-import { PostsDao, newPostsDao } from "./dao/posts";
-import { ProfilesDao, newProfilesDao } from "./dao/profiles";
-import { TipsDao, newTipsDao } from "./dao/tips";
+import { type CommentsDao, newCommentsDao } from "./dao/comments";
+import { type NewsletterDao, newNewsletterDao } from "./dao/newsletter";
+import { type OnboardingDao, newOnboardingDao } from "./dao/onboarding";
+import { type OrdersDao, newOrdersDao } from "./dao/orders";
+import { type PostsDao, newPostsDao } from "./dao/posts";
+import { type ProfilesDao, newProfilesDao } from "./dao/profiles";
+import { type TipsDao, newTipsDao } from "./dao/tips";
 
 export interface SocialDaos {
   orders: OrdersDao;

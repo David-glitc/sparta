@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import { isValidSolanaAddress } from "@/lib/mcp-security";
 
@@ -16,7 +16,7 @@ const SPARTA_DEVNET_USDC_MINT =
 async function tryDevnetSolAirdrop(walletAddress: string): Promise<string | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => { controller.abort(); }, 5000);
     const res = await fetch(DEVNET_RPC, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

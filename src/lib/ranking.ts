@@ -1,4 +1,4 @@
-import { Market, Match } from "./types";
+import { type Market, type Match } from "./types";
 
 /**
  * SPARTA Feed Ranking Engine (Spec Section 03):

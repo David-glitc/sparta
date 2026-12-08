@@ -1,4 +1,4 @@
-import { InterestsSpec, Sport, SPORTS } from "./model";
+import { type InterestsSpec, type Sport, SPORTS } from "./model";
 
 const HANDLE = /^[a-z0-9_]{1,30}$/;
 const TEAM = /^[A-Z0-9]{2,5}$/;

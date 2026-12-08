@@ -7,7 +7,9 @@ const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
 
 export default tseslint.config(
   {
-    ignores: [".next/**", ".open-next/**", ".wrangler/**", "node_modules/**", "public/**", "next-env.d.ts"],
+    // video/ is a separate Remotion project with its own package.json and tsconfig (the app's
+    // tsconfig excludes it too); its dependencies are not installed here, so it is not linted here.
+    ignores: [".next/**", ".open-next/**", ".wrangler/**", "node_modules/**", "public/**", "video/**", "next-env.d.ts"],
   },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   ...tseslint.configs.strictTypeChecked,

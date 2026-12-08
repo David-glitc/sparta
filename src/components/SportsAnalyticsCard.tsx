@@ -105,7 +105,7 @@ export function SportsAnalyticsCard({
                 {!isPmAmm && onLaunchPmAmm ? (
                   <button
                     type="button"
-                    onClick={() => onLaunchPmAmm(mk)}
+                    onClick={() => { onLaunchPmAmm(mk); }}
                     className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[10px] font-bold text-white transition hover:brightness-110"
                   >
                     <Zap className="h-3 w-3" />

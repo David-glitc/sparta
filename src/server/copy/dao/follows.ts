@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { CopyFollow, CopyFollowView, FollowStatus } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type CopyFollow, type CopyFollowView, type FollowStatus } from "../model";
 
 export interface FollowsDao {
   get(id: string): Promise<CopyFollow | null>;

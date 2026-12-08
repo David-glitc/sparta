@@ -42,7 +42,7 @@ export function PnlCardStudio({
     playClickSound();
     navigator.clipboard?.writeText(refUrl).catch(() => {});
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => { setCopied(false); }, 2000);
   };
 
   const downloadPng = () => {

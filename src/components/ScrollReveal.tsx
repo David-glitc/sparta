@@ -29,7 +29,7 @@ export function ScrollReveal({
       { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
     );
     obs.observe(el);
-    return () => obs.disconnect();
+    return () => { obs.disconnect(); };
   }, []);
 
   return (
@@ -77,7 +77,7 @@ export function CountUpNumber({
       { threshold: 0.3 }
     );
     obs.observe(el);
-    return () => obs.disconnect();
+    return () => { obs.disconnect(); };
   }, []);
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export function CountUpNumber({
       if (p < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); };
   }, [started, target, durationMs]);
 
   return (

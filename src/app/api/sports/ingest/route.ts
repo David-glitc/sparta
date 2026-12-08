@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { ErrUnauthorized } from "@/server/sports/errors";
 import { handle, ok } from "@/server/sports/http";
 import { sportsService } from "@/server/sports";

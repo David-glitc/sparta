@@ -1,6 +1,6 @@
-import { FillsDao } from "./dao/fills";
-import { FollowsDao } from "./dao/follows";
-import { TraderOrdersDao } from "./dao/trader-orders";
+import { type FillsDao } from "./dao/fills";
+import { type FollowsDao } from "./dao/follows";
+import { type TraderOrdersDao } from "./dao/trader-orders";
 import {
   ErrFollowNotFound,
   ErrInvalidAmount,
@@ -10,7 +10,7 @@ import {
   ErrSelfCopy,
   ErrTooManyFollows,
 } from "./errors";
-import { CopyFill, CopyFollowView, CopyingSummary, FollowSpec, FollowStatus, LeaderFill, LeaderProfile, StatusSpec } from "./model";
+import { type CopyFill, type CopyFollowView, type CopyingSummary, type FollowSpec, type FollowStatus, type LeaderFill, type LeaderProfile, type StatusSpec } from "./model";
 
 export interface CopyService {
   follow(s: FollowSpec): Promise<CopyFollowView>;

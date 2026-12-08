@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import type { Market, SportKey } from "@/lib/types";
 

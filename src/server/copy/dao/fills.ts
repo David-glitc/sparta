@@ -1,5 +1,5 @@
-import { Db, stmt } from "@/server/db";
-import { CopyFill } from "../model";
+import { type Db, stmt } from "@/server/db";
+import { type CopyFill } from "../model";
 
 export interface FillsDao {
   recentForFollower(followerHandle: string, limit: number): Promise<CopyFill[]>;

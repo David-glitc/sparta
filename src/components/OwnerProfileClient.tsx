@@ -410,7 +410,7 @@ export function OwnerProfileClient() {
                   navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}`);
                   playClickSound();
                   setNotice("Public profile link copied");
-                  setTimeout(() => setNotice(null), 2000);
+                  setTimeout(() => { setNotice(null); }, 2000);
                 }}
                 className="gloss-surface flex h-9 w-9 items-center justify-center rounded-xl text-[var(--ink)]"
                 title="Share public profile"
@@ -564,7 +564,7 @@ export function OwnerProfileClient() {
                 navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/app?ref=${referralCode}`);
                 playClickSound();
                 setCopiedCode(true);
-                setTimeout(() => setCopiedCode(false), 1800);
+                setTimeout(() => { setCopiedCode(false); }, 1800);
               }}
               className="gloss-cta inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold"
             >
@@ -759,7 +759,7 @@ export function OwnerProfileClient() {
               </div>
               <button
                 type="button"
-                onClick={() => setEditOpen(false)}
+                onClick={() => { setEditOpen(false); }}
                 className="rounded-full p-1.5 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
               >
                 <X className="h-4 w-4" />
@@ -817,7 +817,7 @@ export function OwnerProfileClient() {
                     <label className="text-[11px] font-bold text-[var(--muted)]">Display Name</label>
                     <input
                       value={displayName}
-                      onChange={(e) => setDisplayName(e.target.value)}
+                      onChange={(e) => { setDisplayName(e.target.value); }}
                       maxLength={36}
                       className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] outline-none focus:border-[var(--accent)]"
                     />
@@ -826,7 +826,7 @@ export function OwnerProfileClient() {
                     <label className="text-[11px] font-bold text-[var(--muted)]">Handle</label>
                     <input
                       value={handle}
-                      onChange={(e) => setHandle(e.target.value)}
+                      onChange={(e) => { setHandle(e.target.value); }}
                       maxLength={24}
                       className="mt-1 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] outline-none focus:border-[var(--accent)]"
                     />
@@ -837,7 +837,7 @@ export function OwnerProfileClient() {
                   <textarea
                     rows={2}
                     value={bio}
-                    onChange={(e) => setBio(e.target.value)}
+                    onChange={(e) => { setBio(e.target.value); }}
                     maxLength={200}
                     className="mt-1 w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] outline-none focus:border-[var(--accent)]"
                   />
@@ -858,7 +858,7 @@ export function OwnerProfileClient() {
                         <button
                           key={club}
                           type="button"
-                          onClick={() => toggleItem(favoriteClubs, setFavoriteClubs, club)}
+                          onClick={() => { toggleItem(favoriteClubs, setFavoriteClubs, club); }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
                             active
                               ? "border-[var(--accent)] bg-[var(--accent)] text-white"
@@ -880,7 +880,7 @@ export function OwnerProfileClient() {
                         <button
                           key={player}
                           type="button"
-                          onClick={() => toggleItem(favoritePlayers, setFavoritePlayers, player)}
+                          onClick={() => { toggleItem(favoritePlayers, setFavoritePlayers, player); }}
                           className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
                             active
                               ? "border-[var(--yes)] bg-[var(--yes)] text-white"
@@ -900,7 +900,7 @@ export function OwnerProfileClient() {
             <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
               <button
                 type="button"
-                onClick={() => setEditOpen(false)}
+                onClick={() => { setEditOpen(false); }}
                 className="gloss-surface rounded-xl px-4 py-2 text-xs font-bold text-[var(--ink)]"
               >
                 Cancel
@@ -921,9 +921,9 @@ export function OwnerProfileClient() {
       {/* REAL SOLANA MAINNET USDC DEPOSIT MODAL */}
       <DepositModal
         open={depositOpen}
-        onClose={() => setDepositOpen(false)}
+        onClose={() => { setDepositOpen(false); }}
         walletAddress={walletAddress}
-        onOpenAuth={() => login()}
+        onOpenAuth={() => { login(); }}
         onBalanceSynced={(u, s) => {
           setUsdcBalance(u);
           setSolBalance(s);

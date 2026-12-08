@@ -30,7 +30,7 @@ export function PwaInstallPill({ compact = false }: { compact?: boolean }) {
       setPromptEvt(e as BeforeInstallPromptEvent);
     };
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
-    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => { window.removeEventListener("beforeinstallprompt", onBeforeInstall); };
   }, []);
 
   if (installed || dismissed) return null;
@@ -80,7 +80,7 @@ export function PwaInstallPill({ compact = false }: { compact?: boolean }) {
             </p>
             <button
               type="button"
-              onClick={() => setIosGuide(false)}
+              onClick={() => { setIosGuide(false); }}
               className="gloss-cta mt-4 w-full rounded-full py-2.5 text-xs font-extrabold"
             >
               Got it

@@ -1,4 +1,4 @@
-import { Match, SportKey } from "./types";
+import { type Match, type SportKey } from "./types";
 
 interface EspnCompetitor {
   homeAway: "home" | "away";

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { sanitizeUntrustedText, sha256Hex } from "@/lib/mcp-security";
 import { getDb, stmt } from "@/server/db";
 

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getSpartaState } from "@/lib/store";
 import { persistTipToD1 } from "@/lib/d1";
 

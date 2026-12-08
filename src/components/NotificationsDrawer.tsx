@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bell, Flame, Settings, TrendingUp, X, Zap } from "@/components/icons";
-import { AlertItem } from "@/lib/types";
+import { type AlertItem } from "@/lib/types";
 import { playClickSound } from "@/lib/sound";
 import { SportIcon } from "./SportIcons";
 
@@ -86,7 +86,7 @@ export function NotificationsDrawer({
     }
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -154,7 +154,7 @@ export function NotificationsDrawer({
           {view === "settings" && (
             <button
               type="button"
-              onClick={() => setView("list")}
+              onClick={() => { setView("list"); }}
               aria-label="Back to notifications"
               className="-ml-2 flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             >
@@ -167,7 +167,7 @@ export function NotificationsDrawer({
           {view === "list" && (
             <button
               type="button"
-              onClick={() => setView("settings")}
+              onClick={() => { setView("settings"); }}
               aria-label="Notification settings"
               className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
             >
@@ -194,7 +194,7 @@ export function NotificationsDrawer({
                     type="button"
                     role="tab"
                     aria-selected={filter === f}
-                    onClick={() => setFilter(f)}
+                    onClick={() => { setFilter(f); }}
                     className={`relative pb-3 text-[14px] font-semibold transition ${
                       filter === f ? "text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
                     }`}
@@ -220,7 +220,7 @@ export function NotificationsDrawer({
                 <EmptyState
                   title="Notifications are off"
                   body="Turn them back on to hear about goals and your trades."
-                  action={{ label: "Open settings", onClick: () => setView("settings") }}
+                  action={{ label: "Open settings", onClick: () => { setView("settings"); } }}
                 />
               ) : groups.length === 0 ? (
                 <EmptyState title="You're all caught up" body="Goals, fills and big price moves will show up here." />
@@ -283,12 +283,12 @@ export function NotificationsDrawer({
               label="All notifications"
               desc="Turn everything on or off"
               on={prefs.enabled}
-              onToggle={() => updatePref("enabled")}
+              onToggle={() => { updatePref("enabled"); }}
               divider
             />
             <div className={prefs.enabled ? "" : "pointer-events-none opacity-40"} aria-disabled={!prefs.enabled}>
               {PREF_ROWS.map((r) => (
-                <ToggleRow key={r.key} label={r.label} desc={r.desc} on={prefs[r.key]} onToggle={() => updatePref(r.key)} />
+                <ToggleRow key={r.key} label={r.label} desc={r.desc} on={prefs[r.key]} onToggle={() => { updatePref(r.key); }} />
               ))}
             </div>
 

@@ -33,7 +33,7 @@ import { PackAvatar } from "./AvatarPacks";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { playClickSound } from "@/lib/sound";
 import type { AuthUser } from "./AuthModal";
-import { AlertItem } from "@/lib/types";
+import { type AlertItem } from "@/lib/types";
 
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
 const NotificationsDrawer = dynamic(
@@ -194,7 +194,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           <PwaInstallPill compact />
           <button
             type="button"
-            onClick={() => setNotificationsOpen(true)}
+            onClick={() => { setNotificationsOpen(true); }}
             className="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink)] transition hover:bg-[var(--surface-2)]"
             aria-label="Notifications"
           >
@@ -218,7 +218,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
           ) : (
             <button
               type="button"
-              onClick={() => login()}
+              onClick={() => { login(); }}
               className="gloss-cta rounded-full px-3 py-1 text-[11px] font-extrabold"
             >
               Sign In
@@ -324,7 +324,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {/* Notifications Button */}
             <button
               type="button"
-              onClick={() => setNotificationsOpen(true)}
+              onClick={() => { setNotificationsOpen(true); }}
               title="Live Notifications"
               className={`gloss-surface relative flex items-center text-xs font-bold text-[var(--ink)] transition hover:text-[var(--accent)] ${
                 collapsed
@@ -364,7 +364,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setHideBalance(!hideBalance)}
+                  onClick={() => { setHideBalance(!hideBalance); }}
                   className="rounded-lg p-1 text-[var(--muted)] hover:text-[var(--ink)]"
                   title="Toggle balance privacy"
                   aria-label={hideBalance ? "Show balance" : "Hide balance"}
@@ -403,7 +403,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
             {/* Account / Privy Sign-In Button */}
             <button
               type="button"
-              onClick={() => (user ? setAuthOpen(true) : login())}
+              onClick={() => { user ? setAuthOpen(true) : login(); }}
               title={user ? `${user.displayName} (@${user.handle})` : "Sign in with X or Google"}
               className={`gloss-card flex items-center text-left transition ${
                 collapsed
@@ -486,7 +486,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <Link
           href="/app"
           prefetch
-          onClick={() => playClickSound()}
+          onClick={() => { playClickSound(); }}
           aria-label="Live Feed"
           className="gloss-card flex h-11 w-11 items-center justify-center rounded-full bg-[var(--surface)]/92 text-[var(--ink)] shadow-lg backdrop-blur-xl"
         >
@@ -497,7 +497,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
         <Link
           href="/app?tab=create"
           prefetch
-          onClick={() => playClickSound()}
+          onClick={() => { playClickSound(); }}
           aria-label="Create Market"
           className="gloss-cta flex h-11 w-11 items-center justify-center rounded-full text-white shadow-xl"
         >
@@ -521,7 +521,7 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       {/* Global Shell Modals */}
       <AuthModal
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => { setAuthOpen(false); }}
         user={user}
         onSignIn={(u) => {
           setUser(u);
@@ -545,8 +545,8 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
       <NotificationsDrawer
         open={notificationsOpen}
         alerts={alerts}
-        onClose={() => setNotificationsOpen(false)}
-        onMarkAllRead={() => setAlerts((prev) => prev.map((a) => ({ ...a, read: true })))}
+        onClose={() => { setNotificationsOpen(false); }}
+        onMarkAllRead={() => { setAlerts((prev) => prev.map((a) => ({ ...a, read: true }))); }}
       />
     </div>
   );

@@ -3,7 +3,7 @@ import { newFillsDao } from "./dao/fills";
 import { newFollowsDao } from "./dao/follows";
 import { newTraderOrdersDao } from "./dao/trader-orders";
 import { ErrCopyUnavailable } from "./errors";
-import { CopyService, newCopyService } from "./service";
+import { type CopyService, newCopyService } from "./service";
 
 function newId(): string {
   return `cf_${Date.now().toString(36)}_${crypto.randomUUID().slice(0, 8)}`;

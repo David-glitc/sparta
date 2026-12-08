@@ -1,18 +1,18 @@
 import { CLUB_ASSETS } from "@/lib/sports-assets";
 import {
-  Athlete,
-  Competitor,
-  FixtureEvent,
-  FixtureStatus,
-  FixtureWrite,
-  League,
-  OracleVerifier,
-  ScoreboardSnapshot,
-  Season,
-  StandingsGroup,
-  Team,
+  type Athlete,
+  type Competitor,
+  type FixtureEvent,
+  type FixtureStatus,
+  type FixtureWrite,
+  type League,
+  type OracleVerifier,
+  type ScoreboardSnapshot,
+  type Season,
+  type StandingsGroup,
+  type Team,
 } from "./model";
-import { BudgetExhausted, DateWindow, FetchBudget, SportsProvider } from "./provider";
+import { BudgetExhausted, DateWindow, type FetchBudget, type SportsProvider } from "./provider";
 
 interface EspnTeam {
   id: string;

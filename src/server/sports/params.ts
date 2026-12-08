@@ -1,5 +1,5 @@
 import { ErrInvalidCursor, ErrInvalidParam } from "./errors";
-import { FixtureListParams, FixtureStatus, KeysetCursor, NamedListParams, SortOrder } from "./model";
+import { type FixtureListParams, type FixtureStatus, type KeysetCursor, type NamedListParams, type SortOrder } from "./model";
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;

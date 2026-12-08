@@ -51,7 +51,7 @@ export function StardustBackdrop() {
     };
 
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); };
   }, []);
 
   return (

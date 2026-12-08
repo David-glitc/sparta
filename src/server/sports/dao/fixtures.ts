@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { Competitor, Fixture, FixtureEvent, FixtureListParams, FixtureWrite } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type Competitor, type Fixture, type FixtureEvent, type FixtureListParams, type FixtureWrite } from "../model";
 import { addClause, addKeyset, newWhere, whereSql } from "./keyset";
 
 export interface FixturesDao {

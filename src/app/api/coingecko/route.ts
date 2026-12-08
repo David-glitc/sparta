@@ -11,7 +11,7 @@
  * Every response surface rendering this data must display "Data by CoinGecko API".
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 const COINGECKO_BASE = "https://api.coingecko.com/api/v3";

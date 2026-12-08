@@ -1,12 +1,12 @@
-import { Batch, Db } from "@/server/db";
-import { AthletesDao, newAthletesDao } from "./dao/athletes";
-import { LeaguesDao, SportsDao, newLeaguesDao, newSportsDao } from "./dao/catalog";
-import { FixturesDao, newFixturesDao } from "./dao/fixtures";
-import { IngestStateDao, newIngestStateDao } from "./dao/ingest-state";
-import { OracleDao, newOracleDao } from "./dao/oracle";
-import { SeasonsDao, newSeasonsDao } from "./dao/seasons";
-import { TeamLeaguesDao, TeamsDao, newTeamLeaguesDao, newTeamsDao } from "./dao/teams";
-import { Athlete, IngestState, League, ScoreboardSnapshot, Sport, Standings, Team } from "./model";
+import { Batch, type Db } from "@/server/db";
+import { type AthletesDao, newAthletesDao } from "./dao/athletes";
+import { type LeaguesDao, type SportsDao, newLeaguesDao, newSportsDao } from "./dao/catalog";
+import { type FixturesDao, newFixturesDao } from "./dao/fixtures";
+import { type IngestStateDao, newIngestStateDao } from "./dao/ingest-state";
+import { type OracleDao, newOracleDao } from "./dao/oracle";
+import { type SeasonsDao, newSeasonsDao } from "./dao/seasons";
+import { type TeamLeaguesDao, type TeamsDao, newTeamLeaguesDao, newTeamsDao } from "./dao/teams";
+import { type Athlete, type IngestState, type League, type ScoreboardSnapshot, type Sport, type Standings, type Team } from "./model";
 
 export interface Repository {
   sports: Pick<SportsDao, "list">;

@@ -1,4 +1,4 @@
-import { SportKey } from "./types";
+import { type SportKey } from "./types";
 
 /**
  * SPARTA Club & Athlete Asset Library

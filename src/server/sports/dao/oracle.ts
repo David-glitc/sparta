@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { OracleVerifier } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type OracleVerifier } from "../model";
 
 export interface OracleDao {
   get(fixtureId: string): Promise<OracleVerifier | null>;

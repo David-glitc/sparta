@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { Season, Standings, StandingsGroup } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type Season, type Standings, type StandingsGroup } from "../model";
 
 export interface SeasonsDao {
   current(leagueId: string): Promise<Season | null>;

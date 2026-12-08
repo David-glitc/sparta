@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CLUB_ASSETS, getClubAsset } from "@/lib/sports-assets";
 import { SportIcon } from "./SportIcons";
-import { SportKey } from "@/lib/types";
+import { type SportKey } from "@/lib/types";
 
 interface ClubBadgeProps {
   code: string;
@@ -77,7 +77,7 @@ export function ClubBadge({
           height={dotSize}
           loading="lazy"
           decoding="async"
-          onError={() => setLogoFailed(true)}
+          onError={() => { setLogoFailed(true); }}
           className="shrink-0 object-contain"
           style={{ width: dotSize, height: dotSize }}
         />

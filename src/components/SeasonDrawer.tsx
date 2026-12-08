@@ -2,8 +2,8 @@
 
 import React from "react";
 import { CheckCircle as CheckCircle2, Shield as ShieldCheck, X, Zap } from "@/components/icons";
-import { SeasonBanner } from "@/lib/sports-assets";
-import { Market } from "@/lib/types";
+import { type SeasonBanner } from "@/lib/sports-assets";
+import { type Market } from "@/lib/types";
 import { ClubBadge, SportIllustration } from "./ClubBadge";
 
 interface SeasonDrawerProps {
@@ -92,7 +92,7 @@ export function SeasonDrawer({
                   <div className="mt-1.5 text-sm font-bold text-[var(--ink)]">{mk.question}</div>
                   <div className="mt-3 grid grid-cols-2 gap-2.5">
                     <button
-                      onClick={() => onOneClickBet(mk, "yes")}
+                      onClick={() => { onOneClickBet(mk, "yes"); }}
                       className="gloss-pill-yes squircle-sm flex items-center justify-between px-3 py-2 text-xs font-bold tabular-nums"
                     >
                       <span className="inline-flex items-center gap-1">
@@ -101,7 +101,7 @@ export function SeasonDrawer({
                       <span>{Math.round(mk.yesPrice * 100)}¢</span>
                     </button>
                     <button
-                      onClick={() => onOneClickBet(mk, "no")}
+                      onClick={() => { onOneClickBet(mk, "no"); }}
                       className="gloss-pill-no squircle-sm flex items-center justify-between px-3 py-2 text-xs font-bold tabular-nums"
                     >
                       <span className="inline-flex items-center gap-1">

@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { NewOrder } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type NewOrder } from "../model";
 
 export interface OrdersDao {
   insert(o: NewOrder, tx?: Batch): Promise<void>;

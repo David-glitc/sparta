@@ -1,4 +1,4 @@
-import { Interests, InterestsSpec, Sport } from "./model";
+import { type Interests, type InterestsSpec, type Sport } from "./model";
 
 // Reads the sports a visitor saved on their profile. Best effort: unknown or offline means none.
 export interface SavedSports {

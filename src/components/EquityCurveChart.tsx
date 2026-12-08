@@ -231,19 +231,19 @@ export function EquityCurveChart({
       {/* Interactive Smooth Catmull-Rom SVG Chart with Mouse + Touch Scrubbing */}
       <div
         className="relative mt-3 select-none touch-pan-y"
-        onMouseLeave={() => setHoverIdx(null)}
+        onMouseLeave={() => { setHoverIdx(null); }}
       >
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-auto w-full overflow-visible"
-          onMouseMove={(e) => scrubFromClientX(e.clientX, e.currentTarget)}
+          onMouseMove={(e) => { scrubFromClientX(e.clientX, e.currentTarget); }}
           onTouchStart={(e) => {
             if (e.touches[0]) scrubFromClientX(e.touches[0].clientX, e.currentTarget);
           }}
           onTouchMove={(e) => {
             if (e.touches[0]) scrubFromClientX(e.touches[0].clientX, e.currentTarget);
           }}
-          onTouchEnd={() => setHoverIdx(null)}
+          onTouchEnd={() => { setHoverIdx(null); }}
         >
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">

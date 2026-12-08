@@ -11,5 +11,5 @@ export function applyTheme(dark: boolean) {
   } catch {
     // storage blocked: the choice lasts for this page only
   }
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
+  requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.remove("theme-switching"); }));
 }

@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { TraderOrder } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type TraderOrder } from "../model";
 
 export interface TraderOrdersDao {
   recent(handle: string, limit: number): Promise<TraderOrder[]>;

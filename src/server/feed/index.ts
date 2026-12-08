@@ -1,6 +1,6 @@
 import { socialDaos } from "@/server/social";
-import { Sport, SPORTS } from "./model";
-import { FeedService, newFeedService, SavedSports } from "./service";
+import { type Sport, SPORTS } from "./model";
+import { type FeedService, newFeedService, type SavedSports } from "./service";
 
 const savedSports: SavedSports = {
   async forHandle(handle) {

@@ -237,7 +237,7 @@ export function DemoPlayerClient() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
-      setTimeout(() => setCopiedKey(null), 2000);
+      setTimeout(() => { setCopiedKey(null); }, 2000);
     } catch {
       // ignore clipboard errors
     }
@@ -305,10 +305,10 @@ export function DemoPlayerClient() {
                 playsInline
                 preload="metadata"
                 onClick={togglePlay}
-                onPlay={() => setPlaying(true)}
-                onPause={() => setPlaying(false)}
-                onEnded={() => setPlaying(false)}
-                onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+                onPlay={() => { setPlaying(true); }}
+                onPause={() => { setPlaying(false); }}
+                onEnded={() => { setPlaying(false); }}
+                onTimeUpdate={(e) => { setCurrentTime(e.currentTarget.currentTime); }}
                 onLoadedMetadata={(e) => {
                   if (Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0) {
                     setDuration(e.currentTarget.duration);
@@ -480,7 +480,7 @@ export function DemoPlayerClient() {
             <div className="flex items-center gap-1 rounded-lg bg-white/5 p-1">
               <button
                 type="button"
-                onClick={() => setReaderTab("transcript")}
+                onClick={() => { setReaderTab("transcript"); }}
                 className={`rounded-md px-3 py-1 text-xs font-bold transition ${
                   readerTab === "transcript"
                     ? "bg-[#4F7DF3] text-white"
@@ -491,7 +491,7 @@ export function DemoPlayerClient() {
               </button>
               <button
                 type="button"
-                onClick={() => setReaderTab("summary")}
+                onClick={() => { setReaderTab("summary"); }}
                 className={`rounded-md px-3 py-1 text-xs font-bold transition ${
                   readerTab === "summary"
                     ? "bg-[#4F7DF3] text-white"
@@ -531,7 +531,7 @@ export function DemoPlayerClient() {
                       {ch.routeHref && (
                         <Link
                           href={ch.routeHref}
-                          onClick={(e) => e.stopPropagation()}
+                          onClick={(e) => { e.stopPropagation(); }}
                           className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7AA2FF] hover:underline"
                         >
                           {ch.routeLabel}

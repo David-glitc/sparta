@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { type NextRequest } from "next/server";
 import { CACHE_LIST, CACHE_LIVE, handle, ok } from "@/server/sports/http";
 import { newFixtureListParams } from "@/server/sports/params";
 import { sportsService } from "@/server/sports";

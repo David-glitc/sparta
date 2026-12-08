@@ -12,13 +12,13 @@ import {
 import { AlertTriangle, ArrowUpRight, Award, CheckCircle as BadgeCheck, BarChart2 as BarChart3, Bell, Check, CheckCircle as CheckCircle2, ChevronDown, ChevronUp, DollarSign as Coins, Compass, Copy, EyeOff, Flame, Heart, LogOut, MessageCircle, Moon, ChevronsLeft as PanelLeftClose, ChevronsRight as PanelLeftOpen, Plus, Radio, RefreshCw, Repeat as Repeat2, Search, Send, Settings, Share2, Shield as ShieldCheck, Sliders as SlidersHorizontal, Sun, TrendingUp, Award as Trophy, User, UserPlus, CreditCard as Wallet, X, Zap } from "@/components/icons";
 import type { LiveSportsNewsItem } from "@/lib/live-news";
 import {
-  AlertItem,
-  CreatorAccrual,
-  Market,
-  Match,
-  Position,
-  SocialPost,
-  VenueCapabilities,
+  type AlertItem,
+  type CreatorAccrual,
+  type Market,
+  type Match,
+  type Position,
+  type SocialPost,
+  type VenueCapabilities,
 } from "@/lib/types";
 import { PublicKey } from "@solana/web3.js";
 import {
@@ -50,7 +50,7 @@ import { LiveEventsHub } from "./LiveEventsHub";
 import { UserHoverCard } from "./UserHoverCard";
 import { McpSetupCard } from "./McpSetupCard";
 import { SettingsToggle } from "./SettingsToggle";
-import { LIVE_SEASONS, SeasonBanner } from "@/lib/sports-assets";
+import { LIVE_SEASONS, type SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
@@ -388,7 +388,7 @@ export function SpartaApp({
         pollLiveNews(true);
       }
     }, 25_000);
-    return () => clearInterval(id);
+    return () => { clearInterval(id); };
   }, [tab, pollLiveNews]);
 
   const refreshUserOrders = useCallback(async (walletAddr?: string) => {
@@ -718,7 +718,7 @@ export function SpartaApp({
       return;
     }
     const id = setTimeout(loadFeed, 600);
-    return () => clearTimeout(id);
+    return () => { clearTimeout(id); };
   }, [followsKey, user?.handle, loadFeed]);
 
   const matchMap = useMemo(
@@ -1231,7 +1231,7 @@ export function SpartaApp({
                       key={f.id}
                       role="tab"
                       aria-selected={feedFilter === f.id}
-                      onClick={() => setFeedFilter(f.id)}
+                      onClick={() => { setFeedFilter(f.id); }}
                       className={`relative flex h-12 flex-1 items-center justify-center px-3 text-[13px] sm:px-4 sm:text-[14px] transition hover:bg-[var(--surface-2)] sm:flex-none ${
                         feedFilter === f.id ? "font-semibold text-[var(--ink)]" : "font-medium text-[var(--muted)]"
                       }`}
@@ -1258,8 +1258,7 @@ export function SpartaApp({
                     {payToken}
                   </button>
                   <button
-                    onClick={() =>
-                      setDefaultStakeUsd(
+                    onClick={() => { setDefaultStakeUsd(
                         defaultStakeUsd === 10
                           ? 25
                           : defaultStakeUsd === 25
@@ -1267,7 +1266,7 @@ export function SpartaApp({
                             : defaultStakeUsd === 50
                               ? 100
                               : 10
-                      )
+                      ); }
                     }
                     className="gloss-surface inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--accent)] tabular-nums"
                     title="Cycle 1-click stake"
@@ -1299,7 +1298,7 @@ export function SpartaApp({
                     <button
                       key={sp.id}
                       type="button"
-                      onClick={() => setSportFilter(sp.id)}
+                      onClick={() => { setSportFilter(sp.id); }}
                       className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition ${
                         sportFilter === sp.id
                           ? "bg-[var(--accent)] text-white shadow-xs"
@@ -1484,7 +1483,7 @@ export function SpartaApp({
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => setSelectedSeason(s)}
+                    onClick={() => { setSelectedSeason(s); }}
                     className="group relative min-w-[208px] shrink-0 snap-start overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition hover:border-[var(--border-strong)] active:scale-[0.99]"
                   >
                     <SportIcon
@@ -1517,7 +1516,7 @@ export function SpartaApp({
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => { setSearchQuery(e.target.value); }}
                     placeholder="Search players, clubs, fixtures, or #tags (e.g. Saka, Arsenal, Tatum)..."
                     className="w-full bg-transparent text-xs font-semibold text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
                   />
@@ -1583,7 +1582,7 @@ export function SpartaApp({
                     <textarea
                       rows={2}
                       value={postBody}
-                      onChange={(e) => setPostBody(e.target.value)}
+                      onChange={(e) => { setPostBody(e.target.value); }}
                       maxLength={500}
                       placeholder="Drop a match take... tag #Saka, #Arsenal or attach a live market."
                       className="w-full resize-none bg-transparent text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--faint)]"
@@ -1607,7 +1606,7 @@ export function SpartaApp({
                     <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
                       <select
                         value={taggedMarketId}
-                        onChange={(e) => setTaggedMarketId(e.target.value)}
+                        onChange={(e) => { setTaggedMarketId(e.target.value); }}
                         className="squircle-sm max-w-[230px] border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-2)] outline-none"
                       >
                         <option value="">Attach live market (optional)</option>
@@ -1826,7 +1825,7 @@ export function SpartaApp({
                           </span>
                           <button
                             type="button"
-                            onClick={() => turnNewsIntoMarket(post)}
+                            onClick={() => { turnNewsIntoMarket(post); }}
                             className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent)] px-3 py-1.5 text-[11px] font-bold text-white transition hover:brightness-110"
                           >
                             Create Market from this Story →
@@ -1843,7 +1842,7 @@ export function SpartaApp({
                           </div>
                           <button
                             type="button"
-                            onClick={() => turnTakeIntoMarket(post)}
+                            onClick={() => { turnTakeIntoMarket(post); }}
                             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--ink)] px-3.5 text-[13px] font-semibold text-[var(--bg)] transition hover:opacity-85"
                           >
                             <Plus className="h-4 w-4" />
@@ -1881,7 +1880,7 @@ export function SpartaApp({
                                     {mt ? (
                                       <button
                                         type="button"
-                                        onClick={() => setSelectedMatch(mt)}
+                                        onClick={() => { setSelectedMatch(mt); }}
                                         className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
                                       >
                                         <ClubBadge code={mt.home.abbr} logo={mt.home.logo} name={mt.home.abbr} sport={mt.sport} size={16} />
@@ -1949,7 +1948,7 @@ export function SpartaApp({
                                     )}
                                     <button
                                       type="button"
-                                      onClick={() => setSelectedMarketDetail(mk)}
+                                      onClick={() => { setSelectedMarketDetail(mk); }}
                                       className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
                                       title="Chart"
                                       aria-label="Open price chart"
@@ -2078,7 +2077,7 @@ export function SpartaApp({
                           <button
                             type="button"
                             aria-label="Share news item"
-                            onClick={() => setShareOpenPostId(post.id)}
+                            onClick={() => { setShareOpenPostId(post.id); }}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
                           >
                             <Share2 className="h-4 w-4" />
@@ -2142,7 +2141,7 @@ export function SpartaApp({
                                 type="button"
                                 aria-expanded={tipOpenPostId === post.id}
                                 aria-label={`Tip @${post.authorHandle}`}
-                                onClick={() => setTipOpenPostId(tipOpenPostId === post.id ? null : post.id)}
+                                onClick={() => { setTipOpenPostId(tipOpenPostId === post.id ? null : post.id); }}
                                 className="group/act inline-flex items-center gap-1 transition hover:text-[var(--gold)]"
                               >
                                 <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--gold-soft)]">
@@ -2181,7 +2180,7 @@ export function SpartaApp({
                         <button
                           type="button"
                           aria-label="Share post"
-                          onClick={() => setShareOpenPostId(post.id)}
+                          onClick={() => { setShareOpenPostId(post.id); }}
                           className="group/act inline-flex items-center transition hover:text-[var(--accent)]"
                         >
                           <span className="flex h-8 w-8 items-center justify-center rounded-full transition group-hover/act:bg-[var(--accent-soft)]">
@@ -2198,7 +2197,7 @@ export function SpartaApp({
               {shareOpenPostId && (
                 <ShareSheet
                   open={shareOpenPostId === shareOpenPostId}
-                  onClose={() => setShareOpenPostId(null)}
+                  onClose={() => { setShareOpenPostId(null); }}
                   title="SPARTA — Trade the Game"
                   text="Check out this take on SPARTA"
                   url={`${window.location.origin}/app/post/${encodeURIComponent(shareOpenPostId)}`}
@@ -2218,7 +2217,7 @@ export function SpartaApp({
               markets={feed?.markets ?? []}
               defaultStakeUsd={defaultStakeUsd}
               onQuickTrade={(mk, side) => void executeOneClickOrder(mk, side)}
-              onOpenMatchDrawer={(m) => setSelectedMatch(m)}
+              onOpenMatchDrawer={(m) => { setSelectedMatch(m); }}
               onLaunchPmAmm={async (mk) => {
                 try {
                   const res = await fetch("/api/pmamm/launch", {
@@ -2853,7 +2852,7 @@ export function SpartaApp({
                         navigator.clipboard?.writeText(user.walletAddress!);
                         playClickSound();
                         setCopiedSettingsWallet(true);
-                        setTimeout(() => setCopiedSettingsWallet(false), 1800);
+                        setTimeout(() => { setCopiedSettingsWallet(false); }, 1800);
                       }}
                       className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
                       title={user.walletAddress}
@@ -3067,7 +3066,7 @@ export function SpartaApp({
                 <div className="divide-y divide-[var(--border)]">
                   <SettingsToggle
                     checked={dark}
-                    onChange={() => toggleTheme()}
+                    onChange={() => { toggleTheme(); }}
                     tone="cobalt"
                     icon={dark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                     label="Dark Mode"
@@ -3156,7 +3155,7 @@ export function SpartaApp({
                       <div className="flex flex-col gap-2 sm:flex-row">
                         <input
                           value={deleteConfirmText}
-                          onChange={(e) => setDeleteConfirmText(e.target.value)}
+                          onChange={(e) => { setDeleteConfirmText(e.target.value); }}
                           placeholder='Type "DELETE"'
                           className="h-9 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] outline-none focus:border-[var(--no)]"
                         />
@@ -3207,7 +3206,7 @@ export function SpartaApp({
                 {(["USDC", "SOL"] as PayToken[]).map((tok) => (
                   <button
                     key={tok}
-                    onClick={() => setPayToken(tok)}
+                    onClick={() => { setPayToken(tok); }}
                     className={`squircle-sm flex items-center justify-center gap-1.5 py-2 text-xs font-bold transition ${
                       payToken === tok
                         ? "bg-[var(--accent-soft)] text-[var(--ink)] ring-1 ring-[var(--accent)]/40"
@@ -3224,7 +3223,7 @@ export function SpartaApp({
                 {[5, 10, 25, 50].map((amt) => (
                   <button
                     key={amt}
-                    onClick={() => setDefaultStakeUsd(amt)}
+                    onClick={() => { setDefaultStakeUsd(amt); }}
                     className={`rounded-lg py-1.5 text-xs font-bold tabular-nums transition ${
                       defaultStakeUsd === amt
                         ? "bg-[var(--ink)] text-[var(--bg)]"
@@ -3244,7 +3243,7 @@ export function SpartaApp({
                   Live Scores
                 </span>
                 <button
-                  onClick={() => setTab("matches")}
+                  onClick={() => { setTab("matches"); }}
                   className="text-xs font-bold text-[var(--accent)] hover:underline"
                 >
                   All
@@ -3254,7 +3253,7 @@ export function SpartaApp({
                 {(feed?.matches ?? []).slice(0, 4).map((m) => (
                   <button
                     key={m.id}
-                    onClick={() => setSelectedMatch(m)}
+                    onClick={() => { setSelectedMatch(m); }}
                     className="gloss-surface squircle-sm w-full p-2.5 text-left transition hover:bg-[var(--surface-3)]"
                   >
                     <div className="flex items-center justify-between text-[10px] font-bold">
@@ -3362,7 +3361,7 @@ export function SpartaApp({
         <CopySheet
           leaderHandle={copyLeader}
           followerHandle={user.handle}
-          onClose={() => setCopyLeader(null)}
+          onClose={() => { setCopyLeader(null); }}
           onSaved={(summary) => {
             showToast(`Copying @${copyLeader}`, summary, "accent");
             setCopyLeader(null);
@@ -3401,7 +3400,7 @@ export function SpartaApp({
       {/* Modals */}
       <AuthModal
         open={authOpen}
-        onClose={() => setAuthOpen(false)}
+        onClose={() => { setAuthOpen(false); }}
         user={user}
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
@@ -3409,10 +3408,10 @@ export function SpartaApp({
 
       <DepositModal
         open={depositOpen}
-        onClose={() => setDepositOpen(false)}
+        onClose={() => { setDepositOpen(false); }}
         walletAddress={user?.walletAddress}
-        onOpenAuth={() => privyLogin()}
-        onBalanceSynced={(usdc) => setUserBalanceUsd(usdc)}
+        onOpenAuth={() => { privyLogin(); }}
+        onBalanceSynced={(usdc) => { setUserBalanceUsd(usdc); }}
       />
 
       {privyAuthenticated && privyUser && (
@@ -3422,7 +3421,7 @@ export function SpartaApp({
           initialDisplayName={user?.displayName || ""}
           initialHandle={user?.handle || ""}
           walletAddress={user?.walletAddress}
-          onClose={() => setOnboardingOpen(false)}
+          onClose={() => { setOnboardingOpen(false); }}
           onComplete={(profile) => {
             setOnboardingOpen(false);
             if (profile.avatarUrl) setUserAvatarUrl(profile.avatarUrl);
@@ -3466,7 +3465,7 @@ export function SpartaApp({
             >
               <button
                 type="button"
-                onClick={() => setCreatedMarketModal(null)}
+                onClick={() => { setCreatedMarketModal(null); }}
                 aria-label="Close share modal"
                 className="absolute top-4 right-4 rounded-full p-1.5 text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
               >
@@ -3503,7 +3502,7 @@ export function SpartaApp({
                     navigator.clipboard?.writeText(referralUrl);
                     playClickSound();
                     setCopiedReferralLink(true);
-                    setTimeout(() => setCopiedReferralLink(false), 2000);
+                    setTimeout(() => { setCopiedReferralLink(false); }, 2000);
                   }}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-extrabold text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
@@ -3523,7 +3522,7 @@ export function SpartaApp({
                   href={xShareUrl}
                   target="_blank"
                   rel="noreferrer"
-                  onClick={() => playClickSound()}
+                  onClick={() => { playClickSound(); }}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-xs font-extrabold text-[var(--surface)] transition hover:opacity-90"
                 >
                   <XLogoIcon size={14} />
@@ -3549,7 +3548,7 @@ export function SpartaApp({
       <MatchCentreDrawer
         match={selectedMatch}
         markets={feed?.markets ?? []}
-        onClose={() => setSelectedMatch(null)}
+        onClose={() => { setSelectedMatch(null); }}
         onTrade={executeOneClickOrder}
         onCommitVault={handleCommitVault}
       />
@@ -3558,21 +3557,21 @@ export function SpartaApp({
         season={selectedSeason}
         markets={feed?.markets ?? []}
         defaultStakeLabel={formatStakeChip(defaultStakeUsd)}
-        onClose={() => setSelectedSeason(null)}
+        onClose={() => { setSelectedSeason(null); }}
         onOneClickBet={executeOneClickOrder}
       />
 
       <MarketDetailDrawer
         market={selectedMarketDetail}
         defaultStakeLabel={formatStakeChip(defaultStakeUsd)}
-        onClose={() => setSelectedMarketDetail(null)}
+        onClose={() => { setSelectedMarketDetail(null); }}
         onOneClickBet={executeOneClickOrder}
       />
 
       <NotificationsDrawer
         open={notificationsOpen}
         alerts={allAlerts}
-        onClose={() => setNotificationsOpen(false)}
+        onClose={() => { setNotificationsOpen(false); }}
         onMarkAllRead={handleMarkAllRead}
         onSendTestAlert={() => {
           playFillSound();

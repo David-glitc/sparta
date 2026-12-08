@@ -1,5 +1,5 @@
-import { Batch, Db, stmt, write } from "@/server/db";
-import { IngestState } from "../model";
+import { type Batch, type Db, stmt, write } from "@/server/db";
+import { type IngestState } from "../model";
 
 export interface IngestStateDao {
   list(): Promise<IngestState[]>;

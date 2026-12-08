@@ -20,7 +20,7 @@ import {
   UserPlus,
   Zap,
 } from "@/components/icons";
-import { Market, Match, SocialPost } from "@/lib/types";
+import { type Market, type Match, type SocialPost } from "@/lib/types";
 import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
@@ -122,7 +122,7 @@ export function PostDetailClient({
 
   const showNotice = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => { setToast(null); }, 3000);
   };
 
   const handleReplySubmit = async (e: React.FormEvent) => {
@@ -196,7 +196,7 @@ export function PostDetailClient({
       navigator.clipboard?.writeText(window.location.href).catch(() => {});
     }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => { setCopied(false); }, 2000);
   };
 
   return (
@@ -218,7 +218,7 @@ export function PostDetailClient({
         </div>
         <button
           type="button"
-          onClick={() => setPayToken(payToken === "USDC" ? "SOL" : "USDC")}
+          onClick={() => { setPayToken(payToken === "USDC" ? "SOL" : "USDC"); }}
           className="gloss-surface inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold text-[var(--ink)]"
         >
           {payToken === "USDC" ? <UsdcIcon size={14} /> : <SolIcon size={14} />}
@@ -285,7 +285,7 @@ export function PostDetailClient({
                       <span>·</span>
                       <button
                         type="button"
-                        onClick={() => setFollowing(!following)}
+                        onClick={() => { setFollowing(!following); }}
                         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
                           following
                             ? "bg-[var(--surface-2)] text-[var(--ink-2)]"
@@ -429,7 +429,7 @@ export function PostDetailClient({
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-xs font-bold text-[var(--muted)]">
             <button
               type="button"
-              onClick={() => setLiked(!liked)}
+              onClick={() => { setLiked(!liked); }}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-[var(--surface-2)] ${
                 liked ? "text-[var(--no-ink)]" : ""
               }`}
@@ -443,7 +443,7 @@ export function PostDetailClient({
             </span>
             <button
               type="button"
-              onClick={() => setReposted(!reposted)}
+              onClick={() => { setReposted(!reposted); }}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 transition hover:bg-[var(--surface-2)] ${
                 reposted ? "text-[var(--yes-ink)]" : ""
               }`}
@@ -482,7 +482,7 @@ export function PostDetailClient({
               <textarea
                 rows={2}
                 value={replyText}
-                onChange={(e) => setReplyText(e.target.value)}
+                onChange={(e) => { setReplyText(e.target.value); }}
                 maxLength={500}
                 placeholder={
                   isNewsWire
@@ -566,8 +566,7 @@ export function PostDetailClient({
                   <div className="mt-2 pl-[46px]">
                     <button
                       type="button"
-                      onClick={() =>
-                        setLikedCommentIds((prev) => ({ ...prev, [c.id]: !prev[c.id] }))
+                      onClick={() => { setLikedCommentIds((prev) => ({ ...prev, [c.id]: !prev[c.id] })); }
                       }
                       className={`inline-flex items-center gap-1 text-xs font-semibold transition ${
                         cLiked ? "text-[var(--no-ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
