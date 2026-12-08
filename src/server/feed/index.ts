@@ -1,4 +1,5 @@
 import { socialDaos } from "@/server/social";
+import { parseStringArray } from "@/lib/json-guards";
 import { type Sport, SPORTS } from "./model";
 import { type FeedService, newFeedService, type SavedSports } from "./service";
 
@@ -6,9 +7,9 @@ const savedSports: SavedSports = {
   async forHandle(handle) {
     try {
       const row = await socialDaos()?.profiles.getByHandle(handle);
-      const parsed: unknown = JSON.parse(row?.favorite_sports || "[]");
-
-      return Array.isArray(parsed) ? parsed.filter((s): s is Sport => (SPORTS as readonly string[]).includes(s)) : [];
+      return parseStringArray(row?.favorite_sports).filter((s): s is Sport =>
+        (SPORTS as readonly string[]).includes(s)
+      );
     } catch {
       return [];
     }

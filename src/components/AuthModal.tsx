@@ -6,6 +6,20 @@ import { Check, CreditCard, Shield, X } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { GoogleIcon, XLogoIcon } from "./BrandIcons";
 
+// The Solana wallet a browser extension injects on window (Phantom, Solflare, Backpack).
+// Only the members this modal calls; each wallet adds more.
+interface InjectedSolanaWallet {
+  publicKey?: { toString(): string } | null;
+  connect(): Promise<{ publicKey?: { toString(): string } } | undefined>;
+  signMessage?(message: Uint8Array, encoding?: string): Promise<Uint8Array | { signature: Uint8Array }>;
+}
+
+type WalletWindow = Window & {
+  phantom?: { solana?: InjectedSolanaWallet };
+  solana?: InjectedSolanaWallet;
+  solflare?: InjectedSolanaWallet;
+};
+
 export interface AuthUser {
   handle: string;
   displayName: string;
@@ -110,9 +124,8 @@ export function AuthModal({
     setError(null);
     setConnectingWallet(true);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const w = window as any;
-      const provider = w?.phantom?.solana || w?.solana || w?.solflare;
+      const w = window as WalletWindow;
+      const provider = w.phantom?.solana || w.solana || w.solflare;
       if (!provider) {
         setError(
           "No browser Solana wallet detected. Use 'Continue with X / Google' above for an instant embedded Solana wallet."
@@ -120,7 +133,7 @@ export function AuthModal({
         return;
       }
       const resp = await provider.connect();
-      const pubkey = resp?.publicKey?.toString?.() || provider?.publicKey?.toString?.();
+      const pubkey = resp?.publicKey?.toString() || provider.publicKey?.toString();
       if (!pubkey) throw new Error("Wallet did not return an address.");
 
       // Real cryptographic message signing (SIWS-style)
@@ -130,9 +143,10 @@ export function AuthModal({
         const msg = new TextEncoder().encode(
           `Sign in to SPARTA\nWallet: ${pubkey}\nTimestamp: ${new Date().toISOString()}`
         );
+        // Phantom resolves to { signature }, some wallets to the bytes themselves.
         const signed = await provider.signMessage(msg, "utf8");
-        const bytes: Uint8Array = signed?.signature ?? signed;
-        if (bytes && bytes.length) {
+        const bytes = signed instanceof Uint8Array ? signed : signed.signature;
+        if (bytes.length) {
           sigHex = Array.from(bytes.slice(0, 12))
             .map((b) => b.toString(16).padStart(2, "0"))
             .join("");

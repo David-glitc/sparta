@@ -31,7 +31,7 @@ export interface Repository {
 const MAX_BATCH = 400;
 
 function contentHash(value: unknown): string {
-  const text = JSON.stringify(value, (k, v) => (k === "updatedAt" ? undefined : v));
+  const text = JSON.stringify(value, (k: string, v: unknown) => (k === "updatedAt" ? undefined : v));
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
