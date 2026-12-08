@@ -92,7 +92,7 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
 
     return () => {
       document.removeEventListener("keydown", onKey);
-      (opener.current as HTMLElement | null)?.focus?.();
+      (opener.current as HTMLElement | null)?.focus();
     };
   }, [onClose]);
 

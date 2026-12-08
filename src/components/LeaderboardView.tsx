@@ -129,7 +129,7 @@ export function LeaderboardView({
       if (!row) continue;
       row.postsCount += 1;
       row.likes += post.likes || 0;
-      for (const mid of post.taggedMarketIds ?? []) {
+      for (const mid of post.taggedMarketIds) {
         row.marketsTouched.add(mid);
       }
     }

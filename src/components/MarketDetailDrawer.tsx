@@ -6,6 +6,7 @@ import { type Market } from "@/lib/types";
 import { getVenueAdapter } from "@/lib/venues";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { WorldIcon } from "./BrandIcons";
+import { itemAt } from "@/lib/arrays";
 
 interface MarketDetailDrawerProps {
   market: Market | null;
@@ -83,7 +84,9 @@ export function MarketDetailDrawer({
     .join(" ");
   const areaPath = `${linePath} L ${(w - pad).toFixed(1)} ${h - pad} L ${pad} ${h - pad} Z`;
 
-  const activePoint = hoverIdx !== null ? coords[hoverIdx] : coords[coords.length - 1];
+  const activePoint = itemAt(coords, hoverIdx ?? coords.length - 1);
+  // The series always has points when there is a market; this keeps an empty one from crashing.
+  if (!activePoint) return null;
   const maxBookSize = Math.max(
     ...book.bids.map((b) => b.size),
     ...book.asks.map((a) => a.size),
@@ -210,7 +213,7 @@ export function MarketDetailDrawer({
               )}
 
               {/* Hover crosshair & dot */}
-              {activePoint && (
+              {(
                 <>
                   <line
                     x1={activePoint.x}

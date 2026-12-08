@@ -70,9 +70,9 @@ export function PostDetailClient({
       const email = privyUser.email?.address || privyUser.google?.email;
       const twitterHandle = privyUser.twitter?.username;
       const solAcc =
-        privyUser.linkedAccounts?.find(
+        privyUser.linkedAccounts.find(
           (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
-        ) || privyUser.linkedAccounts?.find((a) => a.type === "wallet");
+        ) || privyUser.linkedAccounts.find((a) => a.type === "wallet");
       const addr =
         (solAcc && "address" in solAcc ? solAcc.address : undefined) || privyUser.wallet?.address;
       const name =

@@ -18,7 +18,7 @@ export function PwaInstallPill({ compact = false }: { compact?: boolean }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const isStandalone =
-      window.matchMedia?.("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     if (isStandalone) {
       setInstalled(true);

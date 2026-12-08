@@ -115,17 +115,17 @@ export function MarketDetailPageClient({
   const [market, setMarket] = useState<Market>(initialMarket);
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
-    let active = true;
+    const unmounted = new AbortController();
     void (async () => {
       try {
         const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-        if (active && price > 0) setSolPriceUsd(price);
+        if (!unmounted.signal.aborted && price > 0) setSolPriceUsd(price);
       } catch {
         // fallback stays SOL_PRICE_FALLBACK
       }
     })();
     return () => {
-      active = false;
+      unmounted.abort();
     };
   }, []);
   const [usdcBalance, setUsdcBalance] = useState<number>(0);
@@ -133,9 +133,9 @@ export function MarketDetailPageClient({
   const [depositOpen, setDepositOpen] = useState(false);
   const [signing, setSigning] = useState(false);
   const solAcc =
-    privyUser?.linkedAccounts?.find(
+    privyUser?.linkedAccounts.find(
       (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
-    ) || privyUser?.linkedAccounts?.find((a) => a.type === "wallet");
+    ) || privyUser?.linkedAccounts.find((a) => a.type === "wallet");
   const walletAddress =
     (solAcc && "address" in solAcc ? solAcc.address : undefined) || privyUser?.wallet?.address;
 
@@ -394,7 +394,7 @@ export function MarketDetailPageClient({
         setSigning(true);
         try {
           const connectedWallet =
-            privyWallets.find((w) => w.address === walletAddress) ?? privyWallets[0];
+            privyWallets.find((w) => w.address === walletAddress) ?? privyWallets.at(0);
           if (!connectedWallet) {
             throw new Error("Solana wallet still initializing — please retry in a moment.");
           }
@@ -692,10 +692,12 @@ export function MarketDetailPageClient({
                 onMouseLeave={() => { setHoverIdx(null); }}
                 onMouseMove={(e) => { scrubChart(e.clientX, e.currentTarget); }}
                 onTouchStart={(e) => {
-                  if (e.touches[0]) scrubChart(e.touches[0].clientX, e.currentTarget);
+                  const touch = e.touches.item(0);
+                      if (touch) scrubChart(touch.clientX, e.currentTarget);
                 }}
                 onTouchMove={(e) => {
-                  if (e.touches[0]) scrubChart(e.touches[0].clientX, e.currentTarget);
+                  const touch = e.touches.item(0);
+                      if (touch) scrubChart(touch.clientX, e.currentTarget);
                 }}
                 onTouchEnd={() => { setHoverIdx(null); }}
               >
@@ -1569,7 +1571,7 @@ function TradeTicketCard({
             )}
           </span>
         </div>
-        {heldShares && (heldShares.yes > 0 || heldShares.no > 0) && (
+        {(heldShares.yes > 0 || heldShares.no > 0) && (
           <div className="flex justify-between gap-2">
             <span className="text-[var(--muted)]">Held shares</span>
             <span className="font-semibold text-[var(--ink)]">

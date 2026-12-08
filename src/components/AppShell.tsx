@@ -94,9 +94,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     }
 
     const solWallet =
-      privyUser.linkedAccounts?.find(
+      privyUser.linkedAccounts.find(
         (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
-      ) || privyUser.linkedAccounts?.find((a) => a.type === "wallet");
+      ) || privyUser.linkedAccounts.find((a) => a.type === "wallet");
 
     const walletAddress =
       (solWallet && "address" in solWallet ? solWallet.address : undefined) ||

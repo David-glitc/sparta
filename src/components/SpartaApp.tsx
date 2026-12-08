@@ -159,17 +159,17 @@ export function SpartaApp({
   const [tab, setTab] = useState<AppTab>(initialTab);
   const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
   useEffect(() => {
-    let active = true;
+    const unmounted = new AbortController();
     void (async () => {
       try {
         const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-        if (active && price > 0) setSolPriceUsd(price);
+        if (!unmounted.signal.aborted && price > 0) setSolPriceUsd(price);
       } catch {
         // fallback stays SOL_PRICE_FALLBACK
       }
     })();
     return () => {
-      active = false;
+      unmounted.abort();
     };
   }, []);
   useEffect(() => {
@@ -348,8 +348,7 @@ export function SpartaApp({
     try {
       const r = await fetch("/api/news");
       if (!r.ok) return;
-      const d = (await r.json()) as { items?: LiveSportsNewsItem[] };
-      const incoming = Array.isArray(d?.items) ? d.items : [];
+      const incoming = ownArrayField<LiveSportsNewsItem>(await r.json(), "items") ?? [];
       if (incoming.length === 0) return;
       setLiveNews(incoming.slice(0, 6));
 
@@ -360,7 +359,7 @@ export function SpartaApp({
       const existingKeys = new Set<string>();
       for (const p of currentPosts) {
         existingKeys.add(p.id);
-        const h = p.newsCard?.headline?.trim().toLowerCase();
+        const h = p.newsCard?.headline.trim().toLowerCase();
         if (h) existingKeys.add(h);
       }
 
@@ -479,9 +478,9 @@ export function SpartaApp({
     }
 
     const solWallet =
-      privyUser.linkedAccounts?.find(
+      privyUser.linkedAccounts.find(
         (a) => a.type === "wallet" && "chainType" in a && a.chainType === "solana"
-      ) || privyUser.linkedAccounts?.find((a) => a.type === "wallet");
+      ) || privyUser.linkedAccounts.find((a) => a.type === "wallet");
 
     const walletAddress =
       (solWallet && "address" in solWallet ? solWallet.address : undefined) ||
@@ -670,7 +669,7 @@ export function SpartaApp({
       "CBS Sports": "cbs_sports",
     };
     const incomingPosts: SocialPost[] = pendingNews.map((item) => {
-      const sourceName = item.source || "ESPN";
+      const sourceName = item.source;
       return {
         id: `news-${item.id}`,
         authorHandle: handleBySource[sourceName] || "espn_wire",
@@ -699,7 +698,7 @@ export function SpartaApp({
       const seenHeadlines = new Set<string>();
       const merged: SocialPost[] = [];
       for (const post of [...incomingPosts, ...prev.posts]) {
-        const h = post.newsCard?.headline?.trim().toLowerCase();
+        const h = post.newsCard?.headline.trim().toLowerCase();
         if (seenIds.has(post.id) || (h && seenHeadlines.has(h))) continue;
         seenIds.add(post.id);
         if (h) seenHeadlines.add(h);
@@ -848,7 +847,7 @@ export function SpartaApp({
         setSigning(true);
         try {
           const connectedWallet =
-            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets[0];
+            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
           const market = marketMap.get(pos.marketId);
           if (!connectedWallet) {
             throw new Error("Solana wallet still initializing — please retry in a moment.");
@@ -948,7 +947,7 @@ export function SpartaApp({
         setSigning(true);
         try {
           const connectedWallet =
-            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets[0];
+            spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
           if (!connectedWallet) {
             throw new Error("Solana wallet still initializing — please retry in a moment.");
           }
@@ -1345,9 +1344,9 @@ export function SpartaApp({
               </div>
 
               {/* Collapsible Featured Market & Sports Intelligence Insights */}
-              {(feed?.markets?.[0] || (feed?.matches?.length ?? 0) > 0) && (() => {
-                const liveMk = feed?.markets?.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
-                const heroMk = liveMk ?? feed?.markets?.[0];
+              {(feed?.markets.at(0) || (feed?.matches.length ?? 0) > 0) && (() => {
+                const liveMk = feed?.markets.find((mk) => mk.matchId && matchMap.get(mk.matchId)?.status === "live");
+                const heroMk = liveMk ?? feed?.markets.at(0);
                 const heroMt = heroMk?.matchId ? matchMap.get(heroMk.matchId) : undefined;
                 const isLive = heroMt?.status === "live";
                 const heroYes = heroMk ? Math.round(heroMk.yesPrice * 100) : 50;
@@ -1410,7 +1409,7 @@ export function SpartaApp({
                                 {isLive ? (
                                   <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-rose-300 tabular-nums">
                                     <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
-                                    Live{heroMt?.clock ? ` · ${heroMt.clock}` : ""}
+                                    Live{heroMt.clock ? ` · ${heroMt.clock}` : ""}
                                   </span>
                                 ) : (
                                   <span className="truncate rounded-full bg-white/10 px-2.5 py-0.5 text-white/80">
@@ -2287,7 +2286,7 @@ export function SpartaApp({
                           ? "esports"
                           : "football";
                   const connectedWallet =
-                    spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets[0];
+                    spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
                   let launchTxSignature: string | undefined;
                   if (connectedWallet) {
                     setSigning(true);
@@ -3358,10 +3357,10 @@ export function SpartaApp({
                           href={item.url}
                           target="_blank"
                           rel="noreferrer"
-                          title={`Open source on ${item.source || "Wire"}`}
+                          title={`Open source on ${item.source}`}
                           className="inline-flex items-center gap-0.5 text-[var(--muted)] hover:text-[var(--accent)]"
                         >
-                          {item.source || "Wire"} <ArrowUpRight className="h-2.5 w-2.5" />
+                          {item.source} <ArrowUpRight className="h-2.5 w-2.5" />
                         </a>
                       </div>
                       <Link

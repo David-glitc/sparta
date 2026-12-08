@@ -58,7 +58,7 @@ export function ClubBadge({
     setLogoFailed(false);
   }, [logoUrl]);
 
-  const resolvedSport: Exclude<SportKey, "all"> = sport ?? club.sport ?? "football";
+  const resolvedSport: Exclude<SportKey, "all"> = sport ?? club.sport;
   const displayLabel = name || (showFullName ? club.name : club.code);
   const dotSize = Math.min(22, Math.max(14, size));
   const useRealLogo = Boolean(logoUrl && !logoFailed);

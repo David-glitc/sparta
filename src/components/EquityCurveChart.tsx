@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { playClickSound } from "@/lib/sound";
+import { itemAt } from "@/lib/arrays";
 
 export type TimeframeKey = "24H" | "7D" | "30D" | "ALL";
 
@@ -113,11 +114,12 @@ export function EquityCurveChart({
       ? padT + plotH * 0.65
       : padT + (1 - (startVal - minVal) / span) * plotH;
 
-    let hi = pts[0];
-    let lo = pts[0];
+    // Both stay undefined for an empty series.
+    let hi: (typeof pts)[number] | undefined;
+    let lo: (typeof pts)[number] | undefined;
     for (const p of pts) {
-      if (p.value > hi.value) hi = p;
-      if (p.value < lo.value) lo = p;
+      if (!hi || p.value > hi.value) hi = p;
+      if (!lo || p.value < lo.value) lo = p;
     }
 
     return {
@@ -134,7 +136,7 @@ export function EquityCurveChart({
     };
   }, [activeSeries, height, plotH, plotW, startVal]);
 
-  const activeCoord = coords[displayIdx];
+  const activeCoord = itemAt(coords, displayIdx);
   const gradId = `eq-grad-${tf}-${isPositive ? "up" : "dn"}`;
 
   const scrubFromClientX = (clientX: number, el: SVGSVGElement) => {
@@ -238,10 +240,12 @@ export function EquityCurveChart({
           className="h-auto w-full overflow-visible"
           onMouseMove={(e) => { scrubFromClientX(e.clientX, e.currentTarget); }}
           onTouchStart={(e) => {
-            if (e.touches[0]) scrubFromClientX(e.touches[0].clientX, e.currentTarget);
+            const touch = e.touches.item(0);
+            if (touch) scrubFromClientX(touch.clientX, e.currentTarget);
           }}
           onTouchMove={(e) => {
-            if (e.touches[0]) scrubFromClientX(e.touches[0].clientX, e.currentTarget);
+            const touch = e.touches.item(0);
+            if (touch) scrubFromClientX(touch.clientX, e.currentTarget);
           }}
           onTouchEnd={() => { setHoverIdx(null); }}
         >
