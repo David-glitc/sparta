@@ -401,10 +401,14 @@ export function executeOrder(req: OrderRequest, overrideMarket?: Market): OrderR
   }
 
   const side: "buy" | "sell" = req.side === "sell" ? "sell" : "buy";
-  const isLimit = req.type === "limit" && typeof req.limitPrice === "number" && req.limitPrice > 0 && req.limitPrice < 1;
+  const limitPrice =
+    req.type === "limit" && typeof req.limitPrice === "number" && req.limitPrice > 0 && req.limitPrice < 1
+      ? req.limitPrice
+      : undefined;
+  const isLimit = limitPrice !== undefined;
 
-  let execPrice = isLimit
-    ? Number(req.limitPrice!.toFixed(2))
+  let execPrice = limitPrice !== undefined
+    ? Number(limitPrice.toFixed(2))
     : req.outcome === "yes"
       ? market.yesPrice
       : market.noPrice;

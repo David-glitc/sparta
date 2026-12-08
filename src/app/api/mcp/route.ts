@@ -63,6 +63,9 @@ const PROTECTED_TOOLS = [
 
 const PROTECTED_TOOL_SET = new Set<string>(PROTECTED_TOOLS);
 
+const UNAUTHORIZED_TOOL_MESSAGE =
+  "Unauthorized: Valid Bearer Agent API Key required. Generate a scoped key in SPARTA Settings → AI Agent & MCP and pass Authorization: Bearer sparta_sk_...";
+
 interface McpAuthContext {
   keyId: string;
   walletAddress: string;
@@ -432,9 +435,7 @@ async function executeTool(
 
   if (PROTECTED_TOOL_SET.has(name)) {
     if (!authContext) {
-      return toolError(
-        "Unauthorized: Valid Bearer Agent API Key required. Generate a scoped key in SPARTA Settings → AI Agent & MCP and pass Authorization: Bearer sparta_sk_..."
-      );
+      return toolError(UNAUTHORIZED_TOOL_MESSAGE);
     }
 
     const forbiddenMsg = `Forbidden: This Agent API Key is scoped exclusively to @${authContext.handle} (${authContext.walletAddress}) and cannot access or act for another user.`;
@@ -692,7 +693,9 @@ async function executeTool(
     }
 
     case "get_wallet_balance": {
-      const walletAddress = authContext!.walletAddress;
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
+      const walletAddress = auth.walletAddress;
       if (!isValidSolanaAddress(walletAddress)) {
         return toolError(
           "Invalid walletAddress. Provide a valid Solana Mainnet Base58 public key (32-44 chars)."
@@ -710,7 +713,9 @@ async function executeTool(
     }
 
     case "get_user_orders": {
-      const walletAddress = authContext!.walletAddress;
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
+      const walletAddress = auth.walletAddress;
       if (!isValidSolanaAddress(walletAddress)) {
         return toolError(
           "Invalid walletAddress. Provide a valid Solana Mainnet Base58 public key (32-44 chars)."
@@ -794,9 +799,11 @@ async function executeTool(
     }
 
     case "register_market_maker": {
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
       const firmName =
         typeof args.firmName === "string" ? args.firmName.trim() : "";
-      const solanaPubkey = authContext!.walletAddress;
+      const solanaPubkey = auth.walletAddress;
       const contactEmail =
         typeof args.contactEmail === "string" ? args.contactEmail.trim() : "";
 
@@ -904,12 +911,14 @@ async function executeTool(
     }
 
     case "register_agent_user": {
-      const handle = authContext!.handle.trim().replace(/^@/, "").toLowerCase();
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
+      const handle = auth.handle.trim().replace(/^@/, "").toLowerCase();
       const displayName = sanitizeUntrustedText(
         typeof args.displayName === "string" ? args.displayName : "",
         48
       );
-      const walletAddress = authContext!.walletAddress;
+      const walletAddress = auth.walletAddress;
       const bio = sanitizeUntrustedText(typeof args.bio === "string" ? args.bio : "", 160);
       const favoriteSports = Array.isArray(args.favoriteSports)
         ? args.favoriteSports.map((s) => sanitizeUntrustedText(String(s), 24)).filter(Boolean).slice(0, 6)
@@ -963,8 +972,10 @@ async function executeTool(
     }
 
     case "prepare_limit_order": {
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
       const check = validateLimitOrderParams({
-        walletAddress: authContext!.walletAddress,
+        walletAddress: auth.walletAddress,
         marketId: args.marketId,
         outcome: args.outcome,
         side: args.side,
@@ -1059,6 +1070,8 @@ async function executeTool(
     }
 
     case "approve_limit_order": {
+      const auth = authContext;
+      if (!auth) return toolError(UNAUTHORIZED_TOOL_MESSAGE);
       const intentId = typeof args.intentId === "string" ? args.intentId.trim() : "";
       const approvalToken = typeof args.approvalToken === "string" ? args.approvalToken.trim() : "";
       const decision = typeof args.decision === "string" ? args.decision.trim().toLowerCase() : "";
@@ -1098,9 +1111,9 @@ async function executeTool(
       if (!row) {
         return toolError(`Order intent '${intentId}' not found.`);
       }
-      if (row.wallet_address !== authContext!.walletAddress) {
+      if (row.wallet_address !== auth.walletAddress) {
         return toolError(
-          `Forbidden: This Agent API Key is scoped exclusively to @${authContext!.handle} (${authContext!.walletAddress}) and cannot access or act for another user.`
+          `Forbidden: This Agent API Key is scoped exclusively to @${auth.handle} (${auth.walletAddress}) and cannot access or act for another user.`
         );
       }
       if (row.approval_token !== approvalToken) {

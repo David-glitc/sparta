@@ -162,11 +162,20 @@ export function newSportsService(repo: Repository, provider: (budget: FetchBudge
       const known = new Map((await repo.ingestState.list()).map((s) => [s.leagueId, s]));
       const active = LEAGUES.filter((l) => l.isActive);
       const states = new Map(active.map((l) => [l.id, { ...(known.get(l.id) ?? emptyState(l.id)) }]));
+      // Every active league has an entry from the line above; this keeps that true for any league.
+      const stateOf = (league: League): IngestState => {
+        let st = states.get(league.id);
+        if (!st) {
+          st = emptyState(league.id);
+          states.set(league.id, st);
+        }
+        return st;
+      };
       const report: IngestReport["leagues"] = [];
 
       // Scoreboards first: live scores are the freshest data the app shows, so they get the budget before anything slower-moving.
       for (const league of active) {
-        const st = states.get(league.id)!;
+        const st = stateOf(league);
         const wide = olderThan(st.wideWindowAt, WIDE_EVERY, now);
         const window = wide
           ? { from: new Date(now.getTime() - WIDE_BACK), to: new Date(now.getTime() + WIDE_AHEAD) }
@@ -191,7 +200,7 @@ export function newSportsService(repo: Repository, provider: (budget: FetchBudge
 
       let teamLists = 0;
       for (const league of teamLeagues) {
-        const st = states.get(league.id)!;
+        const st = stateOf(league);
         if (teamLists >= limits.maxTeamLists || !olderThan(st.teamsAt, TEAMS_EVERY, now)) continue;
         teamLists++;
         try {
@@ -205,7 +214,7 @@ export function newSportsService(repo: Repository, provider: (budget: FetchBudge
 
       let standingsDone = 0;
       for (const league of teamLeagues) {
-        const st = states.get(league.id)!;
+        const st = stateOf(league);
         if (standingsDone >= limits.maxStandings || !olderThan(st.standingsAt, STANDINGS_EVERY, now)) continue;
         const season = await repo.seasons.current(league.id);
         if (!season) continue;
@@ -225,7 +234,7 @@ export function newSportsService(repo: Repository, provider: (budget: FetchBudge
       let rosters = 0;
       for (const league of teamLeagues) {
         if (rosters >= limits.maxRosters) break;
-        const st = states.get(league.id)!;
+        const st = stateOf(league);
         const ids = await repo.teamLeagues.teamIdsForLeague(league.id);
         if (ids.length === 0) continue;
         while (rosters < limits.maxRosters) {

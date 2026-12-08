@@ -141,10 +141,11 @@ export function McpSetupCard({
         setError(data.error || "Failed to generate agent key.");
       } else {
         setNewApiKey(data.apiKey);
-        if (data.key) {
+        const { key } = data;
+        if (key) {
           setKeys((prev) => [
-            { ...data.key!, lastUsedAt: null },
-            ...prev.filter((k) => k.id !== data.key!.id),
+            { ...key, lastUsedAt: null },
+            ...prev.filter((k) => k.id !== key.id),
           ]);
         } else {
           void loadKeysAndIntents();

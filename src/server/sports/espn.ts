@@ -254,8 +254,9 @@ function eventsOf(comp: EspnCompetition, homeProviderId: string | undefined, awa
 }
 
 function competitionsOf(ev: EspnEvent): Array<{ comp: EspnCompetition; label: string | null }> {
-  if (ev.competitions?.length) {
-    return ev.competitions.map((comp) => ({ comp, label: ev.competitions!.length > 1 ? comp.type?.text || comp.type?.abbreviation || null : null }));
+  const comps = ev.competitions;
+  if (comps?.length) {
+    return comps.map((comp) => ({ comp, label: comps.length > 1 ? comp.type?.text || comp.type?.abbreviation || null : null }));
   }
 
   return (ev.groupings ?? []).flatMap((g) => (g.competitions ?? []).map((comp) => ({ comp, label: g.grouping?.displayName ?? null })));
@@ -366,7 +367,7 @@ export function mapStandings(league: League, json: EspnStandingsNode): Standings
     const entries = node.standings?.entries ?? [];
     if (entries.length) {
       const rows = entries
-        .filter((e) => e.team)
+        .filter((e): e is typeof e & { team: EspnTeam } => e.team !== undefined)
         .map((e, i) => {
           const stats: Record<string, string> = {};
           for (const s of e.stats ?? []) {
@@ -377,10 +378,10 @@ export function mapStandings(league: League, json: EspnStandingsNode): Standings
 
           return {
             rank: typeof rankStat === "number" && rankStat > 0 ? rankStat : i + 1,
-            teamId: teamId(league, e.team!.id),
-            teamName: e.team!.displayName,
-            teamCode: (e.team!.abbreviation || e.team!.displayName.slice(0, 3)).toUpperCase(),
-            logoUrl: e.team!.logos?.[0]?.href ?? null,
+            teamId: teamId(league, e.team.id),
+            teamName: e.team.displayName,
+            teamCode: (e.team.abbreviation || e.team.displayName.slice(0, 3)).toUpperCase(),
+            logoUrl: e.team.logos?.[0]?.href ?? null,
             stats,
           };
         })
@@ -415,7 +416,7 @@ export function newEspnProvider(baseUrl: string, budget: FetchBudget): SportsPro
       );
       const list = json.sports?.[0]?.leagues?.[0]?.teams ?? [];
 
-      return list.filter((t) => t.team).map((t) => mapTeam(league, t.team!, now));
+      return list.flatMap((t) => (t.team ? [mapTeam(league, t.team, now)] : []));
     },
     async roster(league, team, now) {
       const json = await get<{ athletes?: Array<EspnAthlete | { items?: EspnAthlete[] }> }>(

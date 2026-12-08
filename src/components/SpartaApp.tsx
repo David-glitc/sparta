@@ -2821,7 +2821,9 @@ export function SpartaApp({
                     <button
                       type="button"
                       onClick={() => {
-                        void copyText(user.walletAddress!).then((ok) => {
+                        const address = user.walletAddress;
+                        if (!address) return;
+                        void copyText(address).then((ok) => {
                           if (!ok) return;
                           playClickSound();
                           setCopiedSettingsWallet(true);
