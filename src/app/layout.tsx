@@ -104,7 +104,7 @@ export default function RootLayout({
         {/* Service worker registration */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').then(function(r){console.log('SPARTA SW registered',r.scope)}).catch(function(e){console.log('SPARTA SW register failed',e)}})}}();`,
+            __html: `(function(){if('serviceWorker'in navigator){navigator.serviceWorker.register('/sw.js').then(function(r){console.log('SPARTA SW registered',r.scope)}).catch(function(e){console.log('SPARTA SW register failed',e)})}})();`,
           }}
         />
       </head>
