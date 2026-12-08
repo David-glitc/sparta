@@ -1,0 +1,53 @@
+// Strict lint for SPARTA. Run with `npm run lint`; `npm run check` runs it with the tsgo typecheck.
+// next.config.ts skips both during `next build`, so a passing build proves neither.
+import { FlatCompat } from "@eslint/eslintrc";
+import tseslint from "typescript-eslint";
+
+const compat = new FlatCompat({ baseDirectory: import.meta.dirname });
+
+export default tseslint.config(
+  {
+    ignores: [".next/**", ".open-next/**", ".wrangler/**", "node_modules/**", "public/**", "next-env.d.ts"],
+  },
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...tseslint.configs.strictTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    linterOptions: {
+      reportUnusedDisableDirectives: "error",
+    },
+    rules: {
+      // No any: not written, and not flowing in from JSON, catch clauses or untyped libraries.
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unsafe-assignment": "error",
+      "@typescript-eslint/no-unsafe-member-access": "error",
+      "@typescript-eslint/no-unsafe-call": "error",
+      "@typescript-eslint/no-unsafe-return": "error",
+      "@typescript-eslint/no-unsafe-argument": "error",
+      "@typescript-eslint/use-unknown-in-catch-callback-variable": "error",
+
+      // Promises: an unhandled rejection in a route or click handler fails silently.
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
+      // Template literals with numbers are everywhere in price and score labels.
+      "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
+
+      "react-hooks/exhaustive-deps": "error",
+      eqeqeq: ["error", "always"],
+      "no-console": ["error", { allow: ["warn", "error"] }],
+    },
+  },
+  {
+    // Plain JS config files are outside the TypeScript project.
+    files: ["**/*.{js,mjs,cjs}"],
+    ...tseslint.configs.disableTypeChecked,
+  }
+);

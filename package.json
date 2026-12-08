@@ -7,8 +7,9 @@
     "build": "next build",
     "cf:build": "opennextjs-cloudflare build",
     "start": "next start",
-    "lint": "next lint",
-    "typecheck": "tsgo --noEmit"
+    "lint": "eslint .",
+    "typecheck": "tsgo --noEmit",
+    "check": "tsgo --noEmit && eslint ."
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.31.1",
@@ -27,14 +28,18 @@
     "react-feather": "^2.0.10"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@tailwindcss/postcss": "^4.0.14",
     "@types/bn.js": "^5.1.6",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@typescript/native-preview": "^7.0.0-dev.20260707.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "tailwindcss": "^4.0.14",
     "typescript": "^5.8.2",
+    "typescript-eslint": "^8.75.0",
     "wrangler": "^4.170.0"
   }
 }
