@@ -199,22 +199,227 @@ export async function fetchLiveOrdersAndPositionsFromD1(markets: Market[]): Prom
   }
 }
 
+const VENUE_FALLBACK_HANDLES = new Set([
+  "polymarket",
+  "world.xyz",
+  "kalshi",
+  "sparta_trader",
+  "alex_sports",
+]);
+
+function isPlaceholderWalletAddress(w: string | null | undefined): boolean {
+  if (!w) return true;
+  const trimmed = w.trim();
+  return !trimmed || trimmed === "7xSP...9kR2" || trimmed.includes("...") || trimmed.length < 12;
+}
+
+function matchOrderMarket(
+  rawMarketId: string,
+  markets: Market[],
+  marketById: Map<string, Market>
+): Market | undefined {
+  const exact = marketById.get(rawMarketId);
+  if (exact) return exact;
+  // Support legacy pmamm-* and numeric/alphanumeric suffix IDs
+  const suffixMatch = rawMarketId.match(/([a-z0-9]{2,6})$/i);
+  const suffix = suffixMatch?.[1]?.toLowerCase();
+  if (suffix) {
+    const bySuffix = markets.find(
+      (m) => m.id.endsWith(`-${suffix}`) || m.id.endsWith(suffix)
+    );
+    if (bySuffix) return bySuffix;
+  }
+  return undefined;
+}
+
+interface RawOrderFeedRow {
+  id: string;
+  market_id: string;
+  outcome: string;
+  side?: string | null;
+  amount_usd: number;
+  shares: number;
+  avg_price: number;
+  creator_handle: string;
+  wallet_address?: string | null;
+  tx_signature?: string | null;
+  created_at: string;
+}
+
+export async function fetchLiveTradePostsFromD1(markets: Market[]): Promise<SocialPost[]> {
+  const db = getDb();
+  if (!db || markets.length === 0) return [];
+
+  try {
+    let rows: RawOrderFeedRow[] = [];
+    try {
+      rows = await db.all<RawOrderFeedRow>(
+        stmt(
+          `SELECT id, market_id, outcome, side, amount_usd, shares, avg_price, creator_handle, wallet_address, tx_signature, created_at
+           FROM sparta_orders
+           ORDER BY created_at DESC
+           LIMIT 12`
+        )
+      );
+    } catch {
+      rows = await db.all<RawOrderFeedRow>(
+        stmt(
+          `SELECT id, market_id, outcome, amount_usd, shares, avg_price, creator_handle, wallet_address, created_at
+           FROM sparta_orders
+           ORDER BY created_at DESC
+           LIMIT 12`
+        )
+      );
+    }
+
+    if (rows.length === 0) return [];
+
+    // Best-effort lookup of trader handles & display names across D1 tables
+    const [streakRows, pmammRows, profileRows, onboardingRows] = await Promise.all([
+      db
+        .all<{ wallet_address: string; handle: string }>(
+          stmt(
+            `SELECT wallet_address, handle FROM sparta_streaks WHERE handle IS NOT NULL AND handle != ''`
+          )
+        )
+        .catch(() => []),
+      db
+        .all<{ creator_wallet: string; creator_handle: string }>(
+          stmt(
+            `SELECT creator_wallet, creator_handle FROM sparta_pmamm_markets WHERE creator_wallet IS NOT NULL AND creator_wallet != ''`
+          )
+        )
+        .catch(() => []),
+      db
+        .all<{ handle: string; display_name: string }>(
+          stmt(`SELECT handle, display_name FROM sparta_profiles`)
+        )
+        .catch(() => []),
+      db
+        .all<{ handle: string }>(stmt(`SELECT handle FROM sparta_onboarding`))
+        .catch(() => []),
+    ]);
+
+    const walletToHandle = new Map<string, string>();
+    for (const row of pmammRows) {
+      const clean = row.creator_handle.trim().replace(/^@/, "");
+      if (row.creator_wallet && clean && !VENUE_FALLBACK_HANDLES.has(clean.toLowerCase())) {
+        walletToHandle.set(row.creator_wallet, clean);
+      }
+    }
+    for (const row of streakRows) {
+      const clean = row.handle.trim().replace(/^@/, "");
+      if (row.wallet_address && clean && !VENUE_FALLBACK_HANDLES.has(clean.toLowerCase())) {
+        walletToHandle.set(row.wallet_address, clean);
+      }
+    }
+
+    const handleToDisplayName = new Map<string, string>();
+    for (const row of onboardingRows) {
+      const clean = row.handle.trim().replace(/^@/, "");
+      if (clean) handleToDisplayName.set(clean.toLowerCase(), `@${clean}`);
+    }
+    for (const row of profileRows) {
+      const clean = row.handle.trim().replace(/^@/, "");
+      if (clean && row.display_name.trim()) {
+        handleToDisplayName.set(clean.toLowerCase(), row.display_name.trim());
+      }
+    }
+
+    const marketById = new Map(markets.map((m) => [m.id, m]));
+    const tradePosts: SocialPost[] = [];
+
+    for (const r of rows) {
+      const matchedMarket = matchOrderMarket(r.market_id, markets, marketById);
+      if (!matchedMarket) continue;
+
+      const rawWallet = typeof r.wallet_address === "string" ? r.wallet_address.trim() : "";
+      const wallet = !isPlaceholderWalletAddress(rawWallet) ? rawWallet : undefined;
+      const mappedHandle = wallet ? walletToHandle.get(wallet) : undefined;
+      const rawCreator = r.creator_handle.trim().replace(/^@/, "");
+      const usableCreator =
+        rawCreator && !VENUE_FALLBACK_HANDLES.has(rawCreator.toLowerCase()) ? rawCreator : "";
+
+      let authorHandle: string;
+      let authorName: string;
+      if (mappedHandle) {
+        authorHandle = mappedHandle;
+        authorName = handleToDisplayName.get(mappedHandle.toLowerCase()) ?? `@${mappedHandle}`;
+      } else if (usableCreator) {
+        authorHandle = usableCreator;
+        authorName = handleToDisplayName.get(usableCreator.toLowerCase()) ?? `@${usableCreator}`;
+      } else if (wallet) {
+        authorHandle = `sol_${wallet.slice(0, 6).toLowerCase()}`;
+        authorName = `${wallet.slice(0, 4)}…${wallet.slice(-4)}`;
+      } else if (rawCreator && rawCreator.toLowerCase() !== "alex_sports") {
+        authorHandle = rawCreator;
+        authorName = handleToDisplayName.get(rawCreator.toLowerCase()) ?? `@${rawCreator}`;
+      } else {
+        authorHandle = "sparta_trader";
+        authorName = "SPARTA Trader";
+      }
+
+      const side: "buy" | "sell" = r.side === "sell" ? "sell" : "buy";
+      const outcome: "yes" | "no" = r.outcome === "no" ? "no" : "yes";
+      const shares = r.shares || 0;
+      const amountUsd = r.amount_usd || 0;
+      const avgPrice =
+        r.avg_price ||
+        (outcome === "yes" ? matchedMarket.yesPrice : matchedMarket.noPrice);
+      const priceCents = Math.max(1, Math.min(99, Math.round(avgPrice * 100)));
+      const txSignature = r.tx_signature?.trim() || undefined;
+      const actionVerb = side === "sell" ? "Sold" : "Bought";
+
+      tradePosts.push({
+        id: `trade-${r.id}`,
+        authorHandle,
+        authorName,
+        authorTier: "Verified",
+        brierScore: 0.15,
+        body: `${actionVerb} ${shares.toFixed(1)} ${outcome.toUpperCase()} shares ($${amountUsd.toFixed(2)} @ ${priceCents}¢)`,
+        taggedMarketIds: [matchedMarket.id],
+        likes: 0,
+        replies: 0,
+        createdAt: r.created_at,
+        txSignature,
+        tradeCard: {
+          side,
+          outcome,
+          shares: Number(shares.toFixed(2)),
+          amountUsd: Number(amountUsd.toFixed(2)),
+          avgPrice,
+          walletAddress: wallet,
+          txSignature,
+        },
+      });
+    }
+
+    return tradePosts;
+  } catch {
+    return [];
+  }
+}
+
 export async function buildLiveFeedPosts(
   markets: Market[],
   options?: { forceRefresh?: boolean }
 ): Promise<SocialPost[]> {
-  const [d1Rows, liveNews] = await Promise.all([
+  const [d1Rows, liveNews, tradePosts] = await Promise.all([
     fetchPostsFromD1(),
     fetchLiveSportsNews(options).catch(() => []),
+    fetchLiveTradePostsFromD1(markets).catch(() => []),
   ]);
 
   const userPosts = mapD1PostsToSocial(d1Rows);
   const newsPosts = mapLiveNewsToFeedPosts(liveNews, markets);
 
   // Ensure EVERY launched Solana Devnet market (sparta_pmamm_markets) is clearly
-  // represented in the feed even if no user post or breaking news story tagged it yet.
+  // represented in the feed even if no user post, live trade, or breaking news story tagged it yet.
   const representedMarketIds = new Set<string>();
   for (const post of userPosts) {
+    for (const id of post.taggedMarketIds) representedMarketIds.add(id);
+  }
+  for (const post of tradePosts) {
     for (const id of post.taggedMarketIds) representedMarketIds.add(id);
   }
   for (const post of newsPosts) {
@@ -242,10 +447,32 @@ export async function buildLiveFeedPosts(
       createdAt: m.createdAt,
     }));
 
-  // Real D1 user posts & launched Devnet markets first, followed by live multi-network sports news cards
-  const combined = [...userPosts, ...launchedMarketPosts, ...newsPosts];
+  // Merge real user posts + live on-chain trades chronologically, then interleave with breaking 5-network news
+  const communityPosts = [...userPosts, ...tradePosts].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+
+  const interleaved: SocialPost[] = [];
+  let cIdx = 0;
+  let nIdx = 0;
+  let lIdx = 0;
+  while (cIdx < communityPosts.length || nIdx < newsPosts.length || lIdx < launchedMarketPosts.length) {
+    // Up to 2 real community/trade items
+    for (let k = 0; k < 2 && cIdx < communityPosts.length; k++) {
+      interleaved.push(communityPosts[cIdx++]);
+    }
+    // 1 breaking sports news card
+    if (nIdx < newsPosts.length) {
+      interleaved.push(newsPosts[nIdx++]);
+    }
+    // 1 launched market post if any remain
+    if (lIdx < launchedMarketPosts.length) {
+      interleaved.push(launchedMarketPosts[lIdx++]);
+    }
+  }
+
   const seen = new Set<string>();
-  return combined.filter((p) => {
+  return interleaved.filter((p) => {
     if (seen.has(p.id)) return false;
     seen.add(p.id);
     return true;

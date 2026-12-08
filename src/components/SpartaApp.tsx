@@ -1667,7 +1667,9 @@ export function SpartaApp({
                 )}
                 {filteredPosts.map((post) => {
                   const isNewsWire = Boolean(post.newsCard);
-                  const isHotTakeWithoutMarket = !isNewsWire && post.taggedMarketIds.length === 0;
+                  const tradeTxSig = post.txSignature || post.tradeCard?.txSignature;
+                  const isTradeActivity = Boolean(post.tradeCard || tradeTxSig);
+                  const isHotTakeWithoutMarket = !isNewsWire && !isTradeActivity && post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
                   const postAvatarId = avatarPackForHandle(post.authorHandle);
 
@@ -1789,6 +1791,33 @@ export function SpartaApp({
                           />
                           Holding {post.positionBadge.outcome === "yes" ? "Yes" : "No"} from{" "}
                           {Math.round(post.positionBadge.entryPrice * 100)}¢
+                        </div>
+                      )}
+
+                      {isTradeActivity && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              post.tradeCard?.side === "sell"
+                                ? "bg-[var(--no-soft)] text-[var(--no-ink)]"
+                                : "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                            }`}
+                          >
+                            <Zap className="h-3 w-3" />
+                            Live Trade
+                          </span>
+                          {tradeTxSig && (
+                            <a
+                              href={`https://solscan.io/tx/${encodeURIComponent(tradeTxSig)}?cluster=devnet`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Verify Solana Devnet transaction on Solscan"
+                              className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                            >
+                              Verified On-Chain
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          )}
                         </div>
                       )}
 

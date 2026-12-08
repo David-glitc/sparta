@@ -244,6 +244,18 @@ export interface SocialPost {
   likes: number;
   replies: number;
   createdAt: string;
+  /** Optional Solana Devnet transaction signature for on-chain verified trade activity posts. */
+  txSignature?: string;
+  /** Present when this feed item surfaces a live user trade from sparta_orders. */
+  tradeCard?: {
+    side: "buy" | "sell";
+    outcome: "yes" | "no";
+    shares: number;
+    amountUsd: number;
+    avgPrice: number;
+    walletAddress?: string;
+    txSignature?: string;
+  };
   /** Why this post was recommended to this visitor. Absent for people they follow. */
   reason?: string;
   /** Present when this feed item is a live ESPN breaking sports news card. */
