@@ -51,6 +51,20 @@ export default tseslint.config(
       // `x != null` is the one loose comparison allowed: it means "not null and not undefined".
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": ["error", { allow: ["warn", "error"] }],
+
+      // Parsed JSON is `unknown` (src/types/strict-json.d.ts); casting it would undo that. Read it
+      // with the helpers in src/lib/json-guards.ts instead.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "TSAsExpression > AwaitExpression > CallExpression[callee.property.name='json']",
+          message: "Don't cast a JSON body; check it with a reader from src/lib/json-guards.ts.",
+        },
+        {
+          selector: "TSAsExpression > CallExpression[callee.object.name='JSON'][callee.property.name='parse']",
+          message: "Don't cast JSON.parse; check the value with a reader from src/lib/json-guards.ts.",
+        },
+      ],
     },
   },
   {

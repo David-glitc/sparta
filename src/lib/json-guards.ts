@@ -145,6 +145,7 @@ export function ownArrayField<T>(body: unknown, key: string): T[] | undefined {
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 export function parseOwnJson<T>(text: string): T {
   // The one sanctioned cast: see the doc comment above.
+  // eslint-disable-next-line no-restricted-syntax
   return JSON.parse(text) as T;
 }
 
