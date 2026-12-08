@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Check, Copy, Download, Eye, EyeOff, Share2 } from "@/components/icons";
 import { SpartaLogo } from "./SpartaLogo";
 import { playClickSound, playFillSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 type CardStyle = "obsidian" | "emerald" | "ceramic";
 
@@ -40,9 +41,11 @@ export function PnlCardStudio({
 
   const copyRef = () => {
     playClickSound();
-    navigator.clipboard?.writeText(refUrl).catch(() => {});
-    setCopied(true);
-    setTimeout(() => { setCopied(false); }, 2000);
+    void copyText(refUrl).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => { setCopied(false); }, 2000);
+    });
   };
 
   const downloadPng = () => {

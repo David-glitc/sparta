@@ -60,6 +60,7 @@ import { EquityCurveChart } from "./EquityCurveChart";
 import { DepositModal } from "./DepositModal";
 import { PullToRefresh } from "./PullToRefresh";
 import { ShareSheet } from "./ShareSheet";
+import { copyText } from "@/lib/clipboard";
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
 const NotificationsDrawer = dynamic(
@@ -2849,10 +2850,12 @@ export function SpartaApp({
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(user.walletAddress!);
-                        playClickSound();
-                        setCopiedSettingsWallet(true);
-                        setTimeout(() => { setCopiedSettingsWallet(false); }, 1800);
+                        void copyText(user.walletAddress!).then((ok) => {
+                          if (!ok) return;
+                          playClickSound();
+                          setCopiedSettingsWallet(true);
+                          setTimeout(() => { setCopiedSettingsWallet(false); }, 1800);
+                        });
                       }}
                       className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
                       title={user.walletAddress}
@@ -3499,10 +3502,12 @@ export function SpartaApp({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(referralUrl);
-                    playClickSound();
-                    setCopiedReferralLink(true);
-                    setTimeout(() => { setCopiedReferralLink(false); }, 2000);
+                    void copyText(referralUrl).then((ok) => {
+                      if (!ok) return;
+                      playClickSound();
+                      setCopiedReferralLink(true);
+                      setTimeout(() => { setCopiedReferralLink(false); }, 2000);
+                    });
                   }}
                   className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 text-xs font-extrabold text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >

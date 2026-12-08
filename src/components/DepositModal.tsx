@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Check, Copy, RefreshCw, Shield, X } from "@/components/icons";
 import { SolIcon, UsdcIcon } from "./BrandIcons";
 import { playClickSound, playFillSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 interface DepositModalProps {
   open: boolean;
@@ -235,10 +236,12 @@ export function DepositModal({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(walletAddress);
-                    playClickSound();
-                    setCopied(true);
-                    setTimeout(() => { setCopied(false); }, 1800);
+                    void copyText(walletAddress).then((ok) => {
+                      if (!ok) return;
+                      playClickSound();
+                      setCopied(true);
+                      setTimeout(() => { setCopied(false); }, 1800);
+                    });
                   }}
                   className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1 text-[11px] font-extrabold text-white"
                 >

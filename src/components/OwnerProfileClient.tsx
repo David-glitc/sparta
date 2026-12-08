@@ -26,6 +26,7 @@ import { EquityCurveChart } from "./EquityCurveChart";
 import { PnlCardStudio } from "./PnlCardStudio";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { isSoundMuted, playClickSound, playFillSound, setSoundMuted } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 const CLUB_PRESETS = ["Arsenal", "Real Madrid", "Bayern Munich", "Chelsea", "Boston Celtics", "Scuderia Ferrari"];
 const PLAYER_PRESETS = ["Bukayo Saka", "Jayson Tatum", "Lewis Hamilton", "Carlos Alcaraz", "Cole Palmer", "Ilia Topuria"];
@@ -407,10 +408,12 @@ export function OwnerProfileClient() {
               <button
                 type="button"
                 onClick={() => {
-                  navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}`);
-                  playClickSound();
-                  setNotice("Public profile link copied");
-                  setTimeout(() => { setNotice(null); }, 2000);
+                  void copyText(`https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}`).then((ok) => {
+                    if (!ok) return;
+                    playClickSound();
+                    setNotice("Public profile link copied");
+                    setTimeout(() => { setNotice(null); }, 2000);
+                  });
                 }}
                 className="gloss-surface flex h-9 w-9 items-center justify-center rounded-xl text-[var(--ink)]"
                 title="Share public profile"
@@ -561,10 +564,12 @@ export function OwnerProfileClient() {
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard?.writeText(`https://sparta.kierkegaard.space/app?ref=${referralCode}`);
-                playClickSound();
-                setCopiedCode(true);
-                setTimeout(() => { setCopiedCode(false); }, 1800);
+                void copyText(`https://sparta.kierkegaard.space/app?ref=${referralCode}`).then((ok) => {
+                  if (!ok) return;
+                  playClickSound();
+                  setCopiedCode(true);
+                  setTimeout(() => { setCopiedCode(false); }, 1800);
+                });
               }}
               className="gloss-cta inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold"
             >

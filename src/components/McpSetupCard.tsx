@@ -15,6 +15,7 @@ import {
   X,
 } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 const MCP_URL = "https://sparta.kierkegaard.space/api/mcp";
 
@@ -315,10 +316,12 @@ export function McpSetupCard({
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard?.writeText(newApiKey);
-                playClickSound();
-                setCopiedKey(true);
-                setTimeout(() => { setCopiedKey(false); }, 1800);
+                void copyText(newApiKey).then((ok) => {
+                  if (!ok) return;
+                  playClickSound();
+                  setCopiedKey(true);
+                  setTimeout(() => { setCopiedKey(false); }, 1800);
+                });
               }}
               className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--yes)] px-2.5 py-1 text-[11px] font-extrabold text-white"
             >
@@ -457,10 +460,12 @@ export function McpSetupCard({
         <button
           type="button"
           onClick={() => {
-            navigator.clipboard?.writeText(MCP_URL);
-            playClickSound();
-            setCopiedUrl(true);
-            setTimeout(() => { setCopiedUrl(false); }, 1800);
+            void copyText(MCP_URL).then((ok) => {
+              if (!ok) return;
+              playClickSound();
+              setCopiedUrl(true);
+              setTimeout(() => { setCopiedUrl(false); }, 1800);
+            });
           }}
           className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] transition hover:bg-[var(--surface-3)]"
         >
@@ -476,10 +481,12 @@ export function McpSetupCard({
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard?.writeText(mcpJsonSnippet);
-              playClickSound();
-              setCopiedJson(true);
-              setTimeout(() => { setCopiedJson(false); }, 1800);
+              void copyText(mcpJsonSnippet).then((ok) => {
+                if (!ok) return;
+                playClickSound();
+                setCopiedJson(true);
+                setTimeout(() => { setCopiedJson(false); }, 1800);
+              });
             }}
             className="inline-flex items-center gap-1 font-bold text-[var(--accent)] hover:underline"
           >

@@ -26,6 +26,7 @@ import { ClubBadge } from "./ClubBadge";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { currentHandle } from "@/lib/session";
 import { playClickSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 interface CommentItem {
   id: string;
@@ -176,7 +177,7 @@ export function PostDetailClient({
       return;
     }
     try {
-      await fetch("/api/tips", {
+      const res = await fetch("/api/tips", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -185,18 +186,21 @@ export function PostDetailClient({
           token: payToken,
         }),
       });
+      // Only claim the tip when the server took it; a refused or failed request used to say "Tipped" too.
+      if (!res.ok) throw new Error(String(res.status));
+      showNotice(`Tipped @${post.authorHandle} ${payToken === "SOL" ? "0.03 SOL" : "$5 USDC"}`);
     } catch {
-      // ignore
+      showNotice("Tip didn't go through. Try again.");
     }
-    showNotice(`Tipped @${post.authorHandle} ${payToken === "SOL" ? "0.03 SOL" : "$5 USDC"}`);
   };
 
   const handleCopyLink = () => {
-    if (typeof window !== "undefined") {
-      navigator.clipboard?.writeText(window.location.href).catch(() => {});
-    }
-    setCopied(true);
-    setTimeout(() => { setCopied(false); }, 2000);
+    if (typeof window === "undefined") return;
+    void copyText(window.location.href).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => { setCopied(false); }, 2000);
+    });
   };
 
   return (

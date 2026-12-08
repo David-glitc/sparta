@@ -2,14 +2,17 @@
 
 import React, { useState } from "react";
 import { Check, Copy } from "@/components/icons";
+import { copyText } from "@/lib/clipboard";
 
 export function ReferralCopyBox({ referralUrl }: { referralUrl: string }) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(referralUrl);
-    setCopied(true);
-    setTimeout(() => { setCopied(false); }, 1800);
+    void copyText(referralUrl).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      setTimeout(() => { setCopied(false); }, 1800);
+    });
   };
 
   return (

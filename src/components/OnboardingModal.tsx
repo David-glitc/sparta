@@ -7,6 +7,7 @@ import type { SportKey } from "@/lib/types";
 import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 import { SportIllustration } from "./ClubBadge";
 import { playClickSound, playFillSound } from "@/lib/sound";
+import { copyText } from "@/lib/clipboard";
 
 export interface OnboardingProfile {
   handle: string;
@@ -678,10 +679,12 @@ export function OnboardingModal({
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(walletAddress);
-                        playClickSound();
-                        setCopied(true);
-                        setTimeout(() => { setCopied(false); }, 1800);
+                        void copyText(walletAddress).then((ok) => {
+                          if (!ok) return;
+                          playClickSound();
+                          setCopied(true);
+                          setTimeout(() => { setCopied(false); }, 1800);
+                        });
                       }}
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-1 text-[11px] font-extrabold text-white"
                     >
