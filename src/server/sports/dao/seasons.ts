@@ -59,7 +59,7 @@ export function newSeasonsDao(db: Db): SeasonsDao {
       const rows = await db.all<StandingsRowDb>(
         stmt(`SELECT id, league_id, standings_json, standings_updated_at FROM seasons WHERE id = ?`, seasonId)
       );
-      const r = rows[0];
+      const r = rows.at(0);
       if (!r || !r.standings_json || !r.standings_updated_at) return null;
 
       return {

@@ -1,6 +1,7 @@
 import { getSpartaState } from "@/lib/store";
 import { getDb, stmt } from "@/server/db";
 import type { Market, Match, OrderBook, OrderBookLevel, SportKey } from "@/lib/types";
+import { asMarketSport } from "@/lib/sport-keys";
 
 interface GammaMarket {
   id: string;
@@ -474,7 +475,7 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         id: cleanId,
         venue: "pm-amm",
         chain: "solana",
-        sport: (r.sport as Exclude<SportKey, "all">) || "football",
+        sport: asMarketSport(r.sport) ?? "football",
         league: cleanLeague,
         question: r.question,
         resolutionRule: `Resolves automatically using verified ${oracle} results.`,

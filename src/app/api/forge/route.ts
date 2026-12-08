@@ -1,13 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { commitToVault, forgeCreatorMarket } from "@/lib/store";
 import { asRecord, optionalString } from "@/lib/json-guards";
-import type { Market } from "@/lib/types";
-
-const SPORTS: readonly Market["sport"][] = ["football", "basketball", "tennis", "motorsport", "esports"];
-
-function toSport(value: unknown): Market["sport"] {
-  return SPORTS.find((s) => s === value) ?? "football";
-}
+import { asMarketSport } from "@/lib/sport-keys";
 
 /** A number from the body, or the fallback when it's missing or not numeric. */
 function numberOr(value: unknown, fallback: number): number {
@@ -31,7 +25,7 @@ export async function POST(req: NextRequest) {
     const market = forgeCreatorMarket({
       question,
       league: optionalString(body.league) || "UEFA Champions League",
-      sport: toSport(body.sport),
+      sport: asMarketSport(body.sport) ?? "football",
       matchId: optionalString(body.matchId) || undefined,
       resolutionRule,
       resolutionSource,

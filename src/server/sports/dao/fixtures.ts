@@ -66,7 +66,7 @@ export function newFixturesDao(db: Db): FixturesDao {
       const rows = await db.all<FixtureDetailRow>(
         stmt(`SELECT ${LIST_COLUMNS}, stats_json, events_json FROM fixtures WHERE id = ?`, id)
       );
-      const r = rows[0];
+      const r = rows.at(0);
       if (!r) return null;
 
       return {

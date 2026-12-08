@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
         wallet
       )
     );
-    const row = rows[0];
+    const row = rows.at(0);
     if (!row) {
       return NextResponse.json({
         ok: true,
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
         wallet
       )
     );
-    const existing = rows[0];
+    const existing = rows.at(0);
     let currentStreak = 1;
     let longestStreak = 1;
     let points = earned;

@@ -7,8 +7,9 @@ export interface PostRow {
   author_name: string;
   body: string;
   tagged_markets: string;
-  likes: number;
-  reposts: number;
+  // Nullable in d1/schema.sql (DEFAULT only, no NOT NULL).
+  likes: number | null;
+  reposts: number | null;
   created_at: string;
 }
 

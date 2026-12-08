@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CLUB_ASSETS, getClubAsset } from "@/lib/sports-assets";
+import { findClubAsset, getClubAsset } from "@/lib/sports-assets";
 import { SportIcon } from "./SportIcons";
 import { type SportKey } from "@/lib/types";
 
@@ -20,7 +20,7 @@ interface ClubBadgeProps {
 // sport, and (when a name is given) a matching name. ESPN reuses three-letter codes across leagues,
 // so "BAR" for Barnsley must not borrow Barcelona's crest.
 function curatedLogo(code: string, name: string | undefined, sport: Exclude<SportKey, "all"> | undefined): string | undefined {
-  const asset = CLUB_ASSETS[code.trim().toUpperCase()];
+  const asset = findClubAsset(code.trim().toUpperCase());
   if (!asset?.logo) return undefined;
   if (sport && sport !== asset.sport) return undefined;
   const n = (name ?? "").trim().toLowerCase();

@@ -24,7 +24,7 @@ interface CachedFeed {
 let cachedFeed: CachedFeed | null = null;
 const CACHE_TTL_MS = 60_000;
 
-const BENCHMARK_CONSENSUS: Record<string, { impliedYes: number; book: string }> = {
+const BENCHMARK_CONSENSUS: Partial<Record<string, { impliedYes: number; book: string }>> = {
   "mkt-pmamm-ars-qf": { impliedYes: 0.68, book: "Pinnacle / Polymarket Consensus" },
   "mkt-world-ars-bay-ft": { impliedYes: 0.72, book: "Pinnacle / Bet365 Consensus" },
   "mkt-pmamm-saka-shots": { impliedYes: 0.48, book: "Opta / DraftKings Props Consensus" },

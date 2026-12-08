@@ -15,7 +15,8 @@ function getCtx(): AudioContext | null {
     // ignore
   }
   if (!audioCtx) {
-    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const w = window as Window & { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
+    const Ctor = w.AudioContext ?? w.webkitAudioContext;
     if (Ctor) audioCtx = new Ctor();
   }
   if (audioCtx && audioCtx.state === "suspended") {

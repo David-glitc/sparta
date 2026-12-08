@@ -1,4 +1,4 @@
-import { CLUB_ASSETS } from "@/lib/sports-assets";
+import { findClubAsset } from "@/lib/sports-assets";
 import {
   type Athlete,
   type Competitor,
@@ -41,7 +41,7 @@ interface EspnCompetitor {
   id: string;
   homeAway?: "home" | "away";
   winner?: boolean;
-  score?: string | { displayValue?: string };
+  score?: string | { displayValue?: string } | null;
   order?: number;
   team?: EspnTeam;
   athlete?: EspnAthlete;
@@ -122,7 +122,7 @@ export function teamId(league: League, providerTeamId: string): string {
 
 export function mapTeam(league: League, t: EspnTeam, now: Date): Team {
   const code = (t.abbreviation || t.displayName.slice(0, 3)).toUpperCase();
-  const curated = CLUB_ASSETS[code];
+  const curated = findClubAsset(code);
   const c1 = hex(t.color, "#334155");
   const c2 = hex(t.alternateColor, "#FFFFFF");
   const colors: [string, string, string] =

@@ -88,5 +88,5 @@ export function rankMarkets(
         },
       };
     })
-    .sort((a, b) => (b.rankScore ?? 0) - (a.rankScore ?? 0));
+    .sort((a, b) => b.rankScore - a.rankScore);
 }

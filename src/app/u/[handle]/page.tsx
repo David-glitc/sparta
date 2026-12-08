@@ -59,11 +59,11 @@ export default async function PublicUserProfilePage({
   );
 
   const creatorVolumeUsd = Math.max(
-    userMarkets.reduce((sum, m) => sum + (m.volume24h ?? 0), 0),
-    userAccruals.reduce((sum, a) => sum + (a.takerVolumeUsd ?? 0), 0)
+    userMarkets.reduce((sum, m) => sum + m.volume24h, 0),
+    userAccruals.reduce((sum, a) => sum + a.takerVolumeUsd, 0)
   );
-  const creatorFeesUsd = userAccruals.reduce((sum, a) => sum + (a.accruedUsd ?? 0), 0);
-  const totalLikes = userPosts.reduce((sum, p) => sum + (p.likes ?? 0), 0);
+  const creatorFeesUsd = userAccruals.reduce((sum, a) => sum + a.accruedUsd, 0);
+  const totalLikes = userPosts.reduce((sum, p) => sum + p.likes, 0);
 
   const displayName =
     d1Profile?.display_name || userPosts[0]?.authorName || handle;

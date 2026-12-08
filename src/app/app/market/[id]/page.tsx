@@ -23,7 +23,7 @@ export default async function MarketDetailPage({
     getAllLiveMarkets(),
     fetchLiveSportsMatches(),
   ]);
-  const market = foundMarket ?? allMarkets[0];
+  const market = foundMarket ?? allMarkets.at(0);
 
   if (!market) notFound();
 

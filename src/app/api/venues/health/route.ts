@@ -19,7 +19,7 @@ export async function GET() {
   try {
     const res = await solanaRpcCall<number>("getSlot", []);
     rpcOk = typeof res.result === "number";
-    rpcSlot = res.result ?? null;
+    rpcSlot = res.result;
   } catch (e) {
     rpcNote = e instanceof Error ? e.message : "rpc unavailable";
   }
@@ -54,7 +54,7 @@ export async function GET() {
            FROM sparta_orders`
         )
       );
-      const r = rows[0];
+      const r = rows.at(0);
       if (r) {
         traction = {
           totalTrades: r.total_trades || 0,

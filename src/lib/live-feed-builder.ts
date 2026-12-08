@@ -85,7 +85,7 @@ export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Mark
   return news.map((item) => {
     const marketSport = NEWS_SPORT_TO_MARKET_SPORT[item.sport];
     const matchingMarkets = markets.filter((m) => m.sport === marketSport && m.status !== "resolved");
-    const newsTokens = extractMeaningfulTokens(`${item.headline} ${item.description ?? ""}`);
+    const newsTokens = extractMeaningfulTokens(`${item.headline} ${item.description}`);
 
     let bestMarket: Market | undefined;
     let bestScore = 0;
@@ -123,7 +123,7 @@ export function mapLiveNewsToFeedPosts(news: LiveSportsNewsItem[], markets: Mark
 
     const attachedIds = bestMarket ? [bestMarket.id] : [];
 
-    const sourceName = item.source || "ESPN";
+    const sourceName = item.source;
 
     return {
       id: `news-${item.id}`,

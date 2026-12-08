@@ -58,7 +58,7 @@ export function personaliseMarkets(markets: Market[], matches: Match[], i: Inter
       const a = marketAffinity(m, m.matchId ? byId.get(m.matchId) : undefined, i);
       return { ...m, rankScore: Number(((m.rankScore ?? 0) + a.score).toFixed(4)), reason: a.reason };
     })
-    .sort((a, b) => (b.rankScore ?? 0) - (a.rankScore ?? 0));
+    .sort((a, b) => b.rankScore - a.rankScore);
 }
 
 // Posts: recent first, lifted by who wrote them and by what they are about.

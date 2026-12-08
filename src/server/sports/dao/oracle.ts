@@ -29,7 +29,7 @@ export function newOracleDao(db: Db): OracleDao {
           fixtureId
         )
       );
-      const r = rows[0];
+      const r = rows.at(0);
       if (!r) return null;
 
       return {

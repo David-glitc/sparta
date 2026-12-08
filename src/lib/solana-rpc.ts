@@ -103,7 +103,11 @@ export async function solanaRpcCall<T = unknown>(
         lastErr = new Error(data.error.message || "RPC error");
         continue;
       }
-      return { result: data.result as T, endpointIndex: idx };
+      if (data.result === undefined) {
+        lastErr = new Error("RPC reply had no result");
+        continue;
+      }
+      return { result: data.result, endpointIndex: idx };
     } catch (err) {
       lastErr = err instanceof Error ? err : new Error("RPC fetch failed");
     }
@@ -189,9 +193,9 @@ export async function fetchLiveSolanaWallet(
       .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
       .toFixed(2)
   );
-  const mainnetSolBalance = Number(((mainBalRes.result?.value ?? 0) / 1_000_000_000).toFixed(4));
+  const mainnetSolBalance = Number((mainBalRes.result.value / 1_000_000_000).toFixed(4));
   const mainnetUsdcBalance = Number(
-    (mainUsdcRes.result?.value ?? [])
+    mainUsdcRes.result.value
       .reduce((sum, acc) => sum + (acc.account?.data?.parsed?.info?.tokenAmount?.uiAmount ?? 0), 0)
       .toFixed(2)
   );

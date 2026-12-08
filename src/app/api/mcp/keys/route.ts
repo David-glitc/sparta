@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    const intent = rows[0];
+    const intent = rows.at(0);
     if (!intent) {
       return NextResponse.json(
         { ok: false, error: "Order intent not found for this wallet." },
@@ -227,7 +227,7 @@ export async function POST(req: NextRequest) {
       )
     );
 
-    const intent = rows[0];
+    const intent = rows.at(0);
     if (!intent) {
       return NextResponse.json(
         { ok: false, error: "Order intent not found for this wallet." },

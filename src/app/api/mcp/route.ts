@@ -23,6 +23,7 @@ import {
   filterFallbackTeams,
 } from "@/lib/sports-directory-fallback";
 import { getDb, stmt } from "@/server/db";
+import { isRecord } from "@/lib/json-guards";
 import { sportsService } from "@/server/sports";
 
 export const dynamic = "force-dynamic";
@@ -105,7 +106,7 @@ async function resolveMcpAuth(req: NextRequest): Promise<McpAuthContext | null> 
       )
     );
 
-    const row = rows[0];
+    const row = rows.at(0);
     if (!row) return null;
 
     // Fire-and-forget last_used_at audit update
@@ -1092,7 +1093,7 @@ async function executeTool(
           intentId
         )
       );
-      const row = rows[0];
+      const row = rows.at(0);
 
       if (!row) {
         return toolError(`Order intent '${intentId}' not found.`);
@@ -1238,9 +1239,8 @@ async function executeTool(
             `CoinGecko fan tokens fetch failed (HTTP ${res.status})${body ? `: ${body.slice(0, 200)}` : ""}`
           );
         }
-        const data = (await res.json()) as Record<
-          string,
-          { usd: number; usd_24h_change: number; usd_24h_vol: number }
+        const data = (await res.json()) as Partial<
+          Record<string, { usd?: number; usd_24h_change?: number; usd_24h_vol?: number }>
         >;
 
         const fanTokens = fanTokenIds.map((id) => {
@@ -1299,32 +1299,31 @@ export function GET() {
   });
 }
 
-interface JsonRpcRequest {
-  jsonrpc?: string;
-  id?: string | number | null;
-  method?: string;
-  params?: Record<string, unknown>;
+/** A JSON-RPC id is a string, a number or null; anything else is answered with null. */
+function jsonRpcId(value: unknown): string | number | null {
+  return typeof value === "string" || typeof value === "number" ? value : null;
 }
 
 async function handleJsonRpcMessage(
-  msg: JsonRpcRequest,
+  msg: unknown,
   authContext: McpAuthContext | null
 ): Promise<{
   status: number;
   body: Record<string, unknown>;
 }> {
-  if (!msg || typeof msg !== "object" || typeof msg.method !== "string") {
+  if (!isRecord(msg) || typeof msg.method !== "string") {
     return {
       status: 400,
       body: {
         jsonrpc: "2.0",
-        id: msg?.id ?? null,
+        id: isRecord(msg) ? jsonRpcId(msg.id) : null,
         error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" },
       },
     };
   }
 
-  const id = msg.id ?? null;
+  const id = jsonRpcId(msg.id);
+  const params = isRecord(msg.params) ? msg.params : undefined;
 
   switch (msg.method) {
     case "initialize":
@@ -1375,11 +1374,8 @@ async function handleJsonRpcMessage(
 
     case "tools/call": {
       const toolName =
-        typeof msg.params?.name === "string" ? msg.params.name : "";
-      const toolArgs =
-        msg.params?.arguments && typeof msg.params.arguments === "object"
-          ? (msg.params.arguments as Record<string, unknown>)
-          : undefined;
+        typeof params?.name === "string" ? params.name : "";
+      const toolArgs = isRecord(params?.arguments) ? params.arguments : undefined;
 
       if (!toolName) {
         return {
@@ -1465,7 +1461,7 @@ export async function POST(req: NextRequest) {
     }
     const results = await Promise.all(
       payload.map((item) =>
-        handleJsonRpcMessage(item as JsonRpcRequest, authContext)
+        handleJsonRpcMessage(item, authContext)
       )
     );
     return jsonWithCors(
@@ -1475,7 +1471,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { status, body } = await handleJsonRpcMessage(
-    payload as JsonRpcRequest,
+    payload,
     authContext
   );
   return jsonWithCors(body, status);

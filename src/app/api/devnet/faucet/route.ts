@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
         wallet
       )
     );
-    const row = rows[0];
+    const row = rows.at(0);
     if (!row) {
       return NextResponse.json({
         ok: true,

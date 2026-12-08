@@ -435,7 +435,7 @@ async function fetchAllNetworks(): Promise<LiveSportsNewsItem[]> {
   if (balanced.length > 0 || !newsCache) {
     newsCache = { fetchedAt: Date.now(), items: balanced };
   }
-  return newsCache?.items ?? balanced;
+  return newsCache.items;
 }
 
 function triggerBackgroundRefresh(): Promise<LiveSportsNewsItem[]> {

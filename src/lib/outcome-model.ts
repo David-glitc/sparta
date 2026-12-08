@@ -18,9 +18,8 @@ export interface OutcomeSignal {
   summary: string;
 }
 
-const HISTORICAL_PRIORS: Record<
-  string,
-  { modelYes: number; sample: number; summary: string }
+const HISTORICAL_PRIORS: Partial<
+  Record<string, { modelYes: number; sample: number; summary: string }>
 > = {
   "mkt-pmamm-ars-qf": {
     modelYes: 0.71,

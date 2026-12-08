@@ -170,9 +170,15 @@ export const CLUB_ASSETS: Record<string, ClubAsset> = {
   },
 };
 
+/** The curated asset for an exact club code, or undefined when we have none. */
+export function findClubAsset(code: string): ClubAsset | undefined {
+  return Object.hasOwn(CLUB_ASSETS, code) ? CLUB_ASSETS[code] : undefined;
+}
+
 export function getClubAsset(codeOrName: string): ClubAsset {
   const upper = codeOrName.trim().toUpperCase();
-  if (CLUB_ASSETS[upper]) return CLUB_ASSETS[upper];
+  const exact = findClubAsset(upper);
+  if (exact) return exact;
   const byName = Object.values(CLUB_ASSETS).find(
     (c) =>
       c.name.toLowerCase().includes(codeOrName.toLowerCase()) ||

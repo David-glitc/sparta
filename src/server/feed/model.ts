@@ -1,8 +1,8 @@
-import type { SportKey } from "@/lib/types";
+import { MARKET_SPORTS, type MarketSport } from "@/lib/sport-keys";
 
-export type Sport = Exclude<SportKey, "all">;
+export type Sport = MarketSport;
 
-export const SPORTS: readonly Sport[] = ["football", "basketball", "tennis", "motorsport", "esports"];
+export const SPORTS = MARKET_SPORTS;
 
 // What one visitor cares about. Handles are lowercase, team codes uppercase (e.g. "ARS").
 export interface Interests {

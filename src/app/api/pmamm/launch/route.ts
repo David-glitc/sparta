@@ -1,12 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
-import type { Market, SportKey } from "@/lib/types";
+import type { Market } from "@/lib/types";
+import { asMarketSport } from "@/lib/sport-keys";
 import { pickFields } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
 const PM_AMM_PROGRAM_ID = "EvWE8LGzzyZRDASKLnLBy9qZRuL8iaJYiPf2mRZh75yV";
-const VALID_SPORTS = new Set(["football", "basketball", "tennis", "motorsport", "esports"]);
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,10 +31,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sportRaw = (body.sport ?? "football").trim().toLowerCase();
-    const sport: Exclude<SportKey, "all"> = VALID_SPORTS.has(sportRaw)
-      ? (sportRaw as Exclude<SportKey, "all">)
-      : "football";
+    const sport = asMarketSport((body.sport ?? "").trim().toLowerCase()) ?? "football";
     const league = (body.league ?? "SPARTA Live").trim().replace(/pm-?amm/gi, "Live").slice(0, 60) || "SPARTA Live";
     const yesPrice = Math.min(0.95, Math.max(0.05, Number(body.yesPrice) || 0.5));
     const liquidityUsd = Math.min(100_000, Math.max(500, Number(body.liquidityUsd) || 5000));
