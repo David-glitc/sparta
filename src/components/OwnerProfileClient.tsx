@@ -68,6 +68,7 @@ export function OwnerProfileClient() {
   const [muted, setMuted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
@@ -242,6 +243,7 @@ export function OwnerProfileClient() {
 
   const saveProfile = async () => {
     setSaving(true);
+    setSaveError(null);
     playClickSound();
     const payload = {
       handle,
@@ -255,17 +257,23 @@ export function OwnerProfileClient() {
     };
     try {
       localStorage.setItem("sparta_owner_profile_v1", JSON.stringify(payload));
-      await fetch("/api/profile", {
+      const res = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        setSaveError("Couldn't save your profile. Try again.");
+        return;
+      }
       playFillSound();
       setSavedNotice(true);
       setTimeout(() => {
         setSavedNotice(false);
         setEditOpen(false);
       }, 900);
+    } catch {
+      setSaveError("Couldn't save your profile. Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -908,6 +916,11 @@ export function OwnerProfileClient() {
 
             {/* Sticky Modal Footer */}
             <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+              {saveError && (
+                <p role="alert" className="mr-auto text-xs font-semibold text-[var(--no-ink)]">
+                  {saveError}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => { setEditOpen(false); }}
