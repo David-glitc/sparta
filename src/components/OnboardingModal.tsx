@@ -8,6 +8,7 @@ import { DEFAULT_AVATAR_PACKS, PackAvatar } from "./AvatarPacks";
 import { SportIllustration } from "./ClubBadge";
 import { playClickSound, playFillSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
+import { asRecord, ownArrayField } from "@/lib/json-guards";
 
 export interface OnboardingProfile {
   handle: string;
@@ -90,7 +91,8 @@ export function OnboardingModal({
     fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.ok && d.claimed) setFaucetClaimed(true);
+        const body = asRecord(d);
+        if (body.ok === true && body.claimed === true) setFaucetClaimed(true);
       })
       .catch(() => {});
   }, [open, walletAddress]);
@@ -157,8 +159,8 @@ export function OnboardingModal({
           aRes.ok ? aRes.json() : { items: [] },
         ]);
         if (!alive) return;
-        setTeams(Array.isArray(tData?.items) ? tData.items : []);
-        setAthletes(Array.isArray(aData?.items) ? aData.items : []);
+        setTeams(ownArrayField<SearchTeam>(tData, "items") ?? []);
+        setAthletes(ownArrayField<SearchAthlete>(aData, "items") ?? []);
       } catch {
         // ignore transient search errors
       } finally {

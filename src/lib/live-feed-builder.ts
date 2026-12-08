@@ -1,4 +1,5 @@
 import { fetchPostsFromD1 } from "@/lib/d1";
+import { parseStringArray } from "@/lib/json-guards";
 import {
   fetchLiveSportsNews,
   type LiveSportsNewsItem,
@@ -25,12 +26,7 @@ const NEWS_SOURCE_HANDLE: Record<NewsNetwork, string> = {
 
 export function mapD1PostsToSocial(d1Rows: Awaited<ReturnType<typeof fetchPostsFromD1>>): SocialPost[] {
   return d1Rows.map((r) => {
-    let tagged: string[] = [];
-    try {
-      tagged = JSON.parse(r.tagged_markets || "[]");
-    } catch {
-      tagged = [];
-    }
+    const tagged = parseStringArray(r.tagged_markets);
     return {
       id: r.id,
       authorHandle: r.author_handle,

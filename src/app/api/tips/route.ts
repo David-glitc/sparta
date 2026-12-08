@@ -1,15 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSpartaState } from "@/lib/store";
 import { persistTipToD1 } from "@/lib/d1";
+import { asRecord, optionalString } from "@/lib/json-guards";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const toHandle = String(body.toHandle || "touchline").replace(/^@/, "");
-    const amount = Number(body.amount || 5);
+    const body = asRecord(await req.json());
+    const toHandle = (optionalString(body.toHandle) ?? "").trim().replace(/^@/, "");
+    const amount = body.amount === undefined ? 5 : Number(body.amount);
     const token = body.token === "SOL" ? "SOL" : "USDC";
 
-    if (amount <= 0) {
+    if (!toHandle) {
+      return NextResponse.json({ error: "Say who the tip is for." }, { status: 400 });
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
       return NextResponse.json({ error: "Tip amount must be positive." }, { status: 400 });
     }
 

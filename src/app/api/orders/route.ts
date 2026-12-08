@@ -5,6 +5,7 @@ import { copyService } from "@/server/copy";
 import { persistOrderToD1 } from "@/lib/d1";
 import { getDb, stmt } from "@/server/db";
 import { checkRateLimit } from "@/lib/rate-limit";
+import type { OrderListItem } from "@/lib/api-responses";
 import { isMainnetStrictMode, verifySolanaTxSignature } from "@/lib/solana-verify";
 import { type OrderReceipt, type OrderRequest } from "@/lib/types";
 
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
     }>(queryStmt);
     const markets = await getAllLiveMarkets();
     const marketMap = new Map(markets.map((m) => [m.id, m]));
-    const orders = rows.map((r) => {
+    const orders: OrderListItem[] = rows.map((r) => {
       const mk = marketMap.get(r.market_id);
       return {
         id: r.id,

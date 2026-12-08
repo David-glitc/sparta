@@ -61,6 +61,16 @@ import { DepositModal } from "./DepositModal";
 import { PullToRefresh } from "./PullToRefresh";
 import { ShareSheet } from "./ShareSheet";
 import { copyText } from "@/lib/clipboard";
+import { asRecord, ownApiBody, ownArrayField } from "@/lib/json-guards";
+import type {
+  FaucetResponse,
+  LaunchResponse,
+  OrderFillResponse,
+  OrdersResponse,
+  ProfileResponse,
+  StreakResponse,
+  WalletResponse,
+} from "@/lib/api-responses";
 // Vercel React Best Practices: dynamic imports for non-critical drawers & heavy subviews
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
 const NotificationsDrawer = dynamic(
@@ -298,15 +308,15 @@ export function SpartaApp({
       }
       const savedOwnerProfile = localStorage.getItem("sparta_owner_profile_v1");
       if (savedOwnerProfile) {
-        const owner = JSON.parse(savedOwnerProfile) as { avatarUrl?: string };
-        if (owner?.avatarUrl) setUserAvatarUrl(owner.avatarUrl);
+        const ownerAvatar = asRecord(JSON.parse(savedOwnerProfile)).avatarUrl;
+        if (typeof ownerAvatar === "string" && ownerAvatar) setUserAvatarUrl(ownerAvatar);
       }
       const savedPrefs = localStorage.getItem("sparta_prefs_v2");
       if (savedPrefs) {
-        const p = JSON.parse(savedPrefs);
-        if (p.payToken) setPayToken(p.payToken);
-        if (p.defaultStakeUsd) setDefaultStakeUsd(p.defaultStakeUsd);
-        if (p.slippagePct) setSlippagePct(p.slippagePct);
+        const p = asRecord(JSON.parse(savedPrefs));
+        if (p.payToken === "USDC" || p.payToken === "SOL") setPayToken(p.payToken);
+        if (typeof p.defaultStakeUsd === "number" && p.defaultStakeUsd > 0) setDefaultStakeUsd(p.defaultStakeUsd);
+        if (typeof p.slippagePct === "number" && p.slippagePct > 0) setSlippagePct(p.slippagePct);
         if (typeof p.oneClickEnabled === "boolean") setOneClickEnabled(p.oneClickEnabled);
       }
     } catch {
@@ -401,8 +411,8 @@ export function SpartaApp({
       const r = await fetch(`/api/orders?wallet=${encodeURIComponent(walletAddr)}`, {
         cache: "no-store",
       });
-      const d = r.ok ? await r.json() : null;
-      setLiveOrders(Array.isArray(d?.orders) ? d.orders : []);
+      const d = ownApiBody<OrdersResponse>(r.ok ? await r.json() : null);
+      setLiveOrders(Array.isArray(d.orders) ? d.orders : []);
     } catch {
       setLiveOrders([]);
     }
@@ -420,11 +430,13 @@ export function SpartaApp({
       fetch(`/api/solana?address=${encodeURIComponent(addr)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(addr)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
-      .then(([solData, faucetData]) => {
-        const mainnetUsdc = solData?.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
-        const mainnetSol = solData?.ok && solData.wallet ? Number(solData.wallet.solBalance) || 0 : 0;
-        const betaUsdc = faucetData?.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
-        const betaSol = faucetData?.ok && faucetData.claimed ? Number(faucetData.solDripped) || 0 : 0;
+      .then(([solJson, faucetJson]) => {
+        const solData = ownApiBody<WalletResponse>(solJson);
+        const faucetData = ownApiBody<FaucetResponse>(faucetJson);
+        const mainnetUsdc = solData.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
+        const mainnetSol = solData.ok && solData.wallet ? Number(solData.wallet.solBalance) || 0 : 0;
+        const betaUsdc = faucetData.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
+        const betaSol = faucetData.ok && faucetData.claimed ? Number(faucetData.solDripped) || 0 : 0;
         setUserBalanceUsd(Number((mainnetUsdc + betaUsdc).toFixed(2)));
         setUserSolBalance(Number((mainnetSol + betaSol).toFixed(4)));
       })
@@ -434,8 +446,9 @@ export function SpartaApp({
 
     fetch(`/api/streaks?wallet=${encodeURIComponent(addr)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.ok) {
+      .then((json) => {
+        const d = ownApiBody<StreakResponse>(json);
+        if (d.ok) {
           setStreakInfo({
             currentStreak: Number(d.currentStreak) || 0,
             longestStreak: Number(d.longestStreak) || 0,
@@ -449,8 +462,9 @@ export function SpartaApp({
     fetch(`/api/notifications?wallet=${encodeURIComponent(addr)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.ok && Array.isArray(d.notifications)) {
-          setLiveNotifs(d.notifications);
+        const notifications = ownArrayField<(typeof liveNotifs)[number]>(d, "notifications");
+        if (asRecord(d).ok === true && notifications) {
+          setLiveNotifs(notifications);
         }
       })
       .catch(() => {});
@@ -530,7 +544,7 @@ export function SpartaApp({
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!alive) return;
-          const p = data?.profile;
+          const p = ownApiBody<ProfileResponse>(data).profile;
           const hasSavedProfile = Boolean(
             p && (p.bio || (Array.isArray(p.favoriteClubs) && p.favoriteClubs.length > 0))
           );
@@ -564,7 +578,7 @@ export function SpartaApp({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!alive) return;
-        const avatar = data?.profile?.avatarUrl;
+        const avatar = ownApiBody<ProfileResponse>(data).profile?.avatarUrl;
         if (typeof avatar === "string" && avatar.trim()) {
           setUserAvatarUrl(avatar);
         }
@@ -635,8 +649,9 @@ export function SpartaApp({
         fetch("/api/news?refresh=1", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         loadFeed(true),
       ]);
-      if (Array.isArray(newsRes?.items)) {
-        setLiveNews(newsRes.items.slice(0, 6));
+      const newsItems = ownArrayField<LiveSportsNewsItem>(newsRes, "items");
+      if (newsItems) {
+        setLiveNews(newsItems.slice(0, 6));
       }
       setPendingNews([]);
     } finally {
@@ -975,8 +990,9 @@ export function SpartaApp({
           traderHandle: user.handle,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Order failed");
+      const data = ownApiBody<OrderFillResponse>(await res.json());
+      if (!res.ok || data.averagePrice === undefined) throw new Error(data.error || "Order failed");
+      const fillCents = (data.averagePrice * 100).toFixed(0);
 
       const tradedMatch = market.matchId ? matchMap.get(market.matchId) : undefined;
       if (tradedMatch) rememberTeams([tradedMatch.home.abbr, tradedMatch.away.abbr]);
@@ -988,7 +1004,7 @@ export function SpartaApp({
 
       playFillSound();
       showToast(
-        `Instant Fill · ${outcome.toUpperCase()} @ ${(data.averagePrice * 100).toFixed(0)}¢`,
+        `Instant Fill · ${outcome.toUpperCase()} @ ${fillCents}¢`,
         `${displayAmount} → ${Number(data.shares).toFixed(1)} shares · Max win $${Number(data.shares).toFixed(2)}`,
         "yes"
       );
@@ -997,7 +1013,7 @@ export function SpartaApp({
         {
           id: `fill_${Date.now()}`,
           type: "fill",
-          title: `Filled ${outcome.toUpperCase()} @ ${(data.averagePrice * 100).toFixed(0)}¢`,
+          title: `Filled ${outcome.toUpperCase()} @ ${fillCents}¢`,
           body: `${displayAmount} on "${market.question}" → Max payout $${Number(data.shares).toFixed(2)}`,
           marketId: market.id,
           priority: "high",
@@ -1464,7 +1480,7 @@ export function SpartaApp({
                                   closeAt: mk.closeAt,
                                 }),
                               });
-                              const data = await res.json();
+                              const data = ownApiBody<LaunchResponse>(await res.json());
                               if (res.ok && data.market?.id) {
                                 showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
                                 window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
@@ -1930,7 +1946,7 @@ export function SpartaApp({
                                                 creatorWallet: user?.walletAddress,
                                               }),
                                             });
-                                            const data = await res.json();
+                                            const data = ownApiBody<LaunchResponse>(await res.json());
                                             if (res.ok && data.market?.id) {
                                               showToast(
                                                 "Market Live on SPARTA",
@@ -2238,7 +2254,7 @@ export function SpartaApp({
                       closeAt: mk.closeAt,
                     }),
                   });
-                  const data = await res.json();
+                  const data = ownApiBody<LaunchResponse>(await res.json());
                   if (res.ok && data.market?.id) {
                     showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
                     window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
@@ -2309,7 +2325,7 @@ export function SpartaApp({
                       txSignature: launchTxSignature,
                     }),
                   });
-                  const createdRes = await res.json();
+                  const createdRes = ownApiBody<LaunchResponse>(await res.json());
                   if (!res.ok || !createdRes.market) {
                     throw new Error(createdRes.error || "Could not create market");
                   }
@@ -2675,13 +2691,13 @@ export function SpartaApp({
                           eventType: "checkin",
                         }),
                       });
-                      const d = await res.json();
+                      const d = ownApiBody<StreakResponse>(await res.json());
                       if (res.ok && d.ok) {
                         setStreakInfo((prev) => ({
                           ...prev,
-                          currentStreak: d.currentStreak,
-                          longestStreak: d.longestStreak,
-                          points: d.points,
+                          currentStreak: Number(d.currentStreak) || 0,
+                          longestStreak: Number(d.longestStreak) || 0,
+                          points: Number(d.points) || 0,
                         }));
                         showToast("Daily Check-In +25 SPARTA Points", `${d.currentStreak}-day streak active`, "yes");
                       }

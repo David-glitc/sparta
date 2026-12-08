@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { fetchProfileFromD1, upsertProfileInD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { parseStringArray } from "@/lib/json-guards";
 import { getDb, stmt } from "@/server/db";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +19,9 @@ export async function GET(req: Request) {
       displayName: row.display_name,
       bio: row.bio,
       avatarUrl: row.avatar_url,
-      favoriteClubs: JSON.parse(row.favorite_clubs || "[]"),
-      favoritePlayers: JSON.parse(row.favorite_players || "[]"),
-      favoriteSports: JSON.parse(row.favorite_sports || "[]"),
+      favoriteClubs: parseStringArray(row.favorite_clubs),
+      favoritePlayers: parseStringArray(row.favorite_players),
+      favoriteSports: parseStringArray(row.favorite_sports),
       referralCode: row.referral_code,
       updatedAt: row.updated_at,
     },

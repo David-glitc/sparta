@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Award as Trophy, UserPlus, Zap } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
+import { ownArrayField } from "@/lib/json-guards";
 import type { CreatorAccrual, Market, SocialPost } from "@/lib/types";
 
 interface LiveOrderItem {
@@ -66,7 +67,8 @@ export function LeaderboardView({
       fetch("/api/orders", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
-          if (active && Array.isArray(d?.orders)) setOrders(d.orders);
+          const list = ownArrayField<LiveOrderItem>(d, "orders");
+          if (active && list) setOrders(list);
         })
         .catch(() => {}),
     ];
@@ -76,9 +78,11 @@ export function LeaderboardView({
         fetch("/api/feed", { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
-            if (!active || !d) return;
-            if (Array.isArray(d.posts)) setPosts(d.posts);
-            if (Array.isArray(d.accruals)) setAccruals(d.accruals);
+            if (!active) return;
+            const feedPosts = ownArrayField<SocialPost>(d, "posts");
+            const feedAccruals = ownArrayField<CreatorAccrual>(d, "accruals");
+            if (feedPosts) setPosts(feedPosts);
+            if (feedAccruals) setAccruals(feedAccruals);
           })
           .catch(() => {})
       );

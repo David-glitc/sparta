@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Copy, X } from "@/components/icons";
+import { isRecord } from "@/lib/json-guards";
 
 interface LeaderOrder {
   orderId: string;
@@ -99,8 +100,13 @@ export function CopySheet({ leaderHandle, followerHandle, onClose, onSaved }: Co
     let live = true;
     fetch(`/api/copy/leaders/${encodeURIComponent(leaderHandle)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((p: LeaderProfile | null) => live && setProfile(p))
-      .catch(() => live && setProfile(null));
+      // Our own /api/copy/leaders response; an error body has no handle.
+      .then((p) => {
+        if (live) setProfile(isRecord(p) && typeof p.handle === "string" ? (p as unknown as LeaderProfile) : null);
+      })
+      .catch(() => {
+        if (live) setProfile(null);
+      });
 
     return () => {
       live = false;

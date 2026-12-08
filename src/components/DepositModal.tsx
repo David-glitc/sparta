@@ -6,6 +6,8 @@ import { Check, Copy, RefreshCw, Shield, X } from "@/components/icons";
 import { SolIcon, UsdcIcon } from "./BrandIcons";
 import { playClickSound, playFillSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
+import { ownApiBody } from "@/lib/json-guards";
+import type { FaucetResponse, WalletResponse } from "@/lib/api-responses";
 
 interface DepositModalProps {
   open: boolean;
@@ -44,8 +46,9 @@ export function DepositModal({
     if (!open || !walletAddress) return;
     fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.ok && d.claimed) {
+      .then((json) => {
+        const d = ownApiBody<FaucetResponse>(json);
+        if (d.ok && d.claimed) {
           setFaucetStatus({
             claimed: true,
             betaUsdcBalance: Number(d.betaUsdcBalance || 1000),
@@ -67,7 +70,7 @@ export function DepositModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ walletAddress }),
       });
-      const data = await res.json();
+      const data = ownApiBody<FaucetResponse>(await res.json());
       if (!res.ok) throw new Error(data.error || "Faucet claim failed");
       playFillSound();
       const nextUsdc = Number(usdc ?? 0) + Number(data.betaUsdcBalance || 0);
@@ -116,14 +119,15 @@ export function DepositModal({
       const res = await fetch(
         `/api/solana?address=${encodeURIComponent(walletAddress)}`
       );
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+      const data = ownApiBody<WalletResponse>(await res.json());
+      if (!res.ok || !data.ok || !data.wallet) {
         throw new Error(data.error || "Could not read mainnet balance");
       }
-      setUsdc(data.wallet.usdcBalance);
-      setSol(data.wallet.solBalance);
-      setRecentSigs(data.wallet.recentSignatures ?? []);
-      onBalanceSynced?.(data.wallet.usdcBalance, data.wallet.solBalance);
+      const { wallet } = data;
+      setUsdc(wallet.usdcBalance);
+      setSol(wallet.solBalance);
+      setRecentSigs(wallet.recentSignatures);
+      onBalanceSynced?.(wallet.usdcBalance, wallet.solBalance);
     } catch (e) {
       setError(e instanceof Error ? e.message : "RPC sync failed");
     } finally {

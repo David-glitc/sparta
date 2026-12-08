@@ -7,6 +7,8 @@
  * unavailable so the UI never breaks.
  */
 
+import { asRecord, optionalNumber } from "@/lib/json-guards";
+
 export interface CoinGeckoPrice {
   usd: number;
   usd24hChange: number;
@@ -27,10 +29,10 @@ export async function fetchSolPriceUsd(): Promise<number> {
     const res = await fetch("/api/coingecko", { cache: "no-store" });
     if (!res.ok) throw new Error(`CoinGecko route HTTP ${res.status}`);
     const data = await res.json();
-    const sol = data?.collateral?.solana;
-    if (sol?.usd && Number.isFinite(sol.usd)) {
-      solPriceCache = { value: sol.usd, fetchedAt: now };
-      return sol.usd;
+    const usd = optionalNumber(asRecord(asRecord(asRecord(data).collateral).solana).usd);
+    if (usd !== undefined && usd > 0) {
+      solPriceCache = { value: usd, fetchedAt: now };
+      return usd;
     }
   } catch {
     // fall through to fallback

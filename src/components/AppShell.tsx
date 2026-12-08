@@ -32,6 +32,7 @@ import { StardustBackdrop } from "./StardustBackdrop";
 import { PackAvatar } from "./AvatarPacks";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { playClickSound } from "@/lib/sound";
+import { asRecord, isRecord } from "@/lib/json-guards";
 import type { AuthUser } from "./AuthModal";
 import { type AlertItem } from "@/lib/types";
 
@@ -151,8 +152,9 @@ function AppShellInner({ children }: { children: React.ReactNode }) {
     fetch(`/api/solana?address=${encodeURIComponent(user.walletAddress)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.ok && d.wallet) {
-          setUsdcBalance(Number(d.wallet.usdcBalance) || 0);
+        const body = asRecord(d);
+        if (body.ok === true && isRecord(body.wallet)) {
+          setUsdcBalance(Number(body.wallet.usdcBalance) || 0);
         }
       })
       .catch(() => {});

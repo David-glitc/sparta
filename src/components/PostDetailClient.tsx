@@ -27,6 +27,7 @@ import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { currentHandle } from "@/lib/session";
 import { playClickSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
+import { asRecord } from "@/lib/json-guards";
 
 interface CommentItem {
   id: string;
@@ -107,9 +108,11 @@ export function PostDetailClient({
     setLoadingComments(true);
     fetch(`/api/comments?postId=${encodeURIComponent(post.id)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { comments?: CommentItem[] } | null) => {
-        if (!cancelled && Array.isArray(data?.comments)) {
-          setComments(data.comments);
+      .then((data) => {
+        const comments = asRecord(data).comments;
+        // Our own /api/comments response; the array check guards an error body.
+        if (!cancelled && Array.isArray(comments)) {
+          setComments(comments as CommentItem[]);
         }
       })
       .catch(() => {})

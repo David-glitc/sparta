@@ -6,6 +6,7 @@ import { ProfileCopyButton } from "@/components/ProfileCopyButton";
 import { ReferralCopyBox } from "@/components/ReferralCopyBox";
 import { ClubPlayerCards } from "@/components/ClubPlayerCards";
 import { fetchPostsFromD1, fetchProfileFromD1 } from "@/lib/d1";
+import { parseStringArray } from "@/lib/json-guards";
 import { getSpartaState } from "@/lib/store";
 import type { SocialPost } from "@/lib/types";
 
@@ -30,12 +31,7 @@ export default async function PublicUserProfilePage({
   for (const r of d1Posts) {
     if (r.author_handle.toLowerCase() !== handle) continue;
     seenPostIds.add(r.id);
-    let tagged: string[] = [];
-    try {
-      tagged = JSON.parse(r.tagged_markets || "[]");
-    } catch {
-      tagged = [];
-    }
+    const tagged = parseStringArray(r.tagged_markets);
     userPosts.push({
       id: r.id,
       authorHandle: r.author_handle,
@@ -74,15 +70,8 @@ export default async function PublicUserProfilePage({
   const bio =
     d1Profile?.bio || "Live sports predictor on SPARTA.";
   const avatarUrl = d1Profile?.avatar_url || "/avatars/av-1.jpg";
-  let clubs: string[] = [];
-  let players: string[] = [];
-  try {
-    clubs = d1Profile?.favorite_clubs ? JSON.parse(d1Profile.favorite_clubs) : [];
-    players = d1Profile?.favorite_players ? JSON.parse(d1Profile.favorite_players) : [];
-  } catch {
-    clubs = [];
-    players = [];
-  }
+  const clubs = parseStringArray(d1Profile?.favorite_clubs);
+  const players = parseStringArray(d1Profile?.favorite_players);
   const referralCode =
     d1Profile?.referral_code || `SPARTA-${handle.toUpperCase().slice(0, 8)}`;
   const referralUrl = `https://sparta.kierkegaard.space/u/${encodeURIComponent(handle)}?ref=${encodeURIComponent(referralCode)}`;

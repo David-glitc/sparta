@@ -1,10 +1,27 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { commitToVault, forgeCreatorMarket } from "@/lib/store";
+import { asRecord, optionalString } from "@/lib/json-guards";
+import type { Market } from "@/lib/types";
+
+const SPORTS: readonly Market["sport"][] = ["football", "basketball", "tennis", "motorsport", "esports"];
+
+function toSport(value: unknown): Market["sport"] {
+  return SPORTS.find((s) => s === value) ?? "football";
+}
+
+/** A number from the body, or the fallback when it's missing or not numeric. */
+function numberOr(value: unknown, fallback: number): number {
+  const n = Number(value ?? fallback);
+  return Number.isFinite(n) ? n : fallback;
+}
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    if (!body.question || !body.resolutionRule || !body.resolutionSource) {
+    const body = asRecord(await req.json());
+    const question = optionalString(body.question)?.trim();
+    const resolutionRule = optionalString(body.resolutionRule)?.trim();
+    const resolutionSource = optionalString(body.resolutionSource)?.trim();
+    if (!question || !resolutionRule || !resolutionSource) {
       return NextResponse.json(
         { error: "Question, resolution rule, and named source are required." },
         { status: 400 }
@@ -12,20 +29,20 @@ export async function POST(req: NextRequest) {
     }
 
     const market = forgeCreatorMarket({
-      question: String(body.question),
-      league: String(body.league || "UEFA Champions League"),
-      sport: body.sport || "football",
-      matchId: body.matchId || undefined,
-      resolutionRule: String(body.resolutionRule),
-      resolutionSource: String(body.resolutionSource),
-      creatorHandle: String(body.creatorHandle || "spartan"),
+      question,
+      league: optionalString(body.league) || "UEFA Champions League",
+      sport: toSport(body.sport),
+      matchId: optionalString(body.matchId) || undefined,
+      resolutionRule,
+      resolutionSource,
+      creatorHandle: optionalString(body.creatorHandle) || "spartan",
       launchMode: body.launchMode === "direct_pool" ? "direct_pool" : "commit_vault",
       isDynamic: body.isDynamic !== false,
-      initialYesPrice: Number(body.initialYesPrice ?? 0.5),
-      seedCollateralUsd: Math.max(Number(body.seedCollateralUsd ?? 100), 10),
-      commitDurationHours: Math.max(Number(body.commitDurationHours ?? 2), 0.25),
-      vaultPda: body.vaultPda,
-      txSignature: body.txSignature,
+      initialYesPrice: numberOr(body.initialYesPrice, 0.5),
+      seedCollateralUsd: Math.max(numberOr(body.seedCollateralUsd, 100), 10),
+      commitDurationHours: Math.max(numberOr(body.commitDurationHours, 2), 0.25),
+      vaultPda: optionalString(body.vaultPda),
+      txSignature: optionalString(body.txSignature),
     });
 
     return NextResponse.json(market, { status: 201 });
@@ -37,15 +54,16 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const body = await req.json();
-    if (!body.marketId) {
+    const body = asRecord(await req.json());
+    const marketId = optionalString(body.marketId);
+    if (!marketId) {
       return NextResponse.json({ error: "marketId required" }, { status: 400 });
     }
     const market = commitToVault(
-      String(body.marketId),
+      marketId,
       body.outcome === "no" ? "no" : "yes",
-      Number(body.amountUsd ?? 0),
-      Boolean(body.launchNow)
+      numberOr(body.amountUsd, 0),
+      body.launchNow === true
     );
     return NextResponse.json(market);
   } catch (err) {

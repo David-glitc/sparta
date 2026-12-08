@@ -27,6 +27,8 @@ import { PnlCardStudio } from "./PnlCardStudio";
 import { PwaInstallPill } from "./PwaInstallPill";
 import { isSoundMuted, playClickSound, playFillSound, setSoundMuted } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
+import { asRecord, optionalString, ownApiBody, ownArrayField } from "@/lib/json-guards";
+import type { OrdersResponse, ProfileResponse, WalletResponse } from "@/lib/api-responses";
 
 const CLUB_PRESETS = ["Arsenal", "Real Madrid", "Bayern Munich", "Chelsea", "Boston Celtics", "Scuderia Ferrari"];
 const PLAYER_PRESETS = ["Bukayo Saka", "Jayson Tatum", "Lewis Hamilton", "Carlos Alcaraz", "Cole Palmer", "Ilia Topuria"];
@@ -117,7 +119,7 @@ export function OwnerProfileClient() {
     setSyncingWallet(true);
     try {
       const res = await fetch(`/api/solana?address=${encodeURIComponent(addr)}`);
-      const data = await res.json();
+      const data = ownApiBody<WalletResponse>(await res.json());
       if (res.ok && data.ok && data.wallet) {
         setUsdcBalance(data.wallet.usdcBalance);
         setSolBalance(data.wallet.solBalance);
@@ -139,8 +141,9 @@ export function OwnerProfileClient() {
     void syncLiveBalance(walletAddress);
     fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        setLiveOrders(Array.isArray(d?.orders) ? d.orders : []);
+      .then((json) => {
+        const d = ownApiBody<OrdersResponse>(json);
+        setLiveOrders(Array.isArray(d.orders) ? d.orders : []);
       })
       .catch(() => {
         setLiveOrders([]);
@@ -152,22 +155,22 @@ export function OwnerProfileClient() {
     try {
       const savedUser = localStorage.getItem("sparta_privy_user_v2");
       if (savedUser) {
-        const u = JSON.parse(savedUser);
-        if (
-          u.walletAddress === "7xSP...9kR2" ||
-          (typeof u.walletAddress === "string" && u.walletAddress.includes("...")) ||
-          u.handle === "alex_sports"
-        ) {
+        const u = asRecord(JSON.parse(savedUser));
+        const savedWallet = optionalString(u.walletAddress);
+        const savedHandle = optionalString(u.handle);
+        const savedName = optionalString(u.displayName);
+        // Older builds stored a demo user here; drop it rather than show it as the owner.
+        if (savedWallet === "7xSP...9kR2" || savedWallet?.includes("...") || savedHandle === "alex_sports") {
           localStorage.removeItem("sparta_privy_user_v2");
         } else {
-          if (u.walletAddress) {
-            setWalletAddress((prev) => prev || u.walletAddress);
+          if (savedWallet) {
+            setWalletAddress((prev) => prev || savedWallet);
           }
-          if (u.handle) {
-            setHandle((prev) => prev || u.handle);
+          if (savedHandle) {
+            setHandle((prev) => prev || savedHandle);
           }
-          if (u.displayName && u.displayName !== "Alex Rivera") {
-            setDisplayName((prev) => prev || u.displayName);
+          if (savedName && savedName !== "Alex Rivera") {
+            setDisplayName((prev) => prev || savedName);
           }
         }
       }
@@ -178,7 +181,8 @@ export function OwnerProfileClient() {
     fetch("/api/news")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.items) setLiveNews(d.items);
+        const items = ownArrayField<LiveNewsRow>(d, "items");
+        if (items) setLiveNews(items);
       })
       .catch(() => {});
   }, []);
@@ -187,13 +191,14 @@ export function OwnerProfileClient() {
     if (!handle) return;
     fetch(`/api/profile?handle=${encodeURIComponent(handle)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.profile) {
-          if (data.profile.displayName) setDisplayName(data.profile.displayName);
-          if (data.profile.bio) setBio(data.profile.bio);
-          if (data.profile.avatarUrl) setAvatarUrl(data.profile.avatarUrl);
-          if (data.profile.favoriteClubs?.length) setFavoriteClubs(data.profile.favoriteClubs);
-          if (data.profile.favoritePlayers?.length) setFavoritePlayers(data.profile.favoritePlayers);
+      .then((json) => {
+        const { profile } = ownApiBody<ProfileResponse>(json);
+        if (profile) {
+          if (profile.displayName) setDisplayName(profile.displayName);
+          if (profile.bio) setBio(profile.bio);
+          if (profile.avatarUrl) setAvatarUrl(profile.avatarUrl);
+          if (profile.favoriteClubs.length) setFavoriteClubs(profile.favoriteClubs);
+          if (profile.favoritePlayers.length) setFavoritePlayers(profile.favoritePlayers);
         }
       })
       .catch(() => {});

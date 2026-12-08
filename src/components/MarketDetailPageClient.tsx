@@ -23,6 +23,14 @@ import { DepositModal } from "./DepositModal";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
+import { ownApiBody } from "@/lib/json-guards";
+import type {
+  FaucetResponse,
+  LaunchResponse,
+  OrderFillResponse,
+  OrdersResponse,
+  WalletResponse,
+} from "@/lib/api-responses";
 
 interface TapeEvent {
   id: string;
@@ -141,20 +149,23 @@ export function MarketDetailPageClient({
       fetch(`/api/solana?address=${encodeURIComponent(walletAddress)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch(`/api/devnet/faucet?wallet=${encodeURIComponent(walletAddress)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ])
-      .then(([solData, faucetData]) => {
-        const mainnetUsdc = solData?.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
-        const betaUsdc = faucetData?.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
+      .then(([solJson, faucetJson]) => {
+        const solData = ownApiBody<WalletResponse>(solJson);
+        const faucetData = ownApiBody<FaucetResponse>(faucetJson);
+        const mainnetUsdc = solData.ok && solData.wallet ? Number(solData.wallet.usdcBalance) || 0 : 0;
+        const betaUsdc = faucetData.ok && faucetData.claimed ? Number(faucetData.betaUsdcBalance) || 0 : 0;
         setUsdcBalance(Number((mainnetUsdc + betaUsdc).toFixed(2)));
       })
       .catch(() => {});
 
     fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d?.ok || !Array.isArray(d.orders)) return;
+      .then((json) => {
+        const d = ownApiBody<OrdersResponse>(json);
+        if (!d.ok || !Array.isArray(d.orders)) return;
         let yes = 0;
         let no = 0;
-        for (const o of d.orders as Array<{ marketId: string; outcome: string; side?: string; shares: number }>) {
+        for (const o of d.orders) {
           if (o.marketId !== initialMarket.id) continue;
           const delta = o.side === "sell" ? -Number(o.shares || 0) : Number(o.shares || 0);
           if (o.outcome === "no") no += delta;
@@ -179,15 +190,10 @@ export function MarketDetailPageClient({
   useEffect(() => {
     fetch(`/api/orders?marketId=${encodeURIComponent(initialMarket.id)}`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!d?.ok || !Array.isArray(d.orders)) return;
-        const mapped: TapeEvent[] = d.orders.slice(0, 12).map((o: {
-          id: string;
-          outcome: string;
-          avgPrice: number;
-          amountUsd: number;
-          createdAt: string;
-        }) => ({
+      .then((json) => {
+        const d = ownApiBody<OrdersResponse>(json);
+        if (!d.ok || !Array.isArray(d.orders)) return;
+        const mapped: TapeEvent[] = d.orders.slice(0, 12).map((o) => ({
           id: o.id,
           type: "FILL",
           outcome: o.outcome === "no" ? "no" : "yes",
@@ -428,8 +434,8 @@ export function MarketDetailPageClient({
           traderHandle: currentHandle(),
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Order failed");
+      const data = ownApiBody<OrderFillResponse>(await res.json());
+      if (!res.ok || data.averagePrice === undefined) throw new Error(data.error || "Order failed");
       playFillSound();
       const filledCents = Math.round(data.averagePrice * 100);
       const filledShares = Number(data.shares) || estShares;
@@ -515,7 +521,7 @@ export function MarketDetailPageClient({
                       creatorWallet: walletAddress,
                     }),
                   });
-                  const data = await res.json();
+                  const data = ownApiBody<LaunchResponse>(await res.json());
                   if (res.ok && data.market?.id) {
                     window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
                   }

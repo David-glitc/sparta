@@ -6,6 +6,7 @@ import { ArrowLeft, Bell, Flame, Settings, TrendingUp, X, Zap } from "@/componen
 import { type AlertItem } from "@/lib/types";
 import { playClickSound } from "@/lib/sound";
 import { SportIcon } from "./SportIcons";
+import { isRecord } from "@/lib/json-guards";
 
 export interface NotificationPrefs {
   enabled: boolean;
@@ -13,6 +14,19 @@ export interface NotificationPrefs {
   goals: boolean;
   creators: boolean;
   oddsMoves: boolean;
+}
+
+const PREF_KEYS = ["enabled", "fills", "goals", "creators", "oddsMoves"] as const;
+
+/** The saved preferences we recognise; anything else in storage is ignored. */
+function pickPrefs(saved: unknown): Partial<NotificationPrefs> {
+  if (!isRecord(saved)) return {};
+  const out: Partial<NotificationPrefs> = {};
+  for (const key of PREF_KEYS) {
+    const value = saved[key];
+    if (typeof value === "boolean") out[key] = value;
+  }
+  return out;
 }
 
 const DEFAULT_PREFS: NotificationPrefs = {
@@ -73,7 +87,7 @@ export function NotificationsDrawer({
   useEffect(() => {
     try {
       const saved = localStorage.getItem("sparta_notif_prefs_v1");
-      if (saved) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(saved) });
+      if (saved) setPrefs({ ...DEFAULT_PREFS, ...pickPrefs(JSON.parse(saved)) });
     } catch {
       // keep defaults
     }

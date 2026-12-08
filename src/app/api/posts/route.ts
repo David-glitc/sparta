@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createSocialPost } from "@/lib/store";
 import { incrementPostReactionD1, persistPostToD1 } from "@/lib/d1";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { asRecord, optionalString, stringArray } from "@/lib/json-guards";
 
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(req, "posts", 20, 60_000);
@@ -9,15 +10,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Too many posts — slow down slightly." }, { status: 429 });
   }
   try {
-    const body = await req.json();
-    if (!body.body || String(body.body).trim().length < 2) {
+    const body = asRecord(await req.json());
+    const text = optionalString(body.body)?.trim() ?? "";
+    if (text.length < 2) {
       return NextResponse.json({ error: "Post body required" }, { status: 400 });
     }
+    const authorHandle = optionalString(body.authorHandle) || "spartan";
     const post = createSocialPost({
-      authorHandle: String(body.authorHandle || "spartan"),
-      authorName: String(body.authorName || body.authorHandle || "Spartan"),
-      body: String(body.body),
-      taggedMarketIds: Array.isArray(body.taggedMarketIds) ? body.taggedMarketIds : [],
+      authorHandle,
+      authorName: optionalString(body.authorName) || authorHandle,
+      body: text,
+      taggedMarketIds: stringArray(body.taggedMarketIds),
     });
     await persistPostToD1({
       id: post.id,
