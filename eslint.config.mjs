@@ -42,6 +42,11 @@ export default tseslint.config(
       // Template literals with numbers are everywhere in price and score labels.
       "@typescript-eslint/restrict-template-expressions": ["error", { allowNumber: true }],
 
+      // next/image exists to serve resized, optimised images. next.config.ts sets
+      // images.unoptimized because the Cloudflare Workers build has no image optimiser, so
+      // next/image would emit the same <img> with more markup. Avatars are 256px data URIs anyway.
+      "@next/next/no-img-element": "off",
+
       "react-hooks/exhaustive-deps": "error",
       eqeqeq: ["error", "always"],
       "no-console": ["error", { allow: ["warn", "error"] }],
