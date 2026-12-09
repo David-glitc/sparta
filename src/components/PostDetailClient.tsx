@@ -89,10 +89,7 @@ export function PostDetailClient({
       return { name, handle: handle || "spartan" };
     }
     const h = currentHandle();
-    return {
-      name: h === "guest" ? "Spartan" : h,
-      handle: h === "guest" ? "spartan" : h,
-    };
+    return h ? { name: h, handle: h } : { name: "Spartan", handle: "spartan" };
   })();
 
   const activeInitials = activeAuthor.name

@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const handle = (searchParams.get("handle") || "alex_sports").replace(/^@/, "").toLowerCase();
+  const handle = (searchParams.get("handle") ?? "").replace(/^@/, "").toLowerCase();
+  if (!handle) {
+    return NextResponse.json({ error: "handle is required." }, { status: 400 });
+  }
   const row = await fetchProfileFromD1(handle);
   if (!row) {
     return NextResponse.json({ profile: null });

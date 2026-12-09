@@ -913,7 +913,7 @@ export function LandingPage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/u/touchline"
+                href="/app?tab=leaderboard"
                 className="inline-flex items-center gap-2 rounded-full bg-white/10 px-6 py-4 text-sm font-bold text-white ring-1 ring-white/15 transition hover:bg-white/20"
               >
                 <Award className="h-4 w-4 text-amber-300" />
@@ -940,7 +940,7 @@ export function LandingPage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/u/touchline" className="hover:text-white">
+                  <Link href="/app?tab=leaderboard" className="hover:text-white">
                     Creator Profiles
                   </Link>
                 </li>

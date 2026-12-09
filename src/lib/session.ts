@@ -1,17 +1,15 @@
 import type { AuthUser } from "@/components/AuthModal";
 import { field, optionalString, pickFields } from "@/lib/json-guards";
 
-export const DEMO_HANDLE = "alex_sports";
-
-// Until real auth lands (P0-4), the signed-in handle is whatever the local session saved.
-export function currentHandle(): string {
+// The signed-in handle is whatever the local session saved; null when nobody is signed in.
+export function currentHandle(): string | null {
   try {
     const saved = localStorage.getItem("sparta_privy_user_v2");
     const handle = saved ? optionalString(field(JSON.parse(saved), "handle")) : undefined;
 
-    return handle || DEMO_HANDLE;
+    return handle || null;
   } catch {
-    return DEMO_HANDLE;
+    return null;
   }
 }
 

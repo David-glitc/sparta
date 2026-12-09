@@ -483,7 +483,7 @@ export function MarketDetailPageClient({
           walletAddress,
           mode: walletAddress ? "solana-devnet" : "simulation",
           txSignature,
-          traderHandle: currentHandle(),
+          traderHandle: currentHandle() ?? undefined,
         }),
       });
       const data = ownApiBody<OrderFillResponse>(await res.json());
@@ -573,7 +573,7 @@ export function MarketDetailPageClient({
                       league: market.league,
                       question: market.question,
                       yesPrice: market.yesPrice,
-                      creatorHandle: currentHandle(),
+                      creatorHandle: currentHandle() ?? undefined,
                       creatorWallet: walletAddress,
                     }),
                   });
