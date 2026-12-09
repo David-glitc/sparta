@@ -3,7 +3,6 @@
 import React from "react";
 import { BarChart2 as BarChart3, Flame, Shield, TrendingUp, Zap } from "@/components/icons";
 import type { Market, Match } from "@/lib/types";
-import { computeOutcomeSignal } from "@/lib/outcome-model";
 
 interface SportsAnalyticsCardProps {
   matches: Match[];
@@ -25,7 +24,7 @@ export function SportsAnalyticsCard({
         <div className="flex items-center gap-2">
           <BarChart3 className="h-4 w-4 text-[var(--accent)]" />
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink)]">
-            Sports Intelligence &amp; Edge Matrix
+            Featured Markets
           </h3>
         </div>
         <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--muted)] tabular-nums">
@@ -39,9 +38,7 @@ export function SportsAnalyticsCard({
       {/* Compact Data Visualization Grid */}
       <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         {featuredMarkets.map((mk) => {
-          const signal = computeOutcomeSignal(mk);
           const marketPct = Math.round(mk.yesPrice * 100);
-          const modelPct = Math.round(signal.modelYesProb * 100);
           const isPmAmm = mk.venue === "pm-amm";
 
           return (
@@ -72,28 +69,14 @@ export function SportsAnalyticsCard({
                 </a>
               </div>
 
-              {/* Compact Dual Bar: Market Price vs SPARTA Fair Forecast */}
+              {/* Market price */}
               <div className="space-y-1 tabular-nums">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[var(--muted)]">Market {marketPct}%</span>
-                  <span className="font-bold text-[var(--accent)]">
-                    Model {modelPct}% ({signal.edgePct >= 0 ? "+" : ""}
-                    {signal.edgePct}%)
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-3)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--ink)]"
-                      style={{ width: `${marketPct}%` }}
-                    />
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-3)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--accent)]"
-                      style={{ width: `${modelPct}%` }}
-                    />
-                  </div>
+                <div className="text-[11px] text-[var(--muted)]">Yes {marketPct}%</div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-3)]">
+                  <div
+                    className="h-full rounded-full bg-[var(--ink)]"
+                    style={{ width: `${marketPct}%` }}
+                  />
                 </div>
               </div>
 

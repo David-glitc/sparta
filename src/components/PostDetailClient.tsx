@@ -23,7 +23,6 @@ import {
 import { type Market, type Match, type SocialPost } from "@/lib/types";
 import { SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
-import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { currentHandle } from "@/lib/session";
 import { playClickSound } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
@@ -361,7 +360,6 @@ export function PostDetailClient({
                 const mt = mk.matchId ? matchMap[mk.matchId] : undefined;
                 const yesPct = Math.round(mk.yesPrice * 100);
                 const noPct = Math.round(mk.noPrice * 100);
-                const sig = computeOutcomeSignal(mk);
 
                 return (
                   <div key={mk.id} className="gloss-surface squircle-md p-4">
@@ -415,11 +413,7 @@ export function PostDetailClient({
                       </Link>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[var(--muted)] tabular-nums">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">
-                        Bias Signal: {Math.round(sig.modelYesProb * 100)}% YES (+{sig.edgePct}%{" "}
-                        {sig.recommendedSide.toUpperCase()})
-                      </span>
+                    <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-[11px] font-semibold text-[var(--muted)] tabular-nums">
                       <span className="inline-flex items-center gap-1">
                         <WorldIcon size={14} /> World.xyz ·{" "}
                         <ShieldCheck className="h-3.5 w-3.5 text-[var(--yes-ink)]" />{" "}

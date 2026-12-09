@@ -51,7 +51,6 @@ import { McpSetupCard } from "./McpSetupCard";
 import { CoinGeckoPulseCard } from "./CoinGeckoPulseCard";
 import { SettingsToggle } from "./SettingsToggle";
 import { LIVE_SEASONS, type SeasonBanner } from "@/lib/sports-assets";
-import { computeOutcomeSignal } from "@/lib/outcome-model";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
 import { feedQuery, rememberTeams, savedSports, savedTeams } from "@/lib/interests";
@@ -1907,7 +1906,6 @@ export function SpartaApp({
                             const yesPct = Math.round(mk.yesPrice * 100);
                             const noPct = Math.round(mk.noPrice * 100);
                             const isPool = mk.status === "commit_vault";
-                            const sig = computeOutcomeSignal(mk);
                             const entityPills =
                               post.newsCard?.matchedEntityNames && post.newsCard.matchedEntityNames.length > 0
                                 ? post.newsCard.matchedEntityNames.slice(0, 2)
@@ -2075,9 +2073,8 @@ export function SpartaApp({
                                 {/* Liquidity & Volume Footer */}
                                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
                                   <span className="truncate">
-                                    Model <span className="font-semibold text-[var(--ink-2)]">{Math.round(sig.modelYesProb * 100)}%</span>
                                     {mk.creatorFeeBps > 0 && (
-                                      <span className="hidden sm:inline"> · @{mk.creatorHandle} · 0.1%</span>
+                                      <span className="hidden sm:inline">@{mk.creatorHandle} · 0.1%</span>
                                     )}
                                   </span>
                                   <span className="inline-flex shrink-0 items-center gap-2">

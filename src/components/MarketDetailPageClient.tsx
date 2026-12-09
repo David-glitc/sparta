@@ -8,7 +8,7 @@ import {
 } from "@privy-io/react-auth/solana";
 import { currentHandle } from "@/lib/session";
 import Link from "next/link";
-import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
+import { Activity, ArrowLeft, BarChart2 as BarChart3, CheckCircle as CheckCircle2, Clock, Info, Shield as ShieldCheck, Star as Zap } from "@/components/icons";
 import { type Market, type Match, type OrderBook } from "@/lib/types";
 import { PublicKey } from "@solana/web3.js";
 import {
@@ -20,7 +20,6 @@ import {
 import { PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { DepositModal } from "./DepositModal";
-import { computeOutcomeSignal } from "@/lib/outcome-model";
 import type { PriceHistoryRange } from "@/lib/polymarket-live";
 import { useCoinGeckoPulseQuery, useMarketDetailsQuery } from "@/lib/queries";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
@@ -238,7 +237,6 @@ export function MarketDetailPageClient({
     () => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))),
     [yesSeries]
   );
-  const signal = useMemo(() => computeOutcomeSignal(market), [market]);
   const yesPct = Math.round(market.yesPrice * 100);
   const noPct = Math.round(market.noPrice * 100);
 
@@ -337,14 +335,8 @@ export function MarketDetailPageClient({
         });
       }
     }
-
-    factors.push({
-      label: "SPARTA Edge Read",
-      detail: `${signal.recommendedSide.toUpperCase()} lean · ${Math.round(signal.modelYesProb * 100)}% model vs ${yesPct}% market (${signal.confidence})`,
-      accent: true,
-    });
     return factors;
-  }, [match, signal, yesPct]);
+  }, [match]);
 
   const activePrice =
     orderType === "limit"
@@ -922,7 +914,7 @@ export function MarketDetailPageClient({
                   ...(match ? [{ id: "match" as const, label: "Live Match" }] : []),
                   { id: "book" as const, label: "Order Book" },
                   { id: "flow" as const, label: "Live Flow" },
-                  { id: "rules" as const, label: "Edge & Rules" },
+                  { id: "rules" as const, label: "Rules" },
                 ]
               ).map((t) => (
                 <button
@@ -1082,19 +1074,9 @@ export function MarketDetailPageClient({
               </div>
             )}
 
-            {/* Tab: Outcome Edge & Resolution Rules */}
+            {/* Tab: Resolution Rules */}
             {intelTab === "rules" && (
               <div className="mt-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 text-[13px] font-semibold text-[var(--accent)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    What the model says
-                  </span>
-                  <span className="tabular-nums">
-                    {Math.round(signal.modelYesProb * 100)}% Yes ({signal.edgePct >= 0 ? "+" : ""}{signal.edgePct}%)
-                  </span>
-                </div>
-                <p className="text-[14px] leading-relaxed text-[var(--ink-2)]">{signal.summary}</p>
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[13px] leading-relaxed text-[var(--ink-2)]">
                   <div className="flex items-start gap-2">
                     <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
@@ -1174,29 +1156,12 @@ export function MarketDetailPageClient({
           )}
         </div>
 
-        {/* 4-Column Probability & Pricing Architecture Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
-            <div className="text-[11px] font-semibold text-[var(--muted)]">SPARTA Fair Forecast</div>
-            <div className="mt-1 text-xl font-extrabold text-[var(--accent)] tabular-nums">
-              {Math.round(signal.modelYesProb * 100)}% YES
-            </div>
-          </div>
+        {/* Price strip */}
+        <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
             <div className="text-[11px] font-semibold text-[var(--muted)]">Market Midpoint</div>
             <div className="mt-1 text-xl font-extrabold text-[var(--ink)] tabular-nums">
               {yesPct}¢ YES
-            </div>
-          </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
-            <div className="text-[11px] font-semibold text-[var(--muted)]">Model Deviation</div>
-            <div
-              className={`mt-1 text-xl font-extrabold tabular-nums ${
-                signal.edgePct >= 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"
-              }`}
-            >
-              {signal.edgePct >= 0 ? "+" : ""}
-              {signal.edgePct}%
             </div>
           </div>
           <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-3.5">
@@ -1308,9 +1273,6 @@ export function MarketDetailPageClient({
               <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink)]">
                 Tactics &amp; Game Plan
               </span>
-              <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]">
-                {signal.confidence} Signal
-              </span>
             </div>
 
             <ul className="space-y-2 text-[12.5px]">
@@ -1330,10 +1292,6 @@ export function MarketDetailPageClient({
                 </li>
               ))}
             </ul>
-
-            <p className="text-[12px] leading-relaxed text-[var(--muted)]">
-              {signal.summary}
-            </p>
           </div>
         </div>
 
@@ -1450,11 +1408,7 @@ export function MarketDetailPageClient({
               )}
             </div>
           </div>
-        ) : (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 text-[13px] leading-relaxed text-[var(--ink-2)]">
-            {signal.summary}
-          </div>
-        )}
+        ) : null}
       </section>
 
       {toast && (
