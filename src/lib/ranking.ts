@@ -60,9 +60,9 @@ export function rankMarkets(
               ? 0.7
               : 0.4;
 
-      // Penalties (Spec Section 03)
+      // Penalties (Spec Section 03) — never penalize freshly launched SPARTA Devnet pools
       let penalties = 0;
-      if (m.volume24h < 500 && m.status !== "commit_vault") penalties += 0.25;
+      if (m.volume24h < 500 && m.status !== "commit_vault" && m.venue !== "pm-amm") penalties += 0.25;
       if (m.status === "resolved" || m.status === "void") penalties += 0.8;
 
       const score =

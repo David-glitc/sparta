@@ -1,17 +1,31 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Clock, Flame, Shield as ShieldCheck, Star as Sparkles, Zap } from "@/components/icons";
+import { ArrowLeft, ArrowRight, Check, Clock, Flame, Shield as ShieldCheck, Star as Sparkles, TrendingDown, TrendingUp, Zap } from "@/components/icons";
 import { playClickSound } from "@/lib/sound";
+import type { Market } from "@/lib/types";
+
+export interface CreateMarketPrefill {
+  question: string;
+  league: string;
+  sport?: Market["sport"];
+  initialYesPrice?: number;
+  oracleAdapter?: string;
+  resolutionRule?: string;
+  sourceMarketId?: string;
+  sourceLabel?: string;
+}
 
 interface CreateMarketFlowProps {
   initialQuestion?: string;
   initialRule?: string;
+  prefill?: CreateMarketPrefill | null;
   creatorHandle: string;
   submitting: boolean;
   onPublish: (payload: {
     question: string;
     league: string;
+    sport?: Market["sport"];
     resolutionRule: string;
     resolutionSource: string;
     oracleAdapter: string;
@@ -19,6 +33,7 @@ interface CreateMarketFlowProps {
     launchMode: "direct_pool" | "commit_vault";
     initialYesPrice: number;
     seedCollateralUsd: number;
+    sourceMarketId?: string;
   }) => Promise<void>;
 }
 
@@ -216,32 +231,71 @@ const TIMEFRAMES: [string, ...string[]] = [
   "End of Season",
 ];
 
+function marketSportToCategory(sport?: Market["sport"]): SportCategory {
+  switch (sport) {
+    case "basketball":
+      return "Basketball";
+    case "motorsport":
+      return "Formula 1";
+    case "tennis":
+      return "Tennis";
+    case "esports":
+      return "Boxing / UFC";
+    default:
+      return "Football";
+  }
+}
+
+function categoryToMarketSport(cat: SportCategory): Market["sport"] {
+  switch (cat) {
+    case "Basketball":
+      return "basketball";
+    case "Formula 1":
+      return "motorsport";
+    case "Tennis":
+      return "tennis";
+    case "Boxing / UFC":
+      return "esports";
+    default:
+      return "football";
+  }
+}
+
 export function CreateMarketFlow({
   initialQuestion,
   initialRule,
+  prefill,
   creatorHandle,
   submitting,
   onPublish,
 }: CreateMarketFlowProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [sport, setSport] = useState<SportCategory>("Football");
+  const [step, setStep] = useState<1 | 2 | 3>(prefill ? 3 : 1);
+  const [sport, setSport] = useState<SportCategory>(
+    prefill?.sport ? marketSportToCategory(prefill.sport) : "Football"
+  );
   const [shapeIdx, setShapeIdx] = useState(0);
   const [subject, setSubject] = useState(SPORT_CONFIG.Football.shapes[0].defaultSubject);
   const [target, setTarget] = useState(SPORT_CONFIG.Football.shapes[0].defaultTarget);
   const [timeframe, setTimeframe] = useState(TIMEFRAMES[0]);
 
   const [question, setQuestion] = useState(
-    initialQuestion ||
+    prefill?.question ||
+      initialQuestion ||
       SPORT_CONFIG.Football.shapes[0].buildQuestion("Erling Haaland", "2", TIMEFRAMES[0])
   );
-  const [league, setLeague] = useState(SPORT_CONFIG.Football.league);
+  const [league, setLeague] = useState(prefill?.league || SPORT_CONFIG.Football.league);
   const [rule, setRule] = useState(
-    initialRule ||
+    prefill?.resolutionRule ||
+      initialRule ||
       SPORT_CONFIG.Football.shapes[0].buildRule("Erling Haaland", "2", TIMEFRAMES[0])
   );
   const [source, setSource] = useState(SPORT_CONFIG.Football.verifier);
   const [launchMode, setLaunchMode] = useState<"direct_pool" | "commit_vault">("direct_pool");
-  const [odds, setOdds] = useState(50);
+  const [odds, setOdds] = useState(
+    prefill?.initialYesPrice !== undefined
+      ? Math.min(90, Math.max(10, Math.round(prefill.initialYesPrice * 100)))
+      : 50
+  );
   const [seedUsd, setSeedUsd] = useState(100);
 
   const activeConfig = SPORT_CONFIG[sport];
@@ -263,24 +317,48 @@ export function CreateMarketFlow({
   };
 
   useEffect(() => {
-    if (initialQuestion) setQuestion(initialQuestion);
-    if (initialRule) setRule(initialRule);
-  }, [initialQuestion, initialRule]);
+    if (initialQuestion && !prefill) setQuestion(initialQuestion);
+    if (initialRule && !prefill) setRule(initialRule);
+  }, [initialQuestion, initialRule, prefill]);
 
   const steps = [
     { n: 1, label: "Sport & Shape" },
     { n: 2, label: "Question & Rule" },
-    { n: 3, label: "Odds & Launch" },
+    { n: 3, label: "Review & Launch" },
   ] as const;
 
-  const [oracleAdapter, setOracleAdapter] = useState<string>("ESPN Official Box Score");
+  const [oracleAdapter, setOracleAdapter] = useState<string>(
+    prefill?.oracleAdapter || "ESPN Official Box Score"
+  );
   const [settlementDays, setSettlementDays] = useState<number>(3);
+
+  useEffect(() => {
+    if (!prefill) return;
+    const nextCat = marketSportToCategory(prefill.sport);
+    setSport(nextCat);
+    setQuestion(prefill.question);
+    setLeague(prefill.league || SPORT_CONFIG[nextCat].league);
+    setSource(SPORT_CONFIG[nextCat].verifier);
+    setRule(
+      prefill.resolutionRule ||
+        `Resolves YES if "${prefill.question.replace(/\?$/, "")}" occurs per verified ${prefill.oracleAdapter || "ESPN Official Box Score"} results before market close.`
+    );
+    if (prefill.oracleAdapter) {
+      setOracleAdapter(prefill.oracleAdapter);
+    }
+    if (prefill.initialYesPrice !== undefined) {
+      setOdds(Math.min(90, Math.max(10, Math.round(prefill.initialYesPrice * 100))));
+    }
+    setLaunchMode("direct_pool");
+    setStep(3);
+  }, [prefill]);
 
   const handleSubmit = async () => {
     const closeAt = new Date(Date.now() + settlementDays * 86_400_000).toISOString();
     await onPublish({
       question,
       league,
+      sport: prefill?.sport ?? categoryToMarketSport(sport),
       resolutionRule: rule,
       resolutionSource: `${oracleAdapter} · SPARTA`,
       oracleAdapter,
@@ -288,8 +366,13 @@ export function CreateMarketFlow({
       launchMode,
       initialYesPrice: odds / 100,
       seedCollateralUsd: seedUsd,
+      sourceMarketId: prefill?.sourceMarketId,
     });
   };
+
+  const previewYesPayout = Math.round(25 / Math.max(0.05, odds / 100));
+  const previewNoPayout = Math.round(25 / Math.max(0.05, (100 - odds) / 100));
+  const effectiveSeedUsd = launchMode === "direct_pool" ? seedUsd : 0;
 
   return (
     <div className="rounded-2xl border border-[#D7DDE8] bg-white p-5 shadow-sm sm:p-6 dark:border-[#1E2332] dark:bg-[#11141E] dark:shadow-none">
@@ -560,9 +643,97 @@ export function CreateMarketFlow({
         </div>
       )}
 
-      {/* STEP 3: OPENING ODDS, POOL FEE ECONOMICS & LAUNCH */}
+      {/* STEP 3: REVIEW & LAUNCH SUMMARY (LIVE PREVIEW + COST BREAKDOWN + SIGN) */}
       {step === 3 && (
         <div key="s3" className="animate-step-in mt-6 space-y-5">
+          {prefill?.sourceLabel && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#4F7DF3]/30 bg-[#EEF3FE] px-3.5 py-2.5 text-xs dark:border-[#4F7DF3]/40 dark:bg-[#17213B]">
+              <span className="font-bold text-[#1D4ED8] dark:text-[#93B4FF]">
+                Pre-filled from {prefill.sourceLabel} · review details or edit any field before signing
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound();
+                  setStep(2);
+                }}
+                className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#1D4ED8] shadow-xs transition hover:bg-[#F3F5FA] dark:bg-[#0B0D14] dark:text-white"
+              >
+                Edit Question
+              </button>
+            </div>
+          )}
+
+          {/* LIVE MARKET PREVIEW CARD */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-[#6C778C] dark:text-[#7E879E]">
+              <span>Live SPARTA Feed Preview</span>
+              <span className="text-[#008A4F] dark:text-[#10D87E]">Renders identically in feed</span>
+            </div>
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-extrabold uppercase tracking-wider text-[var(--accent)]">
+                    {league || "Sports"}
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2 py-0.5 font-extrabold text-[var(--yes-ink)]">
+                    <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                    SPARTA · Live
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 font-semibold text-[var(--muted)]">
+                  <ShieldCheck className="h-3 w-3 text-[var(--yes-ink)]" />
+                  {oracleAdapter}
+                </span>
+              </div>
+
+              <div className="mt-2.5 text-[15px] font-bold leading-snug text-[var(--ink)]">
+                {question || "Enter a market question..."}
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5 tabular-nums">
+                <div className="gloss-pill-yes flex items-center gap-2.5 rounded-xl px-3 py-2 text-left">
+                  <span className="outcome-icon inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full">
+                    <TrendingUp className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-baseline justify-between gap-2 text-sm font-extrabold">
+                      <span>Yes</span>
+                      <span>{odds}¢</span>
+                    </span>
+                    <span className="text-[11px] font-medium opacity-85">
+                      $25 pays <span className="font-bold">${previewYesPayout}</span>
+                    </span>
+                  </span>
+                </div>
+                <div className="gloss-pill-no flex items-center gap-2.5 rounded-xl px-3 py-2 text-left">
+                  <span className="outcome-icon inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full">
+                    <TrendingDown className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-baseline justify-between gap-2 text-sm font-extrabold">
+                      <span>No</span>
+                      <span>{100 - odds}¢</span>
+                    </span>
+                    <span className="text-[11px] font-medium opacity-85">
+                      $25 pays <span className="font-bold">${previewNoPayout}</span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5 text-[11px] font-semibold text-[var(--muted)] tabular-nums">
+                <span className="inline-flex items-center gap-1 text-[var(--ink-2)]">
+                  <Flame className="h-3 w-3 text-[var(--gold)]" />
+                  @{creatorHandle || "spartan"} · earns 0.10%
+                </span>
+                <span>
+                  Seed ${effectiveSeedUsd.toFixed(0)} · Closes in {settlementDays}d
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
@@ -715,15 +886,51 @@ export function CreateMarketFlow({
             </div>
           </div>
 
-          {/* Pool Volume Fee & Market Maker Zero-Fee Economics Strip */}
-          <div className="rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] p-3.5 text-[11px] font-medium text-[#3D485C] dark:border-[#232A3E] dark:bg-[#0B0D14] dark:text-[#A9B3C9]">
-            <div className="flex items-center gap-1.5 font-extrabold text-[#0C1220] dark:text-white">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#10D87E]" />
-              Pool Volume Fees &amp; Maker Incentives
+          {/* On-Chain Cost & Charge Breakdown Box */}
+          <div className="rounded-xl border border-[#D7DDE8] bg-[#F3F5FA] p-4 text-xs dark:border-[#232A3E] dark:bg-[#0B0D14]">
+            <div className="flex items-center justify-between gap-2 border-b border-[#D7DDE8] pb-2.5 dark:border-[#232A3E]">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0C1220] dark:text-white">
+                <ShieldCheck className="h-4 w-4 text-[#10D87E]" />
+                On-Chain Cost &amp; Charge Breakdown
+              </span>
+              <span className="rounded-full bg-[#E6F7EF] px-2 py-0.5 text-[10px] font-extrabold text-[#008A4F] dark:bg-[#0E2A22] dark:text-[#10D87E]">
+                Solana Devnet Live Pool
+              </span>
             </div>
-            <p className="mt-1 leading-relaxed">
-              Every Buy &amp; Sell carries a <strong className="text-[#0C1220] dark:text-white">1.0% pool volume fee</strong> (0.1% goes to you as creator, plus protocol treasury &amp; daily USDC rebates). Registered Market Makers trade at <strong className="text-[#00B86B] dark:text-[#10D87E]">0% maker fees</strong> via the SPARTA MM API.
-            </p>
+            <div className="mt-3 space-y-2 tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#6C778C] dark:text-[#7E879E]">
+                  Seed Liquidity Charged
+                </span>
+                <span className="font-extrabold text-[#0C1220] dark:text-white">
+                  ${effectiveSeedUsd.toFixed(2)} SPARTA Devnet USDC
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#6C778C] dark:text-[#7E879E]">
+                  Solana Devnet Network Fee
+                </span>
+                <span className="font-bold text-[#0C1220] dark:text-white">
+                  ~0.003 Devnet SOL
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#6C778C] dark:text-[#7E879E]">
+                  Creator Fee Share
+                </span>
+                <span className="font-extrabold text-[#008A4F] dark:text-[#10D87E]">
+                  0.10% of all trading volume
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-[#6C778C] dark:text-[#7E879E]">
+                  Program
+                </span>
+                <span className="font-bold text-[#0C1220] dark:text-white">
+                  Solana Devnet Live Pool
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="flex items-center justify-between pt-1">
@@ -741,10 +948,12 @@ export function CreateMarketFlow({
               type="button"
               disabled={submitting || !question.trim()}
               onClick={handleSubmit}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#4F7DF3] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6] disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#4F7DF3] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#3B6AE6] disabled:opacity-50 tabular-nums"
             >
               <Zap className="h-3.5 w-3.5" />
-              {submitting ? "Publishing..." : "Publish Market Live"}
+              {submitting
+                ? "Creating & Signing..."
+                : `Create & Sign Market ($${effectiveSeedUsd} USDC)`}
             </button>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { getSpartaState } from "@/lib/store";
 import { getAllLiveMarkets } from "@/lib/polymarket-live";
 import { NO_INTERESTS, personaliseMarkets } from "@/server/feed";
 import { VENUE_CAPABILITIES } from "@/lib/venues";
-import { buildLiveFeedPosts } from "@/lib/live-feed-builder";
+import { buildLiveFeedPosts, fetchLiveCreatorAccrualsFromD1 } from "@/lib/live-feed-builder";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,10 @@ export default async function AppRoutePage({
     getAllLiveMarkets(),
     fetchLiveSportsMatches(),
   ]);
-  const livePosts = await buildLiveFeedPosts(liveMarkets);
+  const [livePosts, liveAccruals] = await Promise.all([
+    buildLiveFeedPosts(liveMarkets),
+    fetchLiveCreatorAccrualsFromD1(liveMarkets),
+  ]);
 
   const rankedMarkets = personaliseMarkets(liveMarkets, matches, NO_INTERESTS);
 
@@ -34,7 +37,7 @@ export default async function AppRoutePage({
     markets: rankedMarkets,
     posts: livePosts,
     positions: [],
-    accruals: state.accruals,
+    accruals: liveAccruals,
     alerts: state.alerts.slice(0, 20),
     venues: Object.values(VENUE_CAPABILITIES),
   };

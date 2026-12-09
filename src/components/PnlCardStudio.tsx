@@ -85,7 +85,7 @@ export function PnlCardStudio({
     ctx.fillText(
       hasPositionPrice
         ? `@${handle}  ·  ${outcome} ${entryCents}¢ → ${currentCents}¢`
-        : `@${handle}  ·  SOLANA MAINNET`,
+        : `@${handle}  ·  SOLANA DEVNET`,
       68,
       165
     );
@@ -180,7 +180,7 @@ export function PnlCardStudio({
           >
             {hasPositionPrice
               ? `${outcome} · ${entryCents}¢ → ${currentCents}¢`
-              : "SOLANA MAINNET"}
+              : "SOLANA DEVNET"}
           </span>
         </div>
 

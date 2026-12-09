@@ -54,7 +54,7 @@ export function OnboardingModal({
   initialDisplayName = "",
   initialHandle = "",
   walletAddress,
-  onClose,
+  onClose: _onClose,
   onComplete,
 }: {
   open: boolean;
@@ -132,14 +132,7 @@ export function OnboardingModal({
     }
   }, [open, initialDisplayName, initialHandle]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); };
-  }, [open, onClose]);
+  // Onboarding is mandatory until completed; Escape does not dismiss it, so onClose is never called.
 
   // Query live /api/sports/teams and /api/sports/athletes when on Step 2
   useEffect(() => {
@@ -317,9 +310,6 @@ export function OnboardingModal({
   return (
     <div
       className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-md sm:items-center sm:p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
     >
       <div
         role="dialog"
@@ -339,14 +329,9 @@ export function OnboardingModal({
               />
             ))}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close onboarding"
-            className="-mr-2 flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"
-          >
-            <X className="h-[18px] w-[18px]" />
-          </button>
+          <span className="text-[11px] font-bold text-[var(--muted)]">
+            Step {step} of 3
+          </span>
         </div>
 
         {/* Step Body */}
@@ -662,7 +647,7 @@ export function OnboardingModal({
                 <div className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--yes-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--yes-ink)]">
-                      <Shield className="h-3 w-3" /> Solana Mainnet · USDC / SOL
+                      <Shield className="h-3 w-3" /> Solana Devnet · SPARTA USDC / SOL
                     </span>
                   </div>
                   {qrDataUrl && (
@@ -670,7 +655,7 @@ export function OnboardingModal({
                       <div className="rounded-2xl border border-[var(--border)] bg-white p-2.5 shadow-xs">
                         <img
                           src={qrDataUrl}
-                          alt="Solana Mainnet wallet QR code"
+                          alt="Solana Devnet wallet QR code"
                           width={160}
                           height={160}
                           className="h-40 w-40 rounded-lg"
@@ -727,13 +712,9 @@ export function OnboardingModal({
         {/* Footer Controls */}
         <div className="flex items-center gap-3 border-t border-[var(--border)] px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
           {step === 1 ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-11 rounded-full px-4 text-sm font-semibold text-[var(--muted)] transition hover:text-[var(--ink)]"
-            >
-              Later
-            </button>
+            <span className="text-xs font-medium text-[var(--muted)]">
+              Complete setup to trade
+            </span>
           ) : (
             <button
               type="button"

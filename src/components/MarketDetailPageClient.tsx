@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import {
   useWallets as useSolanaWallets,
@@ -21,14 +21,14 @@ import { PolymarketIcon, SolIcon, UsdcIcon, WorldIcon } from "./BrandIcons";
 import { ClubBadge } from "./ClubBadge";
 import { DepositModal } from "./DepositModal";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
+import type { PriceHistoryRange } from "@/lib/polymarket-live";
+import { useCoinGeckoPulseQuery, useMarketDetailsQuery } from "@/lib/queries";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound } from "@/lib/sound";
 import { ownApiBody } from "@/lib/json-guards";
 import { areaUnder, smoothPath } from "@/lib/chart-path";
-import { isMarketLiveResponse } from "@/lib/api-responses";
 import type {
   FaucetResponse,
-  MarketLiveResponse,
   LaunchResponse,
   OrderFillResponse,
   OrdersResponse,
@@ -47,10 +47,24 @@ interface TapeEvent {
 
 const SOL_PRICE_FALLBACK = 185;
 
-type ChartTimeframe = "1H" | "6H" | "24H" | "ALL";
-// Button label -> range the CLOB price-history API understands.
-const CHART_RANGES: Record<ChartTimeframe, MarketLiveResponse["range"]> = { "1H": "1h", "6H": "6h", "24H": "1d", ALL: "max" };
-type HistoryState = { state: "loading" } | { state: "error" } | { state: "ready"; points: number[] };
+const TIMEFRAME_TO_RANGE: Record<"1H" | "6H" | "24H" | "ALL", PriceHistoryRange> = {
+  "1H": "1h",
+  "6H": "6h",
+  "24H": "1d",
+  ALL: "max",
+};
+
+function formatHistoryTimestamp(unixSec: number): string {
+  const d = new Date(unixSec * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 function formatAgo(iso: string): string {
   const diffSec = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
   if (diffSec < 60) return `${diffSec}s`;
@@ -72,6 +86,15 @@ function formatCountdown(closeAtIso: string, nowMs: number): string {
   return `${hrs}h ${String(mins).padStart(2, "0")}m ${String(secs).padStart(2, "0")}s`;
 }
 
+function matchesMarketId(orderMarketId: string, targetMarketId: string): boolean {
+  if (orderMarketId === targetMarketId) return true;
+  if (orderMarketId.startsWith("pmamm-")) {
+    const suffix = orderMarketId.match(/([a-z0-9]{2,6})$/i)?.[1]?.toLowerCase();
+    if (suffix && targetMarketId.endsWith(`-${suffix}`)) return true;
+  }
+  return false;
+}
+
 export function MarketDetailPageClient({
   market: initialMarket,
   match,
@@ -85,21 +108,9 @@ export function MarketDetailPageClient({
   const { wallets: privyWallets } = useSolanaWallets();
   const solanaTx = useSignAndSendTransaction();
   const [market, setMarket] = useState<Market>(initialMarket);
-  const [solPriceUsd, setSolPriceUsd] = useState<number>(SOL_PRICE_FALLBACK);
-  useEffect(() => {
-    const unmounted = new AbortController();
-    void (async () => {
-      try {
-        const price = await import("@/lib/coingecko").then((m) => m.fetchSolPriceUsd());
-        if (!unmounted.signal.aborted && price > 0) setSolPriceUsd(price);
-      } catch {
-        // fallback stays SOL_PRICE_FALLBACK
-      }
-    })();
-    return () => {
-      unmounted.abort();
-    };
-  }, []);
+  const coinGeckoPulse = useCoinGeckoPulseQuery();
+  const solPriceUsd =
+    coinGeckoPulse.data?.collateral?.solana?.usd ?? SOL_PRICE_FALLBACK;
   const [usdcBalance, setUsdcBalance] = useState<number>(0);
   const [heldShares, setHeldShares] = useState<{ yes: number; no: number }>({ yes: 0, no: 0 });
   const [depositOpen, setDepositOpen] = useState(false);
@@ -109,6 +120,35 @@ export function MarketDetailPageClient({
     ) || privyUser?.linkedAccounts.find((a) => a.type === "wallet");
   const walletAddress =
     (solAcc && "address" in solAcc ? solAcc.address : undefined) || privyUser?.wallet?.address;
+
+  const refreshHeldShares = useCallback(async () => {
+    if (!privyAuthenticated || !walletAddress) {
+      setHeldShares({ yes: 0, no: 0 });
+      return;
+    }
+    try {
+      const r = await fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`, {
+        cache: "no-store",
+      });
+      if (!r.ok) return;
+      const d = ownApiBody<OrdersResponse>(await r.json());
+      if (!d.ok || !Array.isArray(d.orders)) return;
+      let yes = 0;
+      let no = 0;
+      for (const o of d.orders) {
+        if (!matchesMarketId(o.marketId, market.id)) continue;
+        const delta = o.side === "sell" ? -(o.shares || 0) : o.shares || 0;
+        if (o.outcome === "no") no += delta;
+        else yes += delta;
+      }
+      setHeldShares({
+        yes: Math.max(0, Number(yes.toFixed(3))),
+        no: Math.max(0, Number(no.toFixed(3))),
+      });
+    } catch {
+      // ignore transient network errors
+    }
+  }, [privyAuthenticated, walletAddress, market.id]);
 
   useEffect(() => {
     if (!privyAuthenticated || !walletAddress) {
@@ -129,46 +169,9 @@ export function MarketDetailPageClient({
       })
       .catch(() => {});
 
-    fetch(`/api/orders?wallet=${encodeURIComponent(walletAddress)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        const d = ownApiBody<OrdersResponse>(json);
-        if (!d.ok || !Array.isArray(d.orders)) return;
-        let yes = 0;
-        let no = 0;
-        for (const o of d.orders) {
-          if (o.marketId !== initialMarket.id) continue;
-          const delta = o.side === "sell" ? -(o.shares || 0) : o.shares || 0;
-          if (o.outcome === "no") no += delta;
-          else yes += delta;
-        }
-        setHeldShares({ yes: Math.max(0, Number(yes.toFixed(3))), no: Math.max(0, Number(no.toFixed(3))) });
-      })
-      .catch(() => {});
-  }, [privyAuthenticated, walletAddress, initialMarket.id]);
-  const [timeframe, setTimeframe] = useState<ChartTimeframe>("6H");
-  const [history, setHistory] = useState<HistoryState>({ state: "loading" });
-
-  // Recorded prices from the CLOB; markets without a CLOB token have none, and the chart says so.
-  useEffect(() => {
-    const controller = new AbortController();
-    setHistory({ state: "loading" });
-    fetch(`/api/markets/${encodeURIComponent(initialMarket.id)}?range=${CHART_RANGES[timeframe]}`, {
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        const body: unknown = res.ok ? await res.json() : null;
-        setHistory(
-          isMarketLiveResponse(body)
-            ? { state: "ready", points: body.history.map((pt) => pt.p) }
-            : { state: "error" },
-        );
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setHistory({ state: "error" });
-      });
-    return () => { controller.abort(); };
-  }, [initialMarket.id, timeframe]);
+    void refreshHeldShares();
+  }, [privyAuthenticated, walletAddress, refreshHeldShares]);
+  const [timeframe, setTimeframe] = useState<"1H" | "6H" | "24H" | "ALL">("6H");
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [tradeSide, setTradeSide] = useState<"buy" | "sell">("buy");
   const [outcome, setOutcome] = useState<"yes" | "no">("yes");
@@ -176,6 +179,7 @@ export function MarketDetailPageClient({
   const [limitCents, setLimitCents] = useState<number>(Math.round(initialMarket.yesPrice * 100));
   const [payToken, setPayToken] = useState<"USDC" | "SOL">("USDC");
   const [stakeUsd, setStakeUsd] = useState<number>(25);
+  const [sellShares, setSellShares] = useState<number>(0);
   const [submitting, setSubmitting] = useState(false);
   const [tape, setTape] = useState<TapeEvent[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -209,8 +213,31 @@ export function MarketDetailPageClient({
     return () => { clearInterval(timer); };
   }, []);
 
-  const yesSeries = useMemo(() => (history.state === "ready" ? history.points : []), [history]);
-  const noSeries = useMemo(() => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))), [yesSeries]);
+  const historyRange = TIMEFRAME_TO_RANGE[timeframe];
+  const marketDetailsQuery = useMarketDetailsQuery(market.id, historyRange);
+  const recordedHistory = useMemo(
+    () => marketDetailsQuery.data?.history ?? [],
+    [marketDetailsQuery.data?.history]
+  );
+  const hasRecordedHistory = recordedHistory.length >= 2;
+  const activeOrderBook: OrderBook = useMemo(() => {
+    const fetched = marketDetailsQuery.data?.book;
+    if (fetched && (fetched.bids.length > 0 || fetched.asks.length > 0)) {
+      return fetched;
+    }
+    return orderBook;
+  }, [marketDetailsQuery.data?.book, orderBook]);
+
+  const yesSeries = useMemo(() => {
+    if (!hasRecordedHistory) {
+      return [market.yesPrice, market.yesPrice];
+    }
+    return recordedHistory.map((pt) => Math.max(0.01, Math.min(0.99, pt.p)));
+  }, [hasRecordedHistory, recordedHistory, market.yesPrice]);
+  const noSeries = useMemo(
+    () => yesSeries.map((v) => Math.max(0.01, Math.min(0.99, 1 - v))),
+    [yesSeries]
+  );
   const signal = useMemo(() => computeOutcomeSignal(market), [market]);
   const yesPct = Math.round(market.yesPrice * 100);
   const noPct = Math.round(market.noPrice * 100);
@@ -224,17 +251,18 @@ export function MarketDetailPageClient({
     .replace(/\bDevnet\b/gi, "Live");
 
   const momentumBars = useMemo(() => {
-    const sampleCount = 24;
+    if (!hasRecordedHistory) return [];
+    const sampleCount = Math.min(24, yesSeries.length);
     const bars: number[] = [];
     for (let i = 0; i < sampleCount; i++) {
       const idx = Math.min(
         yesSeries.length - 1,
-        Math.round((i / (sampleCount - 1)) * (yesSeries.length - 1))
+        Math.round((i / Math.max(1, sampleCount - 1)) * (yesSeries.length - 1))
       );
       bars.push(yesSeries[idx] ?? market.yesPrice);
     }
     return bars;
-  }, [yesSeries, market.yesPrice]);
+  }, [hasRecordedHistory, yesSeries, market.yesPrice]);
 
   const dominanceMetric = useMemo(() => {
     const st = match?.stats;
@@ -324,8 +352,27 @@ export function MarketDetailPageClient({
       : outcome === "yes"
         ? market.yesPrice
         : market.noPrice;
+  const heldYesShares = heldShares.yes;
+  const heldNoShares = heldShares.no;
+  const heldSharesForOutcome = outcome === "yes" ? heldYesShares : heldNoShares;
+  const positionValueUsd = Number(
+    (heldYesShares * market.yesPrice + heldNoShares * market.noPrice).toFixed(2)
+  );
   const estShares = activePrice > 0 ? stakeUsd / activePrice : 0;
   const estProfit = Math.max(0, estShares - stakeUsd);
+  const proceedsUsd = Number((sellShares * activePrice).toFixed(2));
+
+  // Keep sellShares clamped to heldSharesForOutcome when holdings or outcome change
+  useEffect(() => {
+    if (tradeSide !== "sell") return;
+    setSellShares((prev) => {
+      if (heldSharesForOutcome <= 0) return 0;
+      if (prev <= 0 || prev > heldSharesForOutcome) {
+        return Number(heldSharesForOutcome.toFixed(2));
+      }
+      return prev;
+    });
+  }, [tradeSide, heldSharesForOutcome]);
 
   // Polymarket-Style Pro Dual-Line Chart Geometry (Right-axis 0%–100% + Volume Bars)
   const W = 700;
@@ -348,11 +395,16 @@ export function MarketDetailPageClient({
   const yesArea = areaUnder(yesCoords, H - PAD_B);
   const noArea = areaUnder(noCoords, H - PAD_B);
 
-  const idx = hoverIdx !== null ? hoverIdx : yesCoords.length - 1;
+  const idx = hoverIdx !== null && hasRecordedHistory ? Math.min(hoverIdx, yesCoords.length - 1) : yesCoords.length - 1;
   const activeYes = yesCoords[idx];
   const activeNo = noCoords[idx];
+  const activeTimestampLabel =
+    hasRecordedHistory && hoverIdx !== null && recordedHistory[idx]
+      ? formatHistoryTimestamp(recordedHistory[idx].t)
+      : null;
 
   const scrubChart = (clientX: number, el: SVGSVGElement) => {
+    if (!hasRecordedHistory) return;
     const rect = el.getBoundingClientRect();
     const relX = ((clientX - rect.left) / rect.width) * W;
     const i = Math.round(((relX - PAD_L) / plotW) * (yesSeries.length - 1));
@@ -360,8 +412,8 @@ export function MarketDetailPageClient({
   };
 
   const maxDepth = Math.max(
-    ...orderBook.bids.map((b) => b.size),
-    ...orderBook.asks.map((a) => a.size),
+    ...activeOrderBook.bids.map((b) => b.size),
+    ...activeOrderBook.asks.map((a) => a.size),
     1
   );
 
@@ -370,13 +422,32 @@ export function MarketDetailPageClient({
       privyLogin();
       return;
     }
-    if (tradeSide === "buy" && usdcBalance < stakeUsd) {
-      playClickSound();
-      setToast(
-        `Insufficient USDC balance ($${usdcBalance.toFixed(2)}) — Fund your Solana wallet to place live orders`
-      );
-      setDepositOpen(true);
-      return;
+    const orderAmountUsd = tradeSide === "sell" ? proceedsUsd : stakeUsd;
+    if (tradeSide === "buy") {
+      if (stakeUsd <= 0) {
+        setToast("Enter a valid USD amount to buy");
+        setTimeout(() => { setToast(null); }, 2800);
+        return;
+      }
+      if (usdcBalance < stakeUsd) {
+        playClickSound();
+        setToast(
+          `Insufficient USDC balance ($${usdcBalance.toFixed(2)}) — Fund your Solana wallet to place live orders`
+        );
+        setDepositOpen(true);
+        return;
+      }
+    } else {
+      if (heldSharesForOutcome <= 0) {
+        setToast(`No ${outcome.toUpperCase()} shares held to sell`);
+        setTimeout(() => { setToast(null); }, 2800);
+        return;
+      }
+      if (sellShares <= 0 || sellShares > heldSharesForOutcome + 1e-6 || proceedsUsd <= 0) {
+        setToast("Enter a valid share quantity within your held position");
+        setTimeout(() => { setToast(null); }, 2800);
+        return;
+      }
     }
     setSubmitting(true);
     const idemKey = `sparta_mkt_${market.id}_${tradeSide}_${outcome}_${Date.now()}`;
@@ -394,13 +465,14 @@ export function MarketDetailPageClient({
           market,
           side: tradeSide,
           outcome,
-          amountUsd: stakeUsd,
+          amountUsd: orderAmountUsd,
           slippageBps: 100,
         });
         const { signature } = await solanaTx.signAndSendTransaction({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
+          options: { skipSimulation: true, optimisticBroadcast: true },
         });
         txSignature = b58Encode(signature);
       }
@@ -414,7 +486,7 @@ export function MarketDetailPageClient({
           outcome,
           type: orderType,
           limitPrice: orderType === "limit" ? activePrice : undefined,
-          amountUsd: stakeUsd,
+          amountUsd: orderAmountUsd,
           maxSlippageBps: 100,
           walletAddress,
           mode: walletAddress ? "solana-devnet" : "simulation",
@@ -426,9 +498,9 @@ export function MarketDetailPageClient({
       if (!res.ok || data.averagePrice === undefined) throw new Error(data.error || "Order failed");
       playFillSound();
       const filledCents = Math.round(data.averagePrice * 100);
-      const filledShares = Number(data.shares) || estShares;
+      const filledShares = Number(data.shares) || (tradeSide === "sell" ? sellShares : estShares);
       setUsdcBalance((b) =>
-        Number((tradeSide === "buy" ? Math.max(0, b - stakeUsd) : b + stakeUsd).toFixed(2))
+        Number((tradeSide === "buy" ? Math.max(0, b - orderAmountUsd) : b + orderAmountUsd).toFixed(2))
       );
       setHeldShares((prev) => ({
         ...prev,
@@ -437,6 +509,10 @@ export function MarketDetailPageClient({
           Number((prev[outcome] + (tradeSide === "buy" ? filledShares : -filledShares)).toFixed(3))
         ),
       }));
+      if (tradeSide === "sell") {
+        setSellShares(0);
+      }
+      void refreshHeldShares();
       setMarket((prev) => ({
         ...prev,
         yesPrice:
@@ -447,7 +523,7 @@ export function MarketDetailPageClient({
           outcome === "no"
             ? Math.min(0.98, prev.noPrice + (tradeSide === "buy" ? 0.01 : -0.01))
             : Math.max(0.02, prev.noPrice - (tradeSide === "buy" ? 0.01 : -0.01)),
-        volume24h: prev.volume24h + stakeUsd,
+        volume24h: prev.volume24h + orderAmountUsd,
       }));
       setTape((prev) => [
         {
@@ -455,14 +531,14 @@ export function MarketDetailPageClient({
           type: "FILL",
           outcome,
           priceCents: filledCents,
-          sizeUsd: stakeUsd,
+          sizeUsd: Math.round(orderAmountUsd),
           token: payToken,
           ago: "Now",
         },
         ...prev.slice(0, 7),
       ]);
       setToast(
-        `${tradeSide === "buy" ? "Bought" : "Sold"} ${outcome.toUpperCase()} @ ${filledCents}¢ · ${Number(data.shares).toFixed(1)} shares`
+        `${tradeSide === "buy" ? "Bought" : "Sold"} ${outcome.toUpperCase()} @ ${filledCents}¢ · ${filledShares.toFixed(1)} shares`
       );
       setTimeout(() => { setToast(null); }, 3200);
     } catch (err) {
@@ -622,10 +698,16 @@ export function MarketDetailPageClient({
               setPayToken={setPayToken}
               stakeUsd={stakeUsd}
               setStakeUsd={setStakeUsd}
+              sellShares={sellShares}
+              setSellShares={setSellShares}
               yesPct={yesPct}
               noPct={noPct}
+              activePrice={activePrice}
               estShares={estShares}
               estProfit={estProfit}
+              proceedsUsd={proceedsUsd}
+              positionValueUsd={positionValueUsd}
+              heldSharesForOutcome={heldSharesForOutcome}
               submitting={submitting}
               handlePlaceOrder={handlePlaceOrder}
               venue={market.venue}
@@ -647,7 +729,11 @@ export function MarketDetailPageClient({
                   No {Math.round((activeNo?.v ?? market.noPrice) * 100)}¢
                 </span>
                 <span className="hidden text-[12px] text-[var(--muted)] sm:inline">
-                  {hoverIdx !== null ? "Scrubbing history" : "Live odds"}
+                  {marketDetailsQuery.isLoading
+                    ? "Loading recorded history…"
+                    : !hasRecordedHistory
+                      ? `Live on-chain pool · Current price ${yesPct}¢`
+                      : activeTimestampLabel || "Recorded history"}
                 </span>
               </div>
 
@@ -738,26 +824,62 @@ export function MarketDetailPageClient({
                   );
                 })}
 
-                {/* Layered Area Fills + Smooth Dual Curves */}
-                <path d={yesArea} fill="url(#pmYesGrad)" />
-                <path d={noArea} fill="url(#pmNoGrad)" />
-                <path
-                  d={yesPath}
-                  fill="none"
-                  stroke="var(--yes)"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={noPath}
-                  fill="none"
-                  stroke="var(--no)"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeOpacity="0.9"
-                />
+                {/* Real recorded curves when history exists; honest flat price indicator otherwise */}
+                {hasRecordedHistory ? (
+                  <>
+                    <path d={yesArea} fill="url(#pmYesGrad)" />
+                    <path d={noArea} fill="url(#pmNoGrad)" />
+                    <path
+                      d={yesPath}
+                      fill="none"
+                      stroke="var(--yes)"
+                      strokeWidth="2.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d={noPath}
+                      fill="none"
+                      stroke="var(--no)"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeOpacity="0.9"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={mapY(market.yesPrice)}
+                      y2={mapY(market.yesPrice)}
+                      stroke="var(--yes)"
+                      strokeWidth="2.4"
+                      strokeDasharray="6 4"
+                    />
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={mapY(market.noPrice)}
+                      y2={mapY(market.noPrice)}
+                      stroke="var(--no)"
+                      strokeWidth="1.8"
+                      strokeDasharray="4 4"
+                      strokeOpacity="0.65"
+                    />
+                    <text
+                      x={PAD_L + plotW / 2}
+                      y={H - PAD_B - 10}
+                      textAnchor="middle"
+                      className="fill-[var(--muted)] text-[11px] font-semibold"
+                    >
+                      {marketDetailsQuery.isLoading
+                        ? "Loading recorded price history…"
+                        : `Live on-chain pool · Current price ${yesPct}¢`}
+                    </text>
+                  </>
+                )}
 
                 {/* Crosshair + Floating Tooltip Pill + Dual Pulsing Live Beacons */}
                 <line
@@ -891,24 +1013,24 @@ export function MarketDetailPageClient({
                 <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5">
                     <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    {orderBook.source === "polymarket-clob"
+                    {activeOrderBook.source === "polymarket-clob"
                       ? "Live Polymarket CLOB depth"
                       : "Order book depth"}
                   </span>
                   <span className="tabular-nums">
-                    {orderBook.bids.length > 0 && orderBook.asks.length > 0
-                      ? `Spread ${(orderBook.spreadBps / 100).toFixed(1)}¢`
+                    {activeOrderBook.bids.length > 0 && activeOrderBook.asks.length > 0
+                      ? `Spread ${(activeOrderBook.spreadBps / 100).toFixed(1)}¢`
                       : "No live spread"}
                   </span>
                 </div>
-                {orderBook.bids.length === 0 && orderBook.asks.length === 0 ? (
+                {activeOrderBook.bids.length === 0 && activeOrderBook.asks.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-4 py-6 text-center text-[13px] text-[var(--muted)]">
                     No live CLOB order book depth available for this market yet.
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      {orderBook.bids.slice(0, 5).map((b, i) => (
+                      {activeOrderBook.bids.slice(0, 5).map((b, i) => (
                         <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                           <div className="absolute inset-y-0 left-0 bg-[var(--yes-soft)]" style={{ width: `${Math.min(100, (b.size / maxDepth) * 100)}%` }} />
                           <span className="relative text-[var(--yes-ink)]">BID {Math.round(b.price * 100)}¢</span>
@@ -917,7 +1039,7 @@ export function MarketDetailPageClient({
                       ))}
                     </div>
                     <div className="space-y-1.5">
-                      {orderBook.asks.slice(0, 5).map((a, i) => (
+                      {activeOrderBook.asks.slice(0, 5).map((a, i) => (
                         <div key={i} className="relative flex justify-between overflow-hidden rounded-lg border border-[var(--border)] px-3 py-2 text-[13px] font-medium tabular-nums">
                           <div className="absolute inset-y-0 left-0 bg-[var(--no-soft)]" style={{ width: `${Math.min(100, (a.size / maxDepth) * 100)}%` }} />
                           <span className="relative text-[var(--no-ink)]">ASK {Math.round(a.price * 100)}¢</span>
@@ -1003,10 +1125,16 @@ export function MarketDetailPageClient({
             setPayToken={setPayToken}
             stakeUsd={stakeUsd}
             setStakeUsd={setStakeUsd}
+            sellShares={sellShares}
+            setSellShares={setSellShares}
             yesPct={yesPct}
             noPct={noPct}
+            activePrice={activePrice}
             estShares={estShares}
             estProfit={estProfit}
+            proceedsUsd={proceedsUsd}
+            positionValueUsd={positionValueUsd}
+            heldSharesForOutcome={heldSharesForOutcome}
             submitting={submitting}
             handlePlaceOrder={handlePlaceOrder}
             venue={market.venue}
@@ -1095,53 +1223,59 @@ export function MarketDetailPageClient({
               </span>
             </div>
 
-            <svg
-              viewBox="0 0 360 64"
-              className="h-16 w-full select-none"
-              role="img"
-              aria-label="Match momentum sparkline"
-            >
-              <line
-                x1="0"
-                x2="360"
-                y1="32"
-                y2="32"
-                stroke="var(--border)"
-                strokeDasharray="3 3"
-              />
-              {momentumBars.map((val, i) => {
-                const delta = val - 0.5;
-                const barH = Math.max(2, Math.round(Math.abs(delta) * 56 * 10) / 10);
-                const x = Math.round((i * (360 / momentumBars.length) + 3) * 10) / 10;
-                const y = delta >= 0 ? Math.round((32 - barH) * 10) / 10 : 32;
-                return (
-                  <rect
-                    key={i}
-                    x={x}
-                    y={y}
-                    width="8"
-                    height={barH}
-                    rx="2"
-                    fill={delta >= 0 ? "var(--accent)" : "var(--ink)"}
-                    fillOpacity={delta >= 0 ? "0.8" : "0.28"}
-                  />
-                );
-              })}
-              <polyline
-                fill="none"
-                stroke="var(--accent)"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={momentumBars
-                  .map((val, i) => {
-                    const x = Math.round((i * (360 / momentumBars.length) + 7) * 10) / 10;
-                    const y = Math.round((58 - val * 52) * 10) / 10;
-                    return `${x},${y}`;
-                  })
-                  .join(" ")}
-              />
-            </svg>
+            {momentumBars.length >= 2 ? (
+              <svg
+                viewBox="0 0 360 64"
+                className="h-16 w-full select-none"
+                role="img"
+                aria-label="Match momentum sparkline"
+              >
+                <line
+                  x1="0"
+                  x2="360"
+                  y1="32"
+                  y2="32"
+                  stroke="var(--border)"
+                  strokeDasharray="3 3"
+                />
+                {momentumBars.map((val, i) => {
+                  const delta = val - 0.5;
+                  const barH = Math.max(2, Math.round(Math.abs(delta) * 56 * 10) / 10);
+                  const x = Math.round((i * (360 / momentumBars.length) + 3) * 10) / 10;
+                  const y = delta >= 0 ? Math.round((32 - barH) * 10) / 10 : 32;
+                  return (
+                    <rect
+                      key={i}
+                      x={x}
+                      y={y}
+                      width="8"
+                      height={barH}
+                      rx="2"
+                      fill={delta >= 0 ? "var(--accent)" : "var(--ink)"}
+                      fillOpacity={delta >= 0 ? "0.8" : "0.28"}
+                    />
+                  );
+                })}
+                <polyline
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={momentumBars
+                    .map((val, i) => {
+                      const x = Math.round((i * (360 / momentumBars.length) + 7) * 10) / 10;
+                      const y = Math.round((58 - val * 52) * 10) / 10;
+                      return `${x},${y}`;
+                    })
+                    .join(" ")}
+                />
+              </svg>
+            ) : (
+              <div className="flex h-16 items-center justify-center rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface)]/60 px-3 text-center text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                Live on-chain pool · Current price {yesPct}¢
+              </div>
+            )}
 
             <div className="space-y-1.5 tabular-nums">
               <div className="flex items-center justify-between text-[12px]">
@@ -1356,10 +1490,16 @@ function TradeTicketCard({
   setPayToken,
   stakeUsd,
   setStakeUsd,
+  sellShares,
+  setSellShares,
   yesPct,
   noPct,
+  activePrice,
   estShares,
   estProfit,
+  proceedsUsd,
+  positionValueUsd,
+  heldSharesForOutcome,
   submitting,
   handlePlaceOrder,
   venue,
@@ -1378,16 +1518,47 @@ function TradeTicketCard({
   setPayToken: (v: "USDC" | "SOL") => void;
   stakeUsd: number;
   setStakeUsd: (v: number) => void;
+  sellShares: number;
+  setSellShares: (v: number) => void;
   yesPct: number;
   noPct: number;
+  activePrice: number;
   estShares: number;
   estProfit: number;
+  proceedsUsd: number;
+  positionValueUsd: number;
+  heldSharesForOutcome: number;
   submitting: boolean;
   handlePlaceOrder: () => void;
   venue: string;
   heldShares: { yes: number; no: number };
   solPriceUsd?: number;
 }) {
+  const outcomeLabel = outcome === "yes" ? "YES" : "NO";
+  const activeCents = Math.round(activePrice * 100);
+  const hasPosition = heldShares.yes > 0 || heldShares.no > 0;
+  const sellDisabled =
+    tradeSide === "sell" &&
+    (heldSharesForOutcome <= 0 ||
+      sellShares <= 0 ||
+      sellShares > heldSharesForOutcome + 1e-6 ||
+      proceedsUsd <= 0);
+  const buyDisabled = tradeSide === "buy" && stakeUsd <= 0;
+  const isDisabled = submitting || buyDisabled || sellDisabled;
+
+  const ctaLabel = (() => {
+    if (submitting) return "Filling...";
+    if (tradeSide === "sell") {
+      if (heldSharesForOutcome <= 0) return `No ${outcomeLabel} shares held`;
+      if (sellShares <= 0) return "Enter shares to sell";
+      if (sellShares > heldSharesForOutcome + 1e-6) return "Exceeds held shares";
+      return `Sell ${sellShares.toFixed(1)} ${outcomeLabel} · $${proceedsUsd.toFixed(2)}`;
+    }
+    return `Buy ${outcome === "yes" ? "Yes" : "No"} · ${
+      payToken === "SOL" ? `${(stakeUsd / solPriceUsd).toFixed(3)} SOL` : `$${stakeUsd}`
+    }`;
+  })();
+
   return (
     <section className="gloss-card squircle-lg space-y-4 p-4 sm:p-5">
       {/* Row 1: Buy/Sell + Market/Limit */}
@@ -1430,6 +1601,23 @@ function TradeTicketCard({
         </div>
       </div>
 
+      {/* Compact "Your Position" Pill Bar (whenever user holds shares in this market) */}
+      {hasPosition && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/25 bg-[var(--accent-soft)]/50 px-3 py-2 text-[12px] tabular-nums">
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--ink)]">
+            <span className="rounded-md bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+              Your Position
+            </span>
+            <span>
+              YES: <span className="text-[var(--yes-ink)]">{heldShares.yes.toFixed(1)} sh</span>
+              {" · "}
+              NO: <span className="text-[var(--no-ink)]">{heldShares.no.toFixed(1)} sh</span>
+            </span>
+          </div>
+          <span className="font-bold text-[var(--ink)]">≈ ${positionValueUsd.toFixed(2)}</span>
+        </div>
+      )}
+
       {/* Row 2: Strict YES / NO Buttons */}
       <div className="grid grid-cols-2 gap-2.5">
         <button
@@ -1466,100 +1654,213 @@ function TradeTicketCard({
         </button>
       </div>
 
-      {/* Row 3: Token + Stake Presets */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
-          <span>Amount</span>
-          <div className="flex items-center gap-1">
-            {(["USDC", "SOL"] as const).map((tok) => (
+      {/* Row 3: BUY Amount (USDC/SOL) OR SELL Shares (25% / 50% / 75% / MAX) */}
+      {tradeSide === "buy" ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-[13px] text-[var(--muted)]">
+            <span>Amount</span>
+            <div className="flex items-center gap-1">
+              {(["USDC", "SOL"] as const).map((tok) => (
+                <button
+                  key={tok}
+                  type="button"
+                  onClick={() => {
+                    playClickSound();
+                    setPayToken(tok);
+                  }}
+                  className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition ${
+                    payToken === tok
+                      ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                  }`}
+                >
+                  {tok === "USDC" ? <UsdcIcon size={12} /> : <SolIcon size={12} />}
+                  {tok}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative flex items-center">
+            <span className="pointer-events-none absolute left-3 text-[15px] font-semibold text-[var(--muted)]">
+              $
+            </span>
+            <input
+              type="number"
+              min={1}
+              step={1}
+              inputMode="decimal"
+              aria-label="Amount in USD"
+              value={stakeUsd > 0 ? stakeUsd : ""}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setStakeUsd(Number.isFinite(v) && v >= 0 ? v : 0);
+              }}
+              placeholder="25"
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] pl-7 pr-16 text-[15px] font-semibold text-[var(--ink)] tabular-nums outline-none transition focus:border-[var(--accent)]"
+            />
+            <span className="pointer-events-none absolute right-3 text-[12px] font-semibold text-[var(--muted)]">
+              {payToken}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {[10, 25, 50, 100].map((amt) => (
               <button
-                key={tok}
+                key={amt}
                 type="button"
                 onClick={() => {
                   playClickSound();
-                  setPayToken(tok);
+                  setStakeUsd(amt);
                 }}
-                className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium transition ${
-                  payToken === tok
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink)]"
-                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)]"
+                className={`h-9 rounded-xl border text-[13px] font-semibold tabular-nums transition ${
+                  stakeUsd === amt
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
+                    : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
                 }`}
               >
-                {tok === "USDC" ? <UsdcIcon size={12} /> : <SolIcon size={12} />}
-                {tok}
+                ${amt}
               </button>
             ))}
           </div>
         </div>
-
-        <div className="grid grid-cols-4 gap-1.5">
-          {[10, 25, 50, 100].map((amt) => (
-            <button
-              key={amt}
-              type="button"
-              onClick={() => {
-                playClickSound();
-                setStakeUsd(amt);
-              }}
-              className={`h-10 rounded-xl border text-[14px] font-semibold tabular-nums transition ${
-                stakeUsd === amt
-                  ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
-                  : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
-              }`}
-            >
-              ${amt}
-            </button>
-          ))}
-        </div>
-
-        {orderType === "limit" && (
-          <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[13px] tabular-nums">
-            <span className="text-[var(--muted)]">Limit price</span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => { setLimitCents((c) => Math.max(1, c - 1)); }}
-                className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
-              >
-                −
-              </button>
-              <span className="w-10 text-center font-semibold text-[var(--ink)]">{limitCents}¢</span>
-              <button
-                type="button"
-                onClick={() => { setLimitCents((c) => Math.min(99, c + 1)); }}
-                className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
-              >
-                +
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Row 4: Clean Summary */}
-      <div className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3 text-[13px] tabular-nums">
-        <div className="flex justify-between gap-2">
-          <span className="text-[var(--muted)]">Shares</span>
-          <span className="font-semibold text-[var(--ink)]">{estShares.toFixed(1)}</span>
-        </div>
-        <div className="flex justify-between gap-2">
-          <span className="text-[var(--muted)]">
-            {tradeSide === "buy" ? "Pays if right" : "You get about"}
-          </span>
-          <span className="whitespace-nowrap font-semibold text-[var(--yes-ink)]">
-            ${estShares.toFixed(2)}{" "}
-            {tradeSide === "buy" && (
-              <span className="text-[12px] font-medium opacity-80">(+${estProfit.toFixed(2)})</span>
-            )}
-          </span>
-        </div>
-        {(heldShares.yes > 0 || heldShares.no > 0) && (
-          <div className="flex justify-between gap-2">
-            <span className="text-[var(--muted)]">Held shares</span>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--muted)] tabular-nums">
+            <span>Shares to sell</span>
             <span className="font-semibold text-[var(--ink)]">
-              {heldShares.yes.toFixed(1)} Yes · {heldShares.no.toFixed(1)} No
+              Available to sell: {heldSharesForOutcome.toFixed(1)} {outcomeLabel} shares
             </span>
           </div>
+
+          <div className="relative flex items-center">
+            <input
+              type="number"
+              min={0}
+              max={heldSharesForOutcome}
+              step={0.1}
+              inputMode="decimal"
+              aria-label="Shares to sell"
+              disabled={heldSharesForOutcome <= 0}
+              value={sellShares > 0 ? sellShares : ""}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (!Number.isFinite(v) || v < 0) {
+                  setSellShares(0);
+                  return;
+                }
+                setSellShares(Number(v.toFixed(3)));
+              }}
+              placeholder={heldSharesForOutcome > 0 ? heldSharesForOutcome.toFixed(1) : "0.0"}
+              className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] pl-3.5 pr-20 text-[15px] font-semibold text-[var(--ink)] tabular-nums outline-none transition focus:border-[var(--accent)] disabled:opacity-50"
+            />
+            <span className="pointer-events-none absolute right-3 text-[12px] font-semibold text-[var(--muted)]">
+              {outcomeLabel} sh
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {(
+              [
+                { label: "25%", pct: 0.25 },
+                { label: "50%", pct: 0.5 },
+                { label: "75%", pct: 0.75 },
+                { label: "MAX", pct: 1 },
+              ] as const
+            ).map(({ label, pct }) => {
+              const targetShares =
+                pct === 1
+                  ? Number(heldSharesForOutcome.toFixed(3))
+                  : Number((heldSharesForOutcome * pct).toFixed(2));
+              const isSelected =
+                heldSharesForOutcome > 0 && Math.abs(sellShares - targetShares) < 0.015;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  disabled={heldSharesForOutcome <= 0}
+                  onClick={() => {
+                    playClickSound();
+                    setSellShares(targetShares);
+                  }}
+                  className={`h-9 rounded-xl border text-[13px] font-semibold tabular-nums transition disabled:opacity-40 ${
+                    isSelected
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--bg)]"
+                      : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {orderType === "limit" && (
+        <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[13px] tabular-nums">
+          <span className="text-[var(--muted)]">Limit price</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setLimitCents((c) => Math.max(1, c - 1)); }}
+              className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
+            >
+              −
+            </button>
+            <span className="w-10 text-center font-semibold text-[var(--ink)]">{limitCents}¢</span>
+            <button
+              type="button"
+              onClick={() => { setLimitCents((c) => Math.min(99, c + 1)); }}
+              className="h-8 w-8 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)]"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Row 4: Crystal-Clear Buy vs. Sell Summary */}
+      <div className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3 text-[13px] tabular-nums">
+        {tradeSide === "buy" ? (
+          <>
+            <div className="flex justify-between gap-2">
+              <span className="text-[var(--muted)]">Pay</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {payToken === "SOL"
+                  ? `${(stakeUsd / solPriceUsd).toFixed(3)} SOL ($${stakeUsd.toFixed(2)})`
+                  : `$${stakeUsd.toFixed(2)} USDC`}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[var(--muted)]">Receive</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {estShares.toFixed(1)} {outcomeLabel} shares
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[var(--muted)]">Pays if right</span>
+              <span className="whitespace-nowrap font-semibold text-[var(--yes-ink)]">
+                ${estShares.toFixed(2)}{" "}
+                <span className="text-[12px] font-medium opacity-80">(+${estProfit.toFixed(2)})</span>
+              </span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex justify-between gap-2">
+              <span className="text-[var(--muted)]">Sell</span>
+              <span className="font-semibold text-[var(--ink)]">
+                {sellShares.toFixed(1)} {outcomeLabel} shares
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-[var(--muted)]">Est. Proceeds (@ {activeCents}¢)</span>
+              <span className="whitespace-nowrap font-semibold text-[var(--yes-ink)]">
+                ${proceedsUsd.toFixed(2)} USDC
+              </span>
+            </div>
+          </>
         )}
         <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
           <span>Routed via</span>
@@ -1584,16 +1885,12 @@ function TradeTicketCard({
       {/* Row 5: Primary Instant Action */}
       <button
         type="button"
-        disabled={submitting}
+        disabled={isDisabled}
         onClick={handlePlaceOrder}
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-2)] text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-[0.99] disabled:opacity-50"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-2)] text-[15px] font-semibold text-white transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Zap className="h-4 w-4" />
-        {submitting
-          ? "Filling..."
-          : `${tradeSide === "buy" ? "Buy" : "Sell"} ${outcome === "yes" ? "Yes" : "No"} · ${
-              payToken === "SOL" ? `${(stakeUsd / solPriceUsd).toFixed(3)} SOL` : `$${stakeUsd}`
-            }`}
+        {ctaLabel}
       </button>
     </section>
   );

@@ -7,6 +7,7 @@ import {
 } from "@/lib/pm-amm-solana";
 import {
   SOLANA_MAINNET_USDC_MINT,
+  SPARTA_DEVNET_USDC_MINT,
   fetchLiveSolanaWallet,
   readSlot,
   solanaRpcCall,
@@ -23,7 +24,8 @@ export async function GET(req: NextRequest) {
       const wallet = await fetchLiveSolanaWallet(address);
       return NextResponse.json({
         ok: true,
-        usdcMint: SOLANA_MAINNET_USDC_MINT,
+        cluster: "devnet",
+        usdcMint: SPARTA_DEVNET_USDC_MINT,
         wallet,
       });
     } catch (err) {

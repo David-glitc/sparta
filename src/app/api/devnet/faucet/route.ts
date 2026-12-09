@@ -1,12 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getDb, stmt } from "@/server/db";
 import { isValidSolanaAddress } from "@/lib/mcp-security";
+import { devnetRpcCall } from "@/lib/solana-rpc";
 import { pickFields } from "@/lib/json-guards";
-import { field, optionalString } from "@/lib/json-guards";
+import { optionalString } from "@/lib/json-guards";
 
 export const dynamic = "force-dynamic";
 
-const DEVNET_RPC = process.env.SOLANA_DEVNET_RPC || "https://api.devnet.solana.com";
 const DRIP_SOL_AMOUNT = 0.2;
 const DRIP_SOL_LAMPORTS = 200_000_000;
 const DRIP_BETA_USDC = 1000;
@@ -17,23 +17,8 @@ const SPARTA_DEVNET_USDC_MINT =
 
 async function tryDevnetSolAirdrop(walletAddress: string): Promise<string | null> {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => { controller.abort(); }, 5000);
-    const res = await fetch(DEVNET_RPC, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "requestAirdrop",
-        params: [walletAddress, DRIP_SOL_LAMPORTS],
-      }),
-    });
-    clearTimeout(timer);
-    if (!res.ok) return null;
-    const signature = optionalString(field(await res.json(), "result"));
-    return signature !== undefined && signature.length > 20 ? signature : null;
+    const sig = await devnetRpcCall("requestAirdrop", [walletAddress, DRIP_SOL_LAMPORTS], optionalString);
+    return sig != null && sig.length > 20 ? sig : null;
   } catch {
     return null;
   }

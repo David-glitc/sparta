@@ -48,6 +48,7 @@ import { SportsAnalyticsCard } from "./SportsAnalyticsCard";
 import { LiveEventsHub } from "./LiveEventsHub";
 import { UserHoverCard } from "./UserHoverCard";
 import { McpSetupCard } from "./McpSetupCard";
+import { CoinGeckoPulseCard } from "./CoinGeckoPulseCard";
 import { SettingsToggle } from "./SettingsToggle";
 import { LIVE_SEASONS, type SeasonBanner } from "@/lib/sports-assets";
 import { computeOutcomeSignal } from "@/lib/outcome-model";
@@ -61,6 +62,8 @@ import { PullToRefresh } from "./PullToRefresh";
 import { ShareSheet } from "./ShareSheet";
 import { copyText } from "@/lib/clipboard";
 import { asRecord, isRecord, ownApiBody, ownArrayField } from "@/lib/json-guards";
+import { extractSportsEntities } from "@/lib/sports-entity-index";
+import type { CreateMarketPrefill } from "./CreateMarketFlow";
 import type {
   FaucetResponse,
   LaunchResponse,
@@ -267,11 +270,12 @@ export function SpartaApp({
   const [copyLeader, setCopyLeader] = useState<string | null>(null);
   const [copyRefresh, setCopyRefresh] = useState(0);
 
-  // Create Market pre-fill state (for Hot Take / News -> Market conversion)
+  // Create Market pre-fill state (for Polymarket / Hot Take / News -> Market conversion)
   const [createQuestion, setCreateQuestion] = useState("Cole Palmer to score or assist vs Liverpool?");
   const [createRule, setCreateRule] = useState(
     "Resolves YES if the player records a goal or official assist in regular time."
   );
+  const [createMarketPrefill, setCreateMarketPrefill] = useState<CreateMarketPrefill | null>(null);
   const [creatingMarket, setCreatingMarket] = useState(false);
   const [insightsExpanded, setInsightsExpanded] = useState(false);
   const [createdMarketModal, setCreatedMarketModal] = useState<{
@@ -812,7 +816,10 @@ export function SpartaApp({
     if (feedFilter === "live") list = list.filter((p) => p.taggedMarketIds.length > 0);
     if (sportFilter !== "all") {
       list = list.filter((p) => {
-        if (p.taggedMarketIds.length === 0) return sportFilter === "football";
+        if (p.taggedMarketIds.length === 0) {
+          if (p.newsCard?.suggestedSport) return p.newsCard.suggestedSport === sportFilter;
+          return sportFilter === "football";
+        }
         return p.taggedMarketIds.some((mid) => marketMap.get(mid)?.sport === sportFilter);
       });
     }
@@ -867,6 +874,7 @@ export function SpartaApp({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
+          options: { skipSimulation: true, optimisticBroadcast: true },
         });
         txSignature = b58Encode(signature);
       }
@@ -958,6 +966,7 @@ export function SpartaApp({
           transaction: serializeUnsignedTx(tx),
           wallet: connectedWallet,
           chain: SOLANA_CHAIN,
+          options: { skipSimulation: true, optimisticBroadcast: true },
         });
         txSignature = b58Encode(signature);
       }
@@ -1060,6 +1069,35 @@ export function SpartaApp({
     }
   };
 
+  const openCreateMarketWithPrefill = useCallback((prefill: CreateMarketPrefill) => {
+    setCreateQuestion(prefill.question);
+    if (prefill.resolutionRule) setCreateRule(prefill.resolutionRule);
+    setCreateMarketPrefill({ ...prefill });
+    playClickSound();
+    setTab("create");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const openPolymarketInCreateFlow = useCallback(
+    (mk: Market) => {
+      openCreateMarketWithPrefill({
+        question: mk.question,
+        league: mk.league,
+        sport: mk.sport,
+        initialYesPrice: mk.yesPrice,
+        oracleAdapter: "ESPN Official Box Score",
+        resolutionRule:
+          mk.resolutionRule ||
+          `Resolves YES if "${mk.question.replace(/\?$/, "")}" occurs per verified ESPN Official Box Score results.`,
+        sourceMarketId: mk.id,
+        sourceLabel: mk.venue === "world" ? "World Market" : "Polymarket Live",
+      });
+    },
+    [openCreateMarketWithPrefill]
+  );
+
   /**
    * Convert any Hot Take in the feed directly into a Creator Market!
    */
@@ -1068,28 +1106,43 @@ export function SpartaApp({
       .replace(/^hot take:\s*/i, "")
       .replace(/\.$/, "")
       .trim();
-    setCreateQuestion(cleanQ.endsWith("?") ? cleanQ : `${cleanQ}?`);
-    setCreateRule(`Resolves YES if "${cleanQ}" occurs per official competition match report.`);
-    setTab("create");
+    const question = cleanQ.endsWith("?") ? cleanQ : `${cleanQ}?`;
+    const detected = extractSportsEntities(cleanQ);
+    const primary = detected.find((e) => e.kind === "club" || e.kind === "athlete");
+    openCreateMarketWithPrefill({
+      question,
+      league: primary?.league || "Premier League",
+      sport: primary?.sport || "football",
+      initialYesPrice: 0.5,
+      oracleAdapter: "ESPN Official Box Score",
+      resolutionRule: `Resolves YES if "${cleanQ}" occurs per official competition match report.`,
+      sourceLabel: `@${post.authorHandle}'s Take`,
+    });
   };
 
   /**
-   * Convert an ESPN News Story in the feed into a Create Market template
+   * Convert a Breaking News Story in the feed into a pre-filled Create Market review screen
    */
   const turnNewsIntoMarket = (post: SocialPost) => {
     const headline = (post.newsCard?.headline || post.body)
       .replace(/\s+/g, " ")
       .replace(/[.!]+$/, "")
       .trim();
-    const question = headline.endsWith("?")
+    const fallbackQuestion = headline.endsWith("?")
       ? headline
       : `Will ${headline.charAt(0).toLowerCase()}${headline.slice(1)}?`;
-    setCreateQuestion(question);
-    setCreateRule(
-      `Resolves YES if "${headline}" is officially confirmed by ${post.newsCard?.source || "ESPN"} and league records before market close.`
-    );
-    playClickSound();
-    setTab("create");
+    const question = post.newsCard?.suggestedQuestion || fallbackQuestion;
+    const league = post.newsCard?.suggestedLeague || post.newsCard?.sport || "Premier League";
+    const oracleAdapter = post.newsCard?.suggestedOracleAdapter || "ESPN Official Box Score";
+    openCreateMarketWithPrefill({
+      question,
+      league,
+      sport: post.newsCard?.suggestedSport,
+      initialYesPrice: 0.5,
+      oracleAdapter,
+      resolutionRule: `Resolves YES if "${question.replace(/\?$/, "")}" is officially confirmed by ${oracleAdapter} and ${post.newsCard?.source || "ESPN"} league records before market close.`,
+      sourceLabel: post.newsCard?.source || "Breaking News",
+    });
   };
 
   const handlePublishPost = async (e: React.SyntheticEvent<HTMLFormElement>) => {
@@ -1431,31 +1484,8 @@ export function SpartaApp({
                         <SportsAnalyticsCard
                           matches={feed?.matches ?? []}
                           markets={feed?.markets ?? []}
-                          onLaunchPmAmm={async (mk) => {
-                            try {
-                              const res = await fetch("/api/pmamm/launch", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({
-                                  sourceMarketId: mk.id,
-                                  sport: mk.sport,
-                                  league: mk.league,
-                                  question: mk.question,
-                                  yesPrice: mk.yesPrice,
-                                  creatorHandle: user?.handle || "sparta_trader",
-                                  creatorWallet: user?.walletAddress,
-                                  oracleAdapter: "ESPN Official Box Score",
-                                  closeAt: mk.closeAt,
-                                }),
-                              });
-                              const data = ownApiBody<LaunchResponse>(await res.json());
-                              if (res.ok && data.market?.id) {
-                                showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
-                                window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
-                              }
-                            } catch {
-                              showToast("Launch failed", "Please try again", "gold");
-                            }
+                          onLaunchPmAmm={(mk) => {
+                            openPolymarketInCreateFlow(mk);
                           }}
                         />
                       </div>
@@ -1646,7 +1676,9 @@ export function SpartaApp({
                 )}
                 {filteredPosts.map((post) => {
                   const isNewsWire = Boolean(post.newsCard);
-                  const isHotTakeWithoutMarket = !isNewsWire && post.taggedMarketIds.length === 0;
+                  const tradeTxSig = post.txSignature || post.tradeCard?.txSignature;
+                  const isTradeActivity = Boolean(post.tradeCard || tradeTxSig);
+                  const isHotTakeWithoutMarket = !isNewsWire && !isTradeActivity && post.taggedMarketIds.length === 0;
                   const liked = Boolean(likedIds[post.id]);
                   const postAvatarId = avatarPackForHandle(post.authorHandle);
 
@@ -1771,6 +1803,33 @@ export function SpartaApp({
                         </div>
                       )}
 
+                      {isTradeActivity && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                              post.tradeCard?.side === "sell"
+                                ? "bg-[var(--no-soft)] text-[var(--no-ink)]"
+                                : "bg-[var(--yes-soft)] text-[var(--yes-ink)]"
+                            }`}
+                          >
+                            <Zap className="h-3 w-3" />
+                            Live Trade
+                          </span>
+                          {tradeTxSig && (
+                            <a
+                              href={`https://solscan.io/tx/${encodeURIComponent(tradeTxSig)}?cluster=devnet`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title="Verify Solana Devnet transaction on Solscan"
+                              className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                            >
+                              Verified On-Chain
+                              <ArrowUpRight className="h-3 w-3" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {isNewsWire && post.newsCard ? (
                         <Link
                           href={`/app/post/${encodeURIComponent(post.id)}`}
@@ -1849,17 +1908,24 @@ export function SpartaApp({
                             const noPct = Math.round(mk.noPrice * 100);
                             const isPool = mk.status === "commit_vault";
                             const sig = computeOutcomeSignal(mk);
+                            const entityPills =
+                              post.newsCard?.matchedEntityNames && post.newsCard.matchedEntityNames.length > 0
+                                ? post.newsCard.matchedEntityNames.slice(0, 2)
+                                : extractSportsEntities(mk.question)
+                                    .filter((e) => e.sport === mk.sport && (e.kind === "club" || e.kind === "athlete"))
+                                    .map((e) => e.name)
+                                    .slice(0, 2);
 
                             return (
                               <div
                                 key={mid}
-                                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 sm:p-3.5"
+                                className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 shadow-2xs transition hover:border-[var(--border-strong)] sm:p-4"
                               >
-                                {/* What game this is about */}
-                                <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
-                                  <div className="flex min-w-0 items-center gap-2">
+                                {/* Eyebrow: League / Live Match + Entity Pills + Source Badge */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+                                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                                     {mt?.status === "live" && (
-                                      <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--live)] tabular-nums">
+                                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--no-soft)] px-2 py-0.5 font-extrabold text-[var(--live)] tabular-nums">
                                         <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--live)]" />
                                         {mt.clock}
                                       </span>
@@ -1868,66 +1934,51 @@ export function SpartaApp({
                                       <button
                                         type="button"
                                         onClick={() => { setSelectedMatch(mt); }}
-                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-medium text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
+                                        className="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-semibold text-[var(--ink-2)] tabular-nums hover:text-[var(--ink)]"
                                       >
                                         <ClubBadge code={mt.home.abbr} logo={mt.home.logo} name={mt.home.abbr} sport={mt.sport} size={16} />
-                                        <span className="font-semibold text-[var(--ink)]">{formatMatchScoreBadge(mt)}</span>
+                                        <span className="font-bold text-[var(--ink)]">{formatMatchScoreBadge(mt)}</span>
                                         <ClubBadge code={mt.away.abbr} logo={mt.away.logo} name={mt.away.abbr} sport={mt.sport} size={16} />
                                       </button>
                                     ) : (
-                                      <span className="truncate font-medium">{mk.league}</span>
+                                      <span className="truncate rounded-full bg-[var(--surface-2)] px-2 py-0.5 font-bold uppercase tracking-wider text-[var(--ink-2)]">
+                                        {mk.league}
+                                      </span>
                                     )}
+                                    {entityPills.map((entName) => (
+                                      <span
+                                        key={entName}
+                                        className="inline-flex shrink-0 items-center rounded-full border border-[var(--accent)]/25 bg-[var(--accent-soft)]/70 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]"
+                                      >
+                                        {entName}
+                                      </span>
+                                    ))}
                                   </div>
                                   <div className="flex shrink-0 items-center gap-1">
-                                    <span className="inline-flex items-center gap-1">
-                                      {mk.venue === "world" ? (
-                                        <WorldIcon size={12} className="text-[var(--muted)]" />
-                                      ) : mk.venue === "polymarket" ? (
-                                        <PolymarketIcon size={12} className="text-[var(--muted)]" />
-                                      ) : (
-                                        <Flame className="h-3 w-3 text-[var(--gold)]" />
-                                      )}
-                                      {mk.venue === "world"
-                                        ? "World"
-                                        : mk.venue === "polymarket"
-                                          ? "Polymarket"
-                                          : "SPARTA"}
-                                    </span>
+                                    {mk.venue === "pm-amm" ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yes-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--yes-ink)]">
+                                        <span className="live-dot h-1.5 w-1.5 rounded-full bg-[var(--yes)]" />
+                                        Live
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-2)]">
+                                        {mk.venue === "world" ? (
+                                          <WorldIcon size={11} className="text-[var(--muted)]" />
+                                        ) : (
+                                          <PolymarketIcon size={11} className="text-[var(--muted)]" />
+                                        )}
+                                        {mk.venue === "world" ? "World" : "Polymarket"}
+                                      </span>
+                                    )}
                                     {mk.venue === "polymarket" && (
                                       <button
                                         type="button"
-                                        onClick={async (e) => {
+                                        onClick={(e) => {
                                           e.preventDefault();
                                           e.stopPropagation();
-                                          playClickSound();
-                                          try {
-                                            const res = await fetch("/api/pmamm/launch", {
-                                              method: "POST",
-                                              headers: { "Content-Type": "application/json" },
-                                              body: JSON.stringify({
-                                                sourceMarketId: mk.id,
-                                                sport: mk.sport,
-                                                league: mk.league,
-                                                question: mk.question,
-                                                yesPrice: mk.yesPrice,
-                                                creatorHandle: user?.handle || "sparta_trader",
-                                                creatorWallet: user?.walletAddress,
-                                              }),
-                                            });
-                                            const data = ownApiBody<LaunchResponse>(await res.json());
-                                            if (res.ok && data.market?.id) {
-                                              showToast(
-                                                "Market Live on SPARTA",
-                                                "Opening live market...",
-                                                "yes"
-                                              );
-                                              window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
-                                            }
-                                          } catch {
-                                            showToast("Launch failed", "Please try again", "gold");
-                                          }
+                                          openPolymarketInCreateFlow(mk);
                                         }}
-                                        className="rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-white"
+                                        className="rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-extrabold text-white transition hover:brightness-110"
                                         title="Create this market on SPARTA"
                                       >
                                         Create Market
@@ -1956,7 +2007,7 @@ export function SpartaApp({
                                 {/* The question */}
                                 <Link
                                   href={`/app/market/${encodeURIComponent(mk.id)}`}
-                                  className="mt-1.5 block text-[15px] leading-snug font-semibold text-[var(--ink)] hover:underline"
+                                  className="mt-2 block text-[15px] leading-snug font-bold text-[var(--ink)] hover:text-[var(--accent)]"
                                 >
                                   {mk.question}
                                 </Link>
@@ -1964,13 +2015,13 @@ export function SpartaApp({
                                 {/* Where the crowd stands */}
                                 <div className="mt-2 flex items-end justify-between gap-3">
                                   <div className="flex items-baseline gap-1.5 tabular-nums">
-                                    <span className="text-[22px] leading-none font-semibold tracking-[-0.02em] text-[var(--ink)]">{yesPct}%</span>
-                                    <span className="text-[13px] text-[var(--muted)]">chance</span>
+                                    <span className="text-[22px] leading-none font-bold tracking-[-0.02em] text-[var(--ink)]">{yesPct}%</span>
+                                    <span className="text-[12px] font-medium text-[var(--muted)]">implied yes</span>
                                     {Math.round(mk.priceChange24h * 100) !== 0 && (
                                       <span
-                                        className={`text-[12px] font-medium ${mk.priceChange24h > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"}`}
+                                        className={`text-[12px] font-semibold ${mk.priceChange24h > 0 ? "text-[var(--yes-ink)]" : "text-[var(--no-ink)]"}`}
                                       >
-                                        {mk.priceChange24h > 0 ? "▲" : "▼"} {Math.abs(Math.round(mk.priceChange24h * 100))}
+                                        {mk.priceChange24h > 0 ? "▲" : "▼"} {Math.abs(Math.round(mk.priceChange24h * 100))}¢
                                       </span>
                                     )}
                                   </div>
@@ -2021,13 +2072,19 @@ export function SpartaApp({
                                   </div>
                                 )}
 
-                                {/* Quiet context */}
-                                <div className="mt-2.5 flex items-center justify-between gap-2 whitespace-nowrap text-[12px] text-[var(--muted)] tabular-nums">
+                                {/* Liquidity & Volume Footer */}
+                                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 text-[11px] font-medium text-[var(--muted)] tabular-nums">
                                   <span className="truncate">
-                                    Model says <span className="font-medium text-[var(--ink-2)]">{Math.round(sig.modelYesProb * 100)}%</span>
-                                    {mk.creatorFeeBps > 0 && <span className="hidden sm:inline"> · @{mk.creatorHandle} earns 0.1%</span>}
+                                    Model <span className="font-semibold text-[var(--ink-2)]">{Math.round(sig.modelYesProb * 100)}%</span>
+                                    {mk.creatorFeeBps > 0 && (
+                                      <span className="hidden sm:inline"> · @{mk.creatorHandle} · 0.1%</span>
+                                    )}
                                   </span>
-                                  <span className="shrink-0">${(mk.volume24h / 1000).toFixed(1)}k vol</span>
+                                  <span className="inline-flex shrink-0 items-center gap-2">
+                                    <span>Liq ${mk.liquidity >= 1000 ? `${(mk.liquidity / 1000).toFixed(1)}k` : mk.liquidity.toLocaleString()}</span>
+                                    <span className="text-[var(--faint)]">·</span>
+                                    <span>Vol ${mk.volume24h >= 1000 ? `${(mk.volume24h / 1000).toFixed(1)}k` : mk.volume24h.toLocaleString()}</span>
+                                  </span>
                                 </div>
                               </div>
                             );
@@ -2205,37 +2262,15 @@ export function SpartaApp({
               defaultStakeUsd={defaultStakeUsd}
               onQuickTrade={(mk, side) => void executeOneClickOrder(mk, side)}
               onOpenMatchDrawer={(m) => { setSelectedMatch(m); }}
-              onLaunchPmAmm={async (mk) => {
-                try {
-                  const res = await fetch("/api/pmamm/launch", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      sourceMarketId: mk.id,
-                      sport: mk.sport,
-                      league: mk.league,
-                      question: mk.question,
-                      yesPrice: mk.yesPrice,
-                      creatorHandle: user?.handle || "sparta_trader",
-                      creatorWallet: user?.walletAddress,
-                      oracleAdapter: "ESPN Official Box Score",
-                      closeAt: mk.closeAt,
-                    }),
-                  });
-                  const data = ownApiBody<LaunchResponse>(await res.json());
-                  if (res.ok && data.market?.id) {
-                    showToast("Market Live on SPARTA (+150 pts)", "Opening live market...", "yes");
-                    window.location.href = `/app/market/${encodeURIComponent(data.market.id)}`;
-                  }
-                } catch {
-                  showToast("Launch failed", "Please try again", "gold");
-                }
+              onLaunchPmAmm={(mk) => {
+                openPolymarketInCreateFlow(mk);
               }}
             />
           ) : tab === "create" ? (
             <CreateMarketFlow
               initialQuestion={createQuestion}
               initialRule={createRule}
+              prefill={createMarketPrefill}
               creatorHandle={user?.handle || ""}
               submitting={creatingMarket}
               onPublish={async (payload) => {
@@ -2245,15 +2280,17 @@ export function SpartaApp({
                 }
                 setCreatingMarket(true);
                 try {
-                  const sport = payload.league.toLowerCase().includes("nba")
-                    ? "basketball"
-                    : payload.league.toLowerCase().includes("tennis")
-                      ? "tennis"
-                      : payload.league.toLowerCase().includes("formula")
-                        ? "motorsport"
-                        : payload.league.toLowerCase().includes("ufc") || payload.league.toLowerCase().includes("boxing")
-                          ? "esports"
-                          : "football";
+                  const sport =
+                    payload.sport ??
+                    (payload.league.toLowerCase().includes("nba")
+                      ? "basketball"
+                      : payload.league.toLowerCase().includes("tennis")
+                        ? "tennis"
+                        : payload.league.toLowerCase().includes("formula")
+                          ? "motorsport"
+                          : payload.league.toLowerCase().includes("ufc") || payload.league.toLowerCase().includes("boxing")
+                            ? "esports"
+                            : "football");
                   const connectedWallet =
                     spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
                   let launchTxSignature: string | undefined;
@@ -2273,6 +2310,7 @@ export function SpartaApp({
                       transaction: serializeUnsignedTx(built.createMarketTx),
                       wallet: connectedWallet,
                       chain: SOLANA_CHAIN,
+                      options: { skipSimulation: true, optimisticBroadcast: true },
                     });
                     launchTxSignature = b58Encode(createSig);
                     await confirmDevnetTx(launchTxSignature);
@@ -2283,6 +2321,7 @@ export function SpartaApp({
                           transaction: serializeUnsignedTx(poolTx),
                           wallet: connectedWallet,
                           chain: SOLANA_CHAIN,
+                          options: { skipSimulation: true, optimisticBroadcast: true },
                         });
                         launchTxSignature = b58Encode(poolSig);
                       } catch {
@@ -2294,6 +2333,7 @@ export function SpartaApp({
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
+                      sourceMarketId: payload.sourceMarketId,
                       sport,
                       league: payload.league,
                       question: payload.question,
@@ -2334,6 +2374,7 @@ export function SpartaApp({
                     }),
                   });
                   showToast("Market Live! (+150 pts)", "Oracle verified · You earn 0.1% creator fee share", "yes");
+                  setCreateMarketPrefill(null);
                   await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
                   setCopiedReferralLink(false);
                   setCreatedMarketModal({
@@ -2398,7 +2439,7 @@ export function SpartaApp({
                     </div>
                     <div className="tabular-nums">
                       <div className="text-[11px] font-bold text-[#6C778C] dark:text-[#7E879E]">
-                        Mainnet USDC Cash
+                        Devnet USDC Cash
                       </div>
                       <div className="text-xl font-extrabold text-[#0C1220] dark:text-white">
                         ${userBalanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -3240,6 +3281,9 @@ export function SpartaApp({
                 ))}
               </div>
             </div>
+
+            {/* Live CoinGecko Solana & Fan Token Pulse */}
+            <CoinGeckoPulseCard />
 
             {/* Live Scores Widget */}
             <div className="gloss-card squircle-md p-4">

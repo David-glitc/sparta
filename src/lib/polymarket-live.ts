@@ -418,7 +418,7 @@ export async function fetchLaunchedPmAmmMarkets(): Promise<Market[]> {
         `SELECT id, sport, league, question, yes_price, liquidity_usd, creator_handle, program_id, oracle_adapter, close_at, created_at
          FROM sparta_pmamm_markets
          ORDER BY created_at DESC
-         LIMIT 40`
+         LIMIT 100`
       )
     );
     return rows.map((r) => {

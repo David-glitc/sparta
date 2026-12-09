@@ -464,7 +464,7 @@ export function OwnerProfileClient() {
               <TrendingUp className="h-3.5 w-3.5 text-[var(--yes)]" /> {liveOrders.length} live orders
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5" /> Solana Mainnet
+              <Calendar className="h-3.5 w-3.5" /> Solana Devnet
             </span>
             <Link
               href={`/u/${encodeURIComponent(handle)}`}
@@ -510,7 +510,7 @@ export function OwnerProfileClient() {
                 </div>
                 <div className="tabular-nums">
                   <div className="text-[11px] font-bold text-[var(--muted)]">
-                    Mainnet USDC Cash
+                    Devnet USDC Cash
                   </div>
                   <div className="text-lg font-extrabold text-[var(--ink)]">
                     ${usdcBalance.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
