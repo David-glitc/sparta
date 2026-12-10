@@ -78,6 +78,10 @@ export interface NewTip {
   toHandle: string;
   amount: number;
   token: string;
+  txSignature?: string;
+  fromWallet?: string;
+  toWallet?: string;
+  postId?: string;
   createdAt: string;
 }
 

@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS sparta_tips (
   to_handle TEXT NOT NULL,
   amount REAL NOT NULL,
   token TEXT NOT NULL,
+  tx_signature TEXT,
+  from_wallet TEXT,
+  to_wallet TEXT,
+  post_id TEXT,
   created_at TEXT NOT NULL
 );
 

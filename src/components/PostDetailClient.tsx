@@ -3,6 +3,10 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePrivy } from "@privy-io/react-auth";
+import { useWallets as useSolanaWallets, useSignAndSendTransaction } from "@privy-io/react-auth/solana";
+import { executeTip, TipError } from "@/lib/solana-tip-client";
+import { solscanTxUrl } from "@/lib/solana-tip";
+import { SOLANA_CHAIN, b58Encode } from "@/lib/solana-tx";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -49,6 +53,8 @@ export function PostDetailClient({
   matchMap: Record<string, Match>;
 }) {
   const { authenticated, user: privyUser, login } = usePrivy();
+  const { wallets: solanaWallets } = useSolanaWallets();
+  const solanaTx = useSignAndSendTransaction();
   const [liked, setLiked] = useState(false);
   const [reposted, setReposted] = useState(false);
   const [following, setFollowing] = useState(false);
@@ -175,21 +181,34 @@ export function PostDetailClient({
       login();
       return;
     }
+    const wallet = solanaWallets.at(0);
+    if (!wallet) {
+      showNotice("Wallet still loading. Try again in a second.");
+      return;
+    }
+    const amount = payToken === "SOL" ? 0.03 : 5;
     try {
-      const res = await fetch("/api/tips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          toHandle: post.authorHandle,
-          amount: payToken === "SOL" ? 0.03 : 5,
-          token: payToken,
-        }),
+      const { txSignature } = await executeTip({
+        fromWallet: wallet.address,
+        toHandle: post.authorHandle,
+        amount,
+        token: payToken,
+        postId: post.id,
+        signAndSend: async (transaction) => {
+          const { signature } = await solanaTx.signAndSendTransaction({
+            transaction,
+            wallet,
+            chain: SOLANA_CHAIN,
+            options: { skipSimulation: true, optimisticBroadcast: true },
+          });
+          return b58Encode(signature);
+        },
       });
-      // Only claim the tip when the server took it; a refused or failed request used to say "Tipped" too.
-      if (!res.ok) throw new Error(String(res.status));
-      showNotice(`Tipped @${post.authorHandle} ${payToken === "SOL" ? "0.03 SOL" : "$5 USDC"}`);
-    } catch {
-      showNotice("Tip didn't go through. Try again.");
+      showNotice(
+        `Tipped @${post.authorHandle} ${payToken === "SOL" ? "0.03 SOL" : "$5 USDC"} · ${solscanTxUrl(txSignature)}`
+      );
+    } catch (err) {
+      showNotice(err instanceof TipError ? err.message : "Tip didn't go through. Nothing was sent.");
     }
   };
 

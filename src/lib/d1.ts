@@ -1,6 +1,7 @@
 import { getDb } from "@/server/db";
 import { socialDaos, type SocialDaos } from "@/server/social";
 import { isMissingSideColumn } from "@/server/social/dao/orders";
+import { isMissingTipTxColumn } from "@/server/social/dao/tips";
 import type { CommentRow, PostRow, ProfileRow } from "@/server/social/model";
 
 /**
@@ -75,9 +76,21 @@ export async function persistTipToD1(tip: {
   toHandle: string;
   amount: number;
   token: string;
+  txSignature?: string;
+  fromWallet?: string;
+  toWallet?: string;
+  postId?: string;
   createdAt: string;
 }) {
-  await bestEffort(undefined, (d) => d.tips.insert(tip));
+  await bestEffort(undefined, async (d) => {
+    try {
+      await d.tips.insert(tip);
+    } catch (err) {
+      // Deployed before d1/tips-tx.sql ran: keep the tip rather than lose it.
+      if (!isMissingTipTxColumn(err)) throw err;
+      await d.tips.insertLegacy(tip);
+    }
+  });
 }
 
 export async function persistNewsletterToD1(email: string, source = "landing"): Promise<boolean> {

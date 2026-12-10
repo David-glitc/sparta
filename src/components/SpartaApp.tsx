@@ -53,6 +53,8 @@ import { SettingsToggle } from "./SettingsToggle";
 import { LIVE_SEASONS, type SeasonBanner } from "@/lib/sports-assets";
 import { formatMatchScoreBadge } from "@/lib/sports-format";
 import { playClickSound, playFillSound, playTipSound } from "@/lib/sound";
+import { executeTip, TipError } from "@/lib/solana-tip-client";
+import { solscanTxUrl } from "@/lib/solana-tip";
 import { feedQuery, rememberTeams, savedSports, savedTeams } from "@/lib/interests";
 import { LeaderboardView } from "./LeaderboardView";
 import { EquityCurveChart } from "./EquityCurveChart";
@@ -1040,31 +1042,50 @@ export function SpartaApp({
       privyLogin();
       return;
     }
-    const amount = payToken === "SOL" ? Number((amountUsd / solPriceUsd).toFixed(3)) : amountUsd;
-    setTipOpenPostId(null);
-    if (postId) {
-      setPostTipBoostUsd((prev) => ({
-        ...prev,
-        [postId]: Number(((prev[postId] ?? 0) + amountUsd).toFixed(2)),
-      }));
+    const connectedWallet =
+      spartaWallets.find((w) => w.address === user.walletAddress) ?? spartaWallets.at(0);
+    if (!connectedWallet) {
+      showToast("Wallet still loading", "Give it a second, then tap Tip again.", "gold");
+      return;
     }
-    const rebateBack = Number((amountUsd * 0.01 * 0.15).toFixed(2));
-    setClaimableRebateUsd((prev) => Number((prev + Math.max(0.02, rebateBack)).toFixed(2)));
+    const amount = payToken === "SOL" ? Number((amountUsd / solPriceUsd).toFixed(4)) : amountUsd;
+    setTipOpenPostId(null);
     try {
-      await fetch("/api/tips", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toHandle, amount, token: payToken }),
+      const { txSignature } = await executeTip({
+        fromWallet: connectedWallet.address,
+        toHandle,
+        amount,
+        token: payToken,
+        postId,
+        signAndSend: async (transaction) => {
+          const { signature } = await solanaTx.signAndSendTransaction({
+            transaction,
+            wallet: connectedWallet,
+            chain: SOLANA_CHAIN,
+            options: { skipSimulation: true, optimisticBroadcast: true },
+          });
+          return b58Encode(signature);
+        },
       });
+      if (postId) {
+        setPostTipBoostUsd((prev) => ({
+          ...prev,
+          [postId]: Number(((prev[postId] ?? 0) + amountUsd).toFixed(2)),
+        }));
+      }
       playTipSound();
       showToast(
-        `Tipped @${toHandle} · $${amountUsd.toFixed(2)}`,
-        `99% to creator · 1% daily tip fee · +$${Math.max(0.02, rebateBack).toFixed(2)} rebate`,
+        `Tipped @${toHandle} · ${payToken === "SOL" ? `${amount} SOL` : `$${amountUsd.toFixed(2)}`}`,
+        `Confirmed on Solana Devnet · ${solscanTxUrl(txSignature)}`,
         "gold"
       );
       await Promise.all([loadFeed(), refreshUserOrders(user.walletAddress)]);
-    } catch {
-      showToast("Tip failed", "Please try again", "gold");
+    } catch (err) {
+      showToast(
+        "Tip didn't go through",
+        err instanceof TipError ? err.message : "Nothing was sent. Please try again.",
+        "gold"
+      );
     }
   };
 

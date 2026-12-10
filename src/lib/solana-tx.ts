@@ -95,10 +95,12 @@ export async function confirmDevnetTx(signature: string): Promise<void> {
   }
 }
 
-function buildMemoIx(memo: string, signer: PublicKey): TransactionInstruction {
+export function buildMemoIx(memo: string, signer: PublicKey): TransactionInstruction {
   return new TransactionInstruction({
     programId: SPL_MEMO_PROGRAM_ID,
     keys: [{ pubkey: signer, isSigner: true, isWritable: false }],
+    // Buffer is typed loosely under the web3.js/bundler type setup; the value is a real Buffer.
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access
     data: Buffer.from(memo.slice(0, 220), "utf-8"),
   });
 }
